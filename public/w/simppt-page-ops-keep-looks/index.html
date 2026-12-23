@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>搬一頁投影片，別頁跟著變色</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 17px; color: var(--muted); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; font-variant-ligatures: none; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg label { padding: 7px 14px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + label { background: var(--accent); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--fg); outline-offset: -2px; }
+.btn { font: inherit; font-size: 15px; font-weight: 500; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.mono { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.card { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.slide { aspect-ratio: 16 / 9; border-radius: 6px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; padding: 6px; text-align: center; font-weight: 700; font-size: 14px; line-height: 1.3; border: 1px solid var(--line); }
+.slide small { font-family: var(--font-mono); font-weight: 400; font-size: 11px; background: var(--surface); color: var(--fg); padding: 0 4px; border-radius: 3px; }
+.card.changed .slide { outline: 3px solid var(--bad); outline-offset: 2px; }
+.card .was { font-size: 12px; color: var(--bad); line-height: 1.4; }
+.card .ops { display: flex; gap: 4px; flex-wrap: wrap; }
+.card .ops button { font: inherit; font-size: 12px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.card .ops button:disabled { opacity: .35; cursor: default; }
+.card .ops button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.diff .add { color: var(--accent); font-weight: 600; }
+.diff .gone { color: var(--bad); }
+#status { font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>搬一頁投影片，別頁跟著變色</h1>
+    <p class="lead">SimPPT 的簡報是一份 Markdown：<code>---</code> 分頁，分隔線上可以寫 <code>bg=</code> 這類設定，加上 <code>set</code> 就從這頁一路沿用到後面。這樣寫很省字，代價是一頁長什麼樣子，要看它前面有誰。2026-11-13 加上複製、刪除、往前、往後這幾個整頁操作時（commit 6803dbd，parser 多了約 130 行），要處理的就是這件事：把那段文字直接剪下貼上，別頁會變色。這篇拆三個觀念：動手前先記下每一頁實際的樣子，動完照新順序逐頁對回去；補的字越少越好；「回到沒設定」沒有寫法，只能把原本吃到的值寫出來。最後列出還沒處理好的四件事。</p>
+  </header>
+
+  <section>
+    <h2>先玩一次：刪掉寫了 set 的那一頁</h2>
+    <p>下面是一份六頁的小簡報，卡片的顏色就是那一頁實際的底色。每張卡片下面有 ←（往前）、→（往後）、複製、刪除。先選「直接剪貼那段文字」，按「第一件事」的「刪除」；再選「SimPPT 的做法」做一次（一切換就從頭開始）。可以連續動好幾次，每次都跟一開始的樣子比，樣子變了的頁會框紅。也試試在「SimPPT 的做法」裡按「重點一」的 ← 再按 →，看原文回不回得去。</p>
+    <div class="controls">
+      <div class="seg" role="radiogroup" aria-label="怎麼動">
+        <input type="radio" name="mode" id="m-naive" value="naive" checked><label for="m-naive">直接剪貼那段文字</label>
+        <input type="radio" name="mode" id="m-simppt" value="simppt"><label for="m-simppt">SimPPT 的做法</label>
+      </div>
+      <button class="btn" id="reset" type="button">重來</button>
+    </div>
+    <div class="box">
+      <div id="cards" class="cards"></div>
+      <p id="status" class="mono" aria-live="polite" tabindex="-1"></p>
+      <pre class="diff"><code id="srcview"></code></pre>
+    </div>
+    <p class="src">方框最下面是動過之後的原文：哪一頁的分隔線跟它一開始不一樣，那行標橘色、前面加 <code>+</code>，旁邊寫原本是什麼；整頁拿掉的列在最後。「SimPPT 的做法」跑的是從 index.html 的 parser 原樣抽出來的 parse、readPages、keepLooks、writePages、duplicateSlide、deleteSlide、moveSlideTo，就是編輯器右鍵選單和拖縮圖用的那幾個函式。「直接剪貼那段文字」是我寫的對照組：一頁就是從它的 <code>---</code> 那行到下一條 <code>---</code> 之前，整段搬走。在有這幾個按鈕之前，要搬一頁就是自己在文字裡這樣剪貼。</p>
+  </section>
+
+  <section>
+    <h2>為什麼會變色：一頁的設定是前面疊出來的</h2>
+    <p>parser 一頁一頁往下走，遇到寫了 <code>set</code> 的分隔線，就把它的設定疊進 <code>defaults</code>。每一頁實際用的設定，是 <code>defaults</code> 再蓋上自己分隔線上寫的：</p>
+<pre><code>let defaults = {}
+const slides = rawSlides
+  .map((s, i) => {
+    <span class="hl">if (s.sticky) defaults = { ...defaults, ...carriedOn(s.meta) }</span>
+    return {
+      <span class="hl">meta: { ...defaults, ...s.meta },</span>
+      ...</code></pre>
+    <p class="src">index.html 裡 parser 的 parse（節錄）。<code>sticky</code> 就是這條分隔線有 <code>set</code>。<code>carriedOn</code> 先拿掉 <code>layout</code>、<code>countdown</code>，這兩個只屬於那一頁，寫了 set 也不會帶到後面。</p>
+    <p>所以順序本身就是設定的一部分。刪掉開 set 的那頁，後面幾頁就沒了顏色來源；把一頁搬到另一個 set 前後，它就換了來源。每一頁自己的文字一個字都沒改，畫面卻變了。上面的遊戲區用「直接剪貼那段文字」的話，刪掉「第一件事」會讓「重點一」「重點二」從紅變藍；把「開場」往後移一格，「今天講三件事」會變成沒有設定時的預設底色。</p>
+    <p>這種寫法很常見。編輯器按「新簡報」拿到的範本，從 2026-07-18（c956ea7）起第三頁就是 <code>--- set bg=#ffffff color=#1c1c1e accent=#d84a3f</code>，示範「前黑後白切一次就好」。直接剪貼刪掉那一頁，第四頁會從白底變回檔頭寫的黑底 <code>#0d0d0f</code>（檔頭是檔案最前面用兩條 <code>---</code> 包起來、給整份用的設定）。也就是說，每一份從編輯器開始的簡報，一開始就有沿用。</p>
+  </section>
+
+  <section>
+    <h2>觀念一：先記下每一頁要的樣子，動完照新順序逐頁對</h2>
+    <p>複製、刪除、搬動三個操作走同一條路。<code>readPages</code> 把全文拆成一頁一頁，順便用 parse 算出每一頁動之前實際生效的設定，存在那一頁身上，叫 <code>want</code>。之後頁被搬到哪裡，<code>want</code> 就跟到哪裡：</p>
+<pre><code>const metas = parse(text, { keepEmpty: true }).slides.map((sl) => sl.meta)
+return {
+  head: lines.slice(0, start),
+  globals,
+  slides: slides.map((sl, i) => ({ ...sl, <span class="hl">want: metas[i] || {}</span> })),
+}</code></pre>
+    <p>操作本身很笨：刪除就是從陣列拿掉一個，搬動就是換位置，複製就是多塞一個。比對都在寫回文字之前的 <code>keepLooks</code>：照新的順序重新疊一次 <code>defaults</code>，每一頁算出「現在會長怎樣」，跟它的 <code>want</code> 比，不一樣的鍵就是這頁跑掉的地方，補在它的分隔線上。</p>
+<pre><code>const now = { ...defaults, ...own }
+const keys = [...new Set([...Object.keys(now), ...Object.keys(slide.want)])].filter((k) => !PAGE_ONLY.includes(k))
+const fixes = keys
+  .filter((k) => <span class="hl">shown(now[k], k) !== shown(slide.want[k], k)</span> && shown(slide.want[k], k) !== undefined)
+  .map((k) => [k, shown(slide.want[k], k)])</code></pre>
+    <p class="src">index.html，keepLooks（節錄）。<code>shown</code> 算的是畫面上實際會用的值：這頁吃到的值（自己寫的，或 set 沿用下來的）沒有，就看檔頭，檔頭也沒寫就用內建預設，觀念三細講。</p>
+    <p>專案的開發守則把這件事寫成一條不變量：操作後每一頁的內容與實際生效的設定都跟原本一樣。比的是實際生效的設定，不是分隔線上的字。字可以變，樣子不能變。後來加的拖縮圖換順序（188817e）用的是同一個 <code>moveSlideTo</code>；隔天加的逐頁 API 從外面插頁、換頁，最後也是交給同一個 <code>writePages</code>，所以照程式看，AI 插進來的頁也不會改到別頁（讀程式，沒有另外跑）。單純「新增一頁」不走這一套：新頁的分隔線沒有 <code>set</code>，影響不到別頁的沿用。</p>
+  </section>
+
+  <section>
+    <h2>觀念二：補最少的字</h2>
+    <p>補的時候有兩種寫法：只寫在這一頁（<code>--- bg=#e94560</code>），或寫成 <code>set</code> 讓後面一起沿用。一條分隔線只能是其中一種。這頁本來就是 set，補的值就跟著寫進那條 set；後面的頁要的不一樣，輪到它的時候自己再補。本來不是 set 的，keepLooks 只在兩個條件都成立時才把它改成 set。第一，它除了 <code>layout</code> 這類只屬於這頁的設定之外什麼都沒寫（不然一加 set，它原本只給自己的設定也會被帶到後面）。第二，下一頁要的值，剛好就是這次補的值。</p>
+<pre><code>const after = slides[i + 1]
+const canCarry = slide.sticky || slide.kv.every(([k]) => PAGE_ONLY.includes(k))
+const nextWantsSame = Boolean(after) && fixes.every(([k, v]) => shown(after.want[k], k) === v)
+...
+  <span class="hl">sticky: slide.sticky || (canCarry &amp;&amp; nextWantsSame),</span></code></pre>
+    <p>刪掉「第一件事」時，「重點一」和「重點二」都要紅色，所以「重點一」的分隔線變成 <code>--- set bg=#e94560</code>，一行顧兩頁。在上面按兩次「重點一」的 ←（一次一格）：第一次，它排到「第一件事」前面，下一頁「第一件事」也要紅色，所以它的分隔線補成 set；第二次，這條 set 跟著它搬到「今天講三件事」前面，把「今天講三件事」也蓋成紅色，要補回藍色。但「今天講三件事」的下一頁「第一件事」要的是紅色，所以只補一個給自己的 <code>--- bg=#1a1a2e</code>，不往後傳。如果是在編輯器裡直接把「重點一」拖到第 2 頁，只會在「重點一」補一個 <code>--- bg=#e94560</code>，別頁都不用動。</p>
+    <p>兩種補丁裡，只寫給自己的那種會自己消失。每一頁先檢查：只寫在這頁、卻跟沿用下來的值一樣的設定，多半是以前搬動時補的，現在多餘了，拿掉。這一步不管是誰寫的：你自己手寫、剛好跟沿用下來的值一樣的單頁設定，下一次不管搬的是哪一頁，也會一起被清掉，樣子不變：</p>
+<pre><code><span class="cmt">// 只寫在這一頁、卻跟沿用下來的值一樣的設定是多餘的（之前搬動時補的），順手拿掉</span>
+const needed = entry.sticky
+  ? entry.kv
+  : entry.kv.filter(([k, v]) => PAGE_ONLY.includes(k) || shown(defaults[k], k) !== v)</code></pre>
+    <p>所以一來一回如果只補過「只給自己」的那種，搬回原位後原文會一字不差。前提是原文本來沒有這種多餘的單頁設定，分隔線也是程式會寫出來的標準寫法：被補過或被清過的分隔線會照標準寫法重寫，多打的空白不會留下。我用 <code>===</code> 比過：「重點一」直接拖到第 2 頁再拖回第 4 頁，就是這種。寫成 set 的那種不會自己消失，放在最後一節講。</p>
+    <p>既沒有被補、也沒有被清的分隔線，原文照抄。寫回去時 <code>raw</code> 還在就用 <code>raw</code>，連多打的空白都保留，測試用的就是 <code>---   bg=#123    layout=top</code> 這種寫法：</p>
+<pre><code><span class="cmt">// 第一頁沒有設定就不需要分隔線；沒被動過的分隔線照原樣寫回去</span>
+if (i > 0 || hasTokens) out.push(<span class="hl">slide.raw !== null ? slide.raw : sepText(slide)</span>)</code></pre>
+  </section>
+
+  <section>
+    <h2>觀念三：「回到沒設定」沒有寫法，只能把原本的值寫出來</h2>
+    <p>前面的例子都是一頁少了原本的顏色，把那個色補回去就好。反過來，一頁多吃到不該有的顏色，就比較麻煩。一頁原本什麼都沒寫，吃的是播放器的預設底色；把它搬到紅色 set 後面，它會變紅。可是語法裡沒有「這頁回到沒設定」的寫法。空值 <code>--- bg=</code> 是寫得出來，但播放器把這頁的設定蓋在檔頭上面再畫，空字串會蓋掉檔頭寫的顏色，最後掉到內建的預設色，不是檔頭那個。能穩定做到的只有把它原本實際看到的顏色明寫出來。所以 keepLooks 比的不是「有沒有寫」，是「畫面上會是什麼值」：</p>
+<pre><code><span class="cmt">// 沒設定時畫面上實際用的值（跟播放器的預設一致），用來表達「回到沒設定的樣子」</span>
+const NEUTRAL = { bg: '#101014', color: '#f5f5f5', accent: 'inherit', width: '84' }
+
+const shown = (value, key) => (value !== undefined ? value : (globals[key] !== undefined ? globals[key] : NEUTRAL[key]))</code></pre>
+    <p><code>shown</code> 的順序是：先看這頁實際吃到的值（自己寫的，或 set 沿用下來的），沒有就用檔頭的，再沒有才用內建預設。實際跑一份四頁的簡報，第 2 頁沒寫顏色，第 3 頁寫了 <code>--- set bg=#e94560</code>。把第 2 頁搬到最後，它的分隔線被補上 <code>--- bg=#101014</code>；同一份簡報如果檔頭寫了 <code>bg: #222831</code>，補的就是 <code>#222831</code>。後面這種有測試釘住（moveSlide falls back to the deck-wide colour, not the built-in one）。</p>
+    <p><code>NEUTRAL</code> 寫在 parser 裡；播放器真正畫畫面時，用的是另一處的 <code>DEFAULT_BG = '#101014'</code>、<code>DEFAULT_COLOR = '#f5f5f5'</code>。兩份現在一樣，但沒有測試把它們綁在一起，parser 的測試自己也把 <code>#101014</code> 寫死當作預設。哪天只改了播放器的預設色，搬頁補上的「預設」就會跟真的預設不一樣，而且不會有測試變紅。</p>
+    <p>鍵有沒有漏，我也查了：播放器讀的頁設定一共六個鍵，<code>layout</code>、<code>countdown</code> 只屬於那一頁，其餘 <code>bg</code>、<code>color</code>、<code>accent</code>、<code>width</code> 會沿用。<code>NEUTRAL</code> 剛好就是這四個。</p>
+  </section>
+
+  <section>
+    <h2>還沒處理好的地方</h2>
+    <p>每一頁的樣子一直是對的。沒做好的有四件，我都用真的函式跑過。前兩件是原文多改了字，後兩件跟空白頁有關，會少掉一頁。</p>
+    <ul>
+      <li>寫成 set 的補丁不會收回。觀念二那段清理的程式，遇到 set 的分隔線（<code>entry.sticky</code>）就整條保留（<code>entry.kv</code>），不檢查多不多餘。「重點一」往前一格時，下一頁「第一件事」也要紅色，所以補的是 <code>set</code>；再往後一格搬回原位，它的分隔線還是 <code>--- set bg=#e94560</code>，緊跟在「第一件事」那條一模一樣的 set 後面。每頁的樣子都對，原文多了一段沒用的字。在上面用「SimPPT 的做法」按「重點一」的 ← 再按 → 就看得到。</li>
+      <li>「被補」和「被清」都可能落在這次沒動到的頁。四頁 A、B、C、D，B 和 C 各自寫了 <code>--- bg=#f00</code>（只給自己），D 什麼都沒寫。複製 B 之後，複製出來的那頁寫成 <code>--- set bg=#f00</code>（下一頁 C 也要紅），C 自己那句 <code>bg=#f00</code> 變成多餘被清掉，D 為了不被紅色蓋到，補上 <code>--- bg=#101014</code>（觀念三講的預設底色）。每一頁的樣子都對，可是動到了 C、D 兩條分隔線。如果複製出來的那頁只寫 <code>--- bg=#f00</code> 給自己，C、D 兩條都不用動。所以「補最少的字」是方向，不是保證。</li>
+      <li>故意留白的一頁，播放時會消失。不變量定在編輯器看到的頁上，編輯器會顯示空白頁；播放時的規則不一樣，沒有字、又沒有自己設定的頁會被跳過。檔頭寫 <code>bg: #000000</code>，中間一頁沒有字，分隔線寫 <code>--- bg=#000000</code>，播放時就靠這一句留住一頁黑畫面。這句跟沿用下來的值一樣，所以別處任何一次搬動，清理那一步都會把它當成多餘的拿掉；之後播放，這頁就不見了，4 頁變 3 頁。</li>
+      <li>開頭變成空白頁，那一頁會被吃掉。<code># A</code>、空白頁、<code># C</code> 三頁，刪掉 A 之後剩下 <code>---</code> 和 <code># C</code>。內容開始前的第一條分隔線會被當成「第一頁的設定」，不算分頁，所以空白頁也跟著沒了，3 頁刪 1 頁，剩 1 頁。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>前三列用上面那份六頁簡報，第四列用觀念三那份四頁的，都是在 Node 裡跑真的 parser 函式和對照組得到的；第五到第七列（範本、A B C D、故意留白）也是在 Node 裡跑真的函式；第八列用 6803dbd 那一版的 parser 重跑；第九列用現在的 parser 跑五份簡報；最後一列是跑測試。</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>情況</th><th>直接剪貼</th><th>SimPPT</th></tr></thead>
+        <tbody>
+          <tr><td>刪掉「第一件事」（開紅色 set 的那頁）</td><td class="bad">重點一、重點二 #e94560 → #1a1a2e</td><td class="good">重點一補 <code>--- set bg=#e94560</code>，沒有一頁變色</td></tr>
+          <tr><td>「開場」往後一格</td><td class="bad">今天講三件事 #1a1a2e → #101014</td><td class="good">今天講三件事補 <code>--- set bg=#1a1a2e</code>，沒有一頁變色</td></tr>
+          <tr><td>「重點一」往前一格，再往後一格</td><td>（搬一次就變藍）</td><td>每頁樣子不變；原文不同：重點一的分隔線從 <code>---</code> 變成 <code>--- set bg=#e94560</code>，跟前一頁那條重複</td></tr>
+          <tr><td>沒寫顏色的頁搬到紅色 set 後面</td><td class="bad">變紅</td><td class="good">補 <code>--- bg=#101014</code>，檔頭有 <code>bg:</code> 就補檔頭那個色</td></tr>
+          <tr><td>編輯器「新簡報」的範本（4 頁，第三頁寫了 set）</td><td class="bad">刪掉第三頁：第四頁 #ffffff → #0d0d0f</td><td class="good">每頁的複製、刪除、往前、往後，扣掉做不了的共 14 次，0 次改到別頁</td></tr>
+          <tr><td>A、B、C、D，B 和 C 各自 <code>bg=#f00</code>，複製 B</td><td>—</td><td>樣子都對；沒動到的 C、D 分隔線也被改寫</td></tr>
+          <tr><td>故意留白、設定跟沿用值一樣的一頁，別處換一次順序</td><td>—</td><td class="bad">那句設定被清掉，播放時 4 頁變 3 頁</td></tr>
+          <tr><td>commit 寫的「三份簡報、102 次、沒有一頁變樣」</td><td>—</td><td class="good">對得上。當時資料夾裡是兩份範例（各 6 頁）和一份 15 頁的簡報（commit 前約 21 分鐘建立，沒進 git）。每頁做複製、刪除、往前、往後，扣掉做不了的：22 + 22 + 58 = 102。用 6803dbd 那一版的 parser 重跑，0 頁變樣</td></tr>
+          <tr><td>現在的 parser，五份簡報：repo 的 decks/ 裡兩份範例（demo/demo.md、templates.md）、首頁「看範例」開的那份 6 頁、我自己兩份 15 頁和 10 頁（「新簡報」的範本另外算在上面那列）</td><td>不動第一頁的刪除和搬動 104 次，5 次改到別頁，全在唯一用了 set 的範例 templates.md（那份 13 次裡 5 次）</td><td class="good">162 次，0 次</td></tr>
+          <tr><td><code>node test/parser.test.mjs</code>（7d7e23d）</td><td>—</td><td class="good">85/85 通過，其中 12 條是整頁操作</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>「樣子」在這裡的定義：每一頁的內文、<code>bg</code>、<code>color</code>、<code>accent</code>、<code>width</code> 四個會沿用的值（照 <code>shown</code> 的順序補上檔頭和預設），加上 <code>layout</code>、<code>countdown</code>。對照組只算不碰第一頁的操作，因為第一頁前面可能有檔頭，「剪下那一段」的範圍說不清楚。</p>
+  </section>
+
+  <section>
+    <h2>可以帶走的</h2>
+    <ul>
+      <li>有「沿用」的設定，順序本身就是資料。搬東西之前，先把每個東西實際的樣子算出來存著，搬完拿來對。</li>
+      <li>動完逐個對，跑掉才補，補在最小的範圍；不需要動的原文照抄回去，diff 才看得懂改了什麼。</li>
+      <li>補丁最好能自己收回。這裡只收得回一種，另一種會留下多餘的字；不變量本來就只保證「樣子不變」，不保證「文字不變」。</li>
+      <li>「回到預設」要寫出預設的值，那個值最好跟真正畫畫面的程式是同一份，不然要靠人記得兩邊一起改。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+// 下面兩段從 SimPPT 的 index.html（<script id="simppt-parser">）原樣抽出，一個字都沒改；
+// 只在最後補一行 return，把這篇用到的四個函式交出來。
+const SimpptParser = (() => {
+  'use strict'
+  const KV_RE = /^([A-Za-z_][\w-]*)\s*:\s*(.+)$/
+  const SEP_RE = /^\s*---(?:[ \t]+(.*?))?[ \t]*$/
+  const IMG_RE = /^!\[([^\]]*)\]\(([^)]+)\)(?:\s*\{([^}]*)\})?$/
+
+  const parseDirectives = (raw) =>
+    raw.split(/\s+/).filter(Boolean).reduce((acc, pair) => {
+      const eq = pair.indexOf('=')
+      return eq > 0 ? { ...acc, [pair.slice(0, eq)]: pair.slice(eq + 1) } : acc
+    }, {})
+
+  // 只屬於那一頁的設定：分隔線寫了 set 也不會帶到後面的頁
+  const PAGE_ONLY = ['layout', 'countdown']
+  const carriedOn = (meta) =>
+    Object.fromEntries(Object.entries(meta).filter(([key]) => !PAGE_ONLY.includes(key)))
+
+  // 第一頁還沒有任何內容就遇到的分隔線 = 「第一頁的設定」，不是分頁。沒有就回 -1。
+  const leadSepLine = (lines, start) => {
+    for (let j = start; j < lines.length; j += 1) {
+      if (lines[j].trim() === '') continue
+      return SEP_RE.test(lines[j]) ? j : -1
+    }
+    return -1
+  }
+
+  const parseFrontmatter = (lines) => {
+    if (lines.length === 0 || lines[0].trim() !== '---') return { globals: {}, start: 0 }
+    let close = -1
+    for (let j = 1; j < lines.length; j += 1) {
+      const t = lines[j].trim()
+      if (t === '---') { close = j; break }
+      if (t !== '' && !KV_RE.test(t)) break
+    }
+    if (close < 0) return { globals: {}, start: 0 }
+    const globals = lines.slice(1, close).reduce((acc, line) => {
+      const m = line.trim().match(KV_RE)
+      return m ? { ...acc, [m[1]]: m[2].trim() } : acc
+    }, {})
+    return { globals, start: close + 1 }
+  }
+
+  const parse = (text, opts = {}) => {
+    const lines = text.replace(/\r\n?/g, '\n').split('\n')
+    const { globals, start } = parseFrontmatter(lines)
+    const lead = leadSepLine(lines, start)
+    const rawSlides = [{ meta: {}, sticky: false, lines: [] }]
+    for (let j = start; j < lines.length; j += 1) {
+      const m = lines[j].match(SEP_RE)
+      if (m) {
+        const raw = m[1] || ''
+        const slide = {
+          meta: parseDirectives(raw),
+          sticky: raw.split(/\s+/).includes('set'),
+          lines: [],
+        }
+        if (j === lead) rawSlides[0] = slide
+        else rawSlides.push(slide)
+      } else {
+        rawSlides[rawSlides.length - 1].lines.push(lines[j])
+      }
+    }
+    let defaults = {}
+    const slides = rawSlides
+      .map((s, i) => {
+        if (s.sticky) defaults = { ...defaults, ...carriedOn(s.meta) }
+        return {
+          meta: { ...defaults, ...s.meta },
+          ownMeta: s.meta,
+          body: s.lines.join('\n').trim(),
+          notes: s.lines
+            .map((line) => line.trim().match(/^note:\s?(.*)$/i))
+            .filter(Boolean)
+            .map((m) => m[1])
+            .join('\n'),
+          raw: i,
+        }
+      })
+      .filter((s) => opts.keepEmpty === true || s.body !== '' || Object.keys(s.ownMeta).length > 0)
+      .map(({ meta, body, raw, notes }) => ({ meta, body, raw, notes }))
+    return { globals, slides }
+  }
+
+  // 沒設定時畫面上實際用的值（跟播放器的預設一致），用來表達「回到沒設定的樣子」
+  const NEUTRAL = { bg: '#101014', color: '#f5f5f5', accent: 'inherit', width: '84' }
+
+  const readTokens = (raw) => {
+    const tokens = (raw || '').split(/\s+/).filter(Boolean)
+    return {
+      sticky: tokens.includes('set'),
+      bare: tokens.filter((t) => t !== 'set' && t.indexOf('=') <= 0),
+      kv: tokens.filter((t) => t.indexOf('=') > 0).map((t) => [t.slice(0, t.indexOf('=')), t.slice(t.indexOf('=') + 1)]),
+    }
+  }
+
+  // 把全文拆成 { head: frontmatter 那幾行, globals, slides }；每頁帶著它想要的樣子（want）
+  const readPages = (text) => {
+    const lines = text.replace(/\r\n?/g, '\n').split('\n')
+    const { globals, start } = parseFrontmatter(lines)
+    const lead = leadSepLine(lines, start)
+    const slides = [{ raw: null, ...readTokens(''), lines: [] }]
+    for (let j = start; j < lines.length; j += 1) {
+      const m = lines[j].match(SEP_RE)
+      if (!m) {
+        slides[slides.length - 1].lines.push(lines[j])
+      } else if (j === lead) {
+        slides[0] = { raw: lines[j], ...readTokens(m[1]), lines: [] }
+      } else {
+        slides.push({ raw: lines[j], ...readTokens(m[1]), lines: [] })
+      }
+    }
+    const metas = parse(text, { keepEmpty: true }).slides.map((sl) => sl.meta)
+    return {
+      head: lines.slice(0, start),
+      globals,
+      slides: slides.map((sl, i) => ({ ...sl, want: metas[i] || {} })),
+    }
+  }
+
+  // 逐頁補回跑掉的設定。能讓後面的頁一起沿用就寫成 set，否則只寫在這一頁。
+  const keepLooks = (slides, globals) => {
+    const shown = (value, key) => (value !== undefined ? value : (globals[key] !== undefined ? globals[key] : NEUTRAL[key]))
+    let defaults = {}
+    return slides.map((entry, i) => {
+      // 只寫在這一頁、卻跟沿用下來的值一樣的設定是多餘的（之前搬動時補的），順手拿掉
+      const needed = entry.sticky
+        ? entry.kv
+        : entry.kv.filter(([k, v]) => PAGE_ONLY.includes(k) || shown(defaults[k], k) !== v)
+      const slide = needed.length === entry.kv.length ? entry : { ...entry, kv: needed, raw: null }
+      const own = Object.fromEntries(slide.kv)
+      const now = { ...defaults, ...own }
+      const keys = [...new Set([...Object.keys(now), ...Object.keys(slide.want)])].filter((k) => !PAGE_ONLY.includes(k))
+      const fixes = keys
+        .filter((k) => shown(now[k], k) !== shown(slide.want[k], k) && shown(slide.want[k], k) !== undefined)
+        .map((k) => [k, shown(slide.want[k], k)])
+      let next = slide
+      if (fixes.length > 0) {
+        const after = slides[i + 1]
+        const canCarry = slide.sticky || slide.kv.every(([k]) => PAGE_ONLY.includes(k))
+        const nextWantsSame = Boolean(after) && fixes.every(([k, v]) => shown(after.want[k], k) === v)
+        const fixed = Object.fromEntries(fixes)
+        next = {
+          ...slide,
+          raw: null,
+          sticky: slide.sticky || (canCarry && nextWantsSame),
+          kv: [...slide.kv.filter(([k]) => !(k in fixed)), ...fixes],
+        }
+      }
+      if (next.sticky) defaults = { ...defaults, ...carriedOn(Object.fromEntries(next.kv)) }
+      return next
+    })
+  }
+
+  const sepText = (slide) =>
+    ['---', ...(slide.sticky ? ['set'] : []), ...slide.bare, ...slide.kv.map(([k, v]) => k + '=' + v)].join(' ')
+
+  // 每頁內容前後各留一行空白，分隔線才不會黏著文字
+  const padded = (lines) => {
+    const body = [...lines]
+    while (body.length > 0 && body[0].trim() === '') body.shift()
+    while (body.length > 0 && body[body.length - 1].trim() === '') body.pop()
+    return body.length > 0 ? ['', ...body, ''] : ['']
+  }
+
+  const writePages = (head, globals, slides) => {
+    const out = [...head]
+    keepLooks(slides, globals).forEach((slide, i) => {
+      const hasTokens = slide.sticky || slide.bare.length > 0 || slide.kv.length > 0
+      // 第一頁沒有設定就不需要分隔線；沒被動過的分隔線照原樣寫回去
+      if (i > 0 || hasTokens) out.push(slide.raw !== null ? slide.raw : sepText(slide))
+      out.push(...padded(slide.lines))
+    })
+    // 檔案最前面不需要空行
+    if (head.length === 0 && out[0] === '') out.shift()
+    return out.join('\n')
+  }
+
+  // 複製第 index 頁，放在它後面。回傳 { text, index: 新那頁 }
+  const duplicateSlide = (text, index) => {
+    const { head, globals, slides } = readPages(text)
+    const src = slides[index]
+    if (!src) return { text, index }
+    // 副本只帶「只屬於這頁」的設定；沿用來的配色由 keepLooks 視需要補上
+    const copy = { ...src, raw: null, sticky: false, kv: src.kv.filter(([k]) => PAGE_ONLY.includes(k)), lines: [...src.lines] }
+    const next = [...slides.slice(0, index + 1), copy, ...slides.slice(index + 1)]
+    return { text: writePages(head, globals, next), index: index + 1 }
+  }
+
+  // 刪掉第 index 頁。只剩一頁時不動。回傳 { text, index: 刪完後該停在哪一頁 }
+  const deleteSlide = (text, index) => {
+    const { head, globals, slides } = readPages(text)
+    if (!slides[index] || slides.length < 2) return { text, index }
+    const next = [...slides.slice(0, index), ...slides.slice(index + 1)]
+    return { text: writePages(head, globals, next), index: Math.min(index, next.length - 1) }
+  }
+
+  // 把第 from 頁搬到第 to 頁的位置（其他頁順著讓開）。位置不合理或沒變就不動。
+  const moveSlideTo = (text, from, to) => {
+    const { head, globals, slides } = readPages(text)
+    if (!slides[from] || !slides[to] || from === to) return { text, index: from }
+    const rest = [...slides.slice(0, from), ...slides.slice(from + 1)]
+    const next = [...rest.slice(0, to), slides[from], ...rest.slice(to)]
+    return { text: writePages(head, globals, next), index: to }
+  }
+
+  // 把第 index 頁往前（delta = -1）或往後（+1）移一格。到頭了就不動。
+  const moveSlide = (text, index, delta) => moveSlideTo(text, index, index + delta)
+
+  return { parse, duplicateSlide, deleteSlide, moveSlideTo }
+})()
+</script>
+<script>
+(function () {
+  var DECK = [
+    '--- set bg=#1a1a2e', '', '# 開場', '',
+    '---', '', '## 今天講三件事', '',
+    '--- set bg=#e94560', '', '# 第一件事', '',
+    '---', '', '## 重點一', '',
+    '---', '', '## 重點二', '',
+    '--- bg=#f4b860 color=#1a1a2e', '', '# 小結', ''
+  ].join('\n');
+  var DEF_BG = '#101014', DEF_COLOR = '#f5f5f5';
+  var SEP = /^\s*---(?:[ \t]+.*)?$/;
+  var OPNAME = { left: '往前移', right: '往後移', dup: '複製', del: '刪除' };
+
+  var text = DECK, acted = false, lastAction = '';
+  var cardsEl = document.getElementById('cards');
+  var statusEl = document.getElementById('status');
+  var srcEl = document.getElementById('srcview');
+
+  function pages(t) {
+    var d = SimpptParser.parse(t, { keepEmpty: true });
+    return d.slides.map(function (s) {
+      return {
+        title: s.body.split('\n')[0].replace(/^#+\s*/, ''),
+        bg: s.meta.bg || d.globals.bg || DEF_BG,
+        color: s.meta.color || d.globals.color || DEF_COLOR
+      };
+    });
+  }
+
+  // 對照組：一頁 = 它的 --- 那行到下一條 --- 之前，整段剪下貼上
+  function chunks(t) {
+    var out = [[]];
+    t.split('\n').forEach(function (l) {
+      var cur = out[out.length - 1];
+      var hasText = cur.some(function (x) { return x.trim() !== '' && !SEP.test(x); });
+      if (SEP.test(l) && hasText) out.push([l]); else cur.push(l);
+    });
+    return out.map(function (c) {
+      while (c.length && c[c.length - 1].trim() === '') c.pop();
+      c.push('');
+      return c;
+    });
+  }
+  function joinChunks(c) {
+    return c.map(function (x) { return x.join('\n'); }).join('\n').replace(/\n+$/, '\n');
+  }
+  var naive = {
+    left: function (t, i) { var c = chunks(t); var x = c.splice(i, 1)[0]; c.splice(i - 1, 0, x); return joinChunks(c); },
+    right: function (t, i) { var c = chunks(t); var x = c.splice(i, 1)[0]; c.splice(i + 1, 0, x); return joinChunks(c); },
+    dup: function (t, i) { var c = chunks(t); c.splice(i + 1, 0, c[i].slice()); return joinChunks(c); },
+    del: function (t, i) { var c = chunks(t); c.splice(i, 1); return joinChunks(c); }
+  };
+  var real = {
+    left: function (t, i) { return SimpptParser.moveSlideTo(t, i, i - 1).text; },
+    right: function (t, i) { return SimpptParser.moveSlideTo(t, i, i + 1).text; },
+    dup: function (t, i) { return SimpptParser.duplicateSlide(t, i).text; },
+    del: function (t, i) { return SimpptParser.deleteSlide(t, i).text; }
+  };
+
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  // 照頁比對：每一頁的分隔線跟「它自己」原本那條比，不是逐行比對整份文字。
+  // 頁是誰另外記在 ids：一開始的第幾頁（數字），或從第幾頁複製出來的（'c' + 數字）。
+  // 不用標題認，因為複製之後會有兩頁同名。
+  var ids = [];
+  function origin(id) { return typeof id === 'number' ? id : Number(id.slice(1)); }
+  function nextIds(op, i) {
+    var next = ids.slice();
+    if (op === 'left') next.splice(i - 1, 0, next.splice(i, 1)[0]);
+    else if (op === 'right') next.splice(i + 1, 0, next.splice(i, 1)[0]);
+    else if (op === 'dup') next.splice(i + 1, 0, 'c' + origin(next[i]));
+    else if (op === 'del') next.splice(i, 1);
+    return next;
+  }
+  function pageChunks(t) {
+    var out = [[]];
+    t.replace(/\n$/, '').split('\n').forEach(function (l) {
+      var cur = out[out.length - 1];
+      var hasText = cur.some(function (x) { return x.trim() !== '' && !SEP.test(x); });
+      if (SEP.test(l) && hasText) out.push([l]); else cur.push(l);
+    });
+    return out.map(function (lines) {
+      var title = '', sepAt = -1;
+      lines.some(function (x) {
+        if (x.trim() === '' || SEP.test(x)) return false;
+        title = x.replace(/^#+\s*/, '');
+        return true;
+      });
+      lines.some(function (x, k) {
+        if (x.trim() === '') return false;
+        if (SEP.test(x)) sepAt = k;
+        return true;
+      });
+      return { lines: lines, title: title, sepAt: sepAt, sep: sepAt >= 0 ? lines[sepAt] : null };
+    });
+  }
+  function srcHtml(cur) {
+    var now = pageChunks(cur);
+    if (!acted || now.length !== ids.length) {
+      return now.map(function (p) { return p.lines.map(function (l) { return '  ' + esc(l); }).join('\n'); }).join('\n');
+    }
+    var was = pageChunks(DECK);
+    var out = [];
+    now.forEach(function (p, k) {
+      var isCopy = typeof ids[k] !== 'number';
+      var oldSep = isCopy ? null : was[ids[k]].sep;
+      if (p.sepAt < 0 && !isCopy && oldSep !== null) {
+        out.push('<span class="gone">- ' + esc(oldSep) + '</span><span class="cmt">   ← 這頁原本的分隔線拿掉了</span>');
+      }
+      p.lines.forEach(function (l, j) {
+        if (j !== p.sepAt) { out.push('  ' + esc(l)); return; }
+        if (isCopy) { out.push('<span class="add">+ ' + esc(l) + '</span><span class="cmt">   ← 複製出來的那頁</span>'); return; }
+        if (oldSep === l) { out.push('  ' + esc(l)); return; }
+        out.push('<span class="add">+ ' + esc(l) + '</span><span class="cmt">   ← 原本是 ' + esc(oldSep === null ? '（沒有分隔線）' : oldSep) + '</span>');
+      });
+    });
+    was.forEach(function (p, id) {
+      if (ids.indexOf(id) < 0) out.push('<span class="gone">- 「' + esc(p.title) + '」這一頁整段拿掉了</span>');
+    });
+    return out.join('\n');
+  }
+
+  // 每一頁一開始的樣子；複製出來的那頁要跟它的原頁一樣
+  var FIRST = pages(DECK);
+
+  function act(op, i) {
+    var mode = document.querySelector('input[name="mode"]:checked').value;
+    var title = pages(text)[i].title;
+    text = (mode === 'naive' ? naive : real)[op](text, i);
+    ids = nextIds(op, i);
+    acted = true;
+    lastAction = (mode === 'naive' ? '直接剪貼：' : 'SimPPT：') + OPNAME[op] + '「' + title + '」';
+    draw();
+    focusAfter(op, i);
+  }
+
+  // 畫面整個重畫，剛按的那顆按鈕也換掉了：把焦點交給搬過去的那頁的同一顆，按不了就交給旁邊那顆
+  function focusAfter(op, i) {
+    if (op === 'del') { statusEl.focus(); return; }
+    var at = op === 'left' ? i - 1 : (op === 'right' ? i + 1 : i);
+    var card = cardsEl.querySelectorAll('.card')[at];
+    var btns = card ? card.querySelectorAll('.ops button') : [];
+    var order = { left: 0, right: 1, dup: 2 };
+    var b = btns[order[op]];
+    if (b && b.disabled) b = btns[op === 'left' ? 1 : 0];
+    if (b && !b.disabled) b.focus(); else statusEl.focus();
+  }
+
+  function draw() {
+    var now = pages(text);
+    var changed = 0;
+    cardsEl.innerHTML = '';
+    now.forEach(function (p, i) {
+      var was = acted && i < ids.length ? FIRST[origin(ids[i])] : null;
+      var diff = Boolean(was) && (was.bg !== p.bg || was.color !== p.color);
+      if (diff) changed += 1;
+      var card = document.createElement('div');
+      card.className = 'card' + (diff ? ' changed' : '');
+      var slide = document.createElement('div');
+      slide.className = 'slide';
+      slide.style.background = p.bg;
+      slide.style.color = p.color;
+      var t = document.createElement('span');
+      t.textContent = p.title;
+      var s = document.createElement('small');
+      s.textContent = p.bg;
+      slide.appendChild(t);
+      slide.appendChild(s);
+      card.appendChild(slide);
+      if (diff) {
+        var w = document.createElement('div');
+        w.className = 'was';
+        w.textContent = '變色了，原本是 ' + was.bg;
+        card.appendChild(w);
+      }
+      var ops = document.createElement('div');
+      ops.className = 'ops';
+      [['left', '←', '往前移', i === 0], ['right', '→', '往後移', i === now.length - 1], ['dup', '複製', '複製', false], ['del', '刪除', '刪除', now.length < 2]].forEach(function (o) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = o[1];
+        btn.setAttribute('aria-label', o[2] + '「' + p.title + '」');
+        btn.disabled = o[3];
+        btn.addEventListener('click', function () { act(o[0], i); });
+        ops.appendChild(btn);
+      });
+      card.appendChild(ops);
+      cardsEl.appendChild(card);
+    });
+    if (acted) {
+      statusEl.textContent = '剛剛：' + lastAction + '。跟一開始比，'
+        + (changed ? changed + ' 頁的樣子變了' : '每一頁的樣子都一樣')
+        + (text === DECK ? '，原文也一字不差' : '，原文不一樣了');
+      statusEl.className = 'mono ' + (changed ? 'bad' : 'good');
+    } else {
+      statusEl.textContent = '還沒動。下面是原文。';
+      statusEl.className = 'mono';
+    }
+    srcEl.innerHTML = srcHtml(text);
+  }
+
+  function reset() {
+    text = DECK; acted = false; lastAction = '';
+    ids = FIRST.map(function (_, k) { return k; });
+    draw();
+  }
+  document.getElementById('reset').addEventListener('click', reset);
+  document.querySelectorAll('input[name="mode"]').forEach(function (r) { r.addEventListener('change', reset); });
+  reset();
+})();
+</script>
+</body>
+</html>
