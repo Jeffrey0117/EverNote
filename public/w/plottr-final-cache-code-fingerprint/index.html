@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>設定沒變，成品卻是舊的：快取鑰匙漏了畫圖的程式</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --stage: #15171b; --stage-fg: #f2ede6; --stage-line: #3a3f48;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    --stage: #0d0e11; --stage-line: #4a505a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  --stage: #0d0e11; --stage-line: #4a505a;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 17px; color: var(--muted); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.controls > label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg label { padding: 7px 14px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + label { background: var(--accent); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--fg); outline-offset: -2px; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.mono, th.mono { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+button { font: inherit; font-size: 15px; font-weight: 500; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+input[type="range"] { accent-color: var(--accent); width: min(320px, 100%); }
+input[type="checkbox"] { accent-color: var(--accent); width: 18px; height: 18px; }
+.out { font-size: 15px; line-height: 1.7; }
+.keyline { font-family: var(--font-mono); font-size: 13px; background: var(--code-bg); border-radius: 8px; padding: 8px 12px; overflow-wrap: anywhere; }
+.keyline b { color: var(--accent); }
+.row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.phone { width: 150px; flex: none; aspect-ratio: 9 / 16; background: var(--stage); border-radius: 12px; border: 3px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--stage-fg); position: relative; }
+.phone.stale { border-color: var(--bad); }
+.phone .tag { position: absolute; top: 6px; left: 6px; right: 6px; font-size: 11px; text-align: center; border-radius: 6px; padding: 1px 4px; }
+.phone .tag.badtag { background: var(--bad); color: #fff; }
+.phone .tag.goodtag { background: var(--good); color: #fff; }
+.shield { position: relative; width: 74px; height: 84px; display: flex; align-items: center; justify-content: center; }
+.shield svg { position: absolute; inset: 0; }
+.shield span { position: relative; font-weight: 700; font-size: 12px; line-height: 1.15; text-align: center; padding: 0 12px 8px; color: var(--stage-fg); }
+.labelbox { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: #1e2127; border: 2px solid var(--stage-line); color: var(--stage-fg); }
+.caption { font-size: 11px; color: var(--stage-fg); }
+.shelf { display: flex; flex-wrap: wrap; gap: 8px; min-height: 28px; }
+.chip { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; background: var(--code-bg); }
+.chip.hit { border-color: var(--accent); color: var(--accent); }
+.grid { width: 100%; border-collapse: collapse; font-size: 14px; }
+.grid td, .grid th { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: center; }
+.grid td:first-child, .grid th:first-child { text-align: left; font-family: var(--font-mono); font-size: 13px; }
+.yes { color: var(--good); font-weight: 700; }
+.miss { color: var(--bad); font-weight: 700; background: var(--bad-soft); }
+.none { color: var(--muted); }
+.when { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>設定沒變，成品卻是舊的：快取鑰匙漏了畫圖的程式</h1>
+    <p class="lead">拍吧有一個「先出好」：編輯畫面停下來 2 秒，背景就開始把整支片做好存起來。按出片時，設定、原片、速度都沒變，就直接拿那支，commit 7042c69 記的是按下去 0.8 秒完成。同一天晚上改了圖解的畫法，實際出片看到的卻還是舊的樣子。這篇拆三件事：快取的鑰匙為什麼要算進程式本身、手寫的檔案清單漏了會往哪邊壞、同一份清單抄在兩個地方只守住一份會怎樣。</p>
+  </header>
+
+  <section>
+    <h2>先玩一次：先出好，再改畫法</h2>
+    <p>照順序按：先按「編輯停 2 秒」讓它先出好一支，再把出片程式換成新畫法，然後按出片。新畫法是 11-28 晚上真的改的那條規則：盾牌裡超過 3 個字就擠不下，改放到圖示下面的標籤框。</p>
+    <div class="box">
+      <div class="controls">
+        <span>出片程式</span>
+        <div class="seg" role="radiogroup" aria-label="出片程式">
+          <input type="radio" name="code" id="c1" value="1" checked><label for="c1">舊畫法</label>
+          <input type="radio" name="code" id="c2" value="2"><label for="c2">新畫法</label>
+        </div>
+        <label for="withCode"><input type="checkbox" id="withCode"> 鑰匙算進出片程式</label>
+      </div>
+      <div class="controls">
+        <button type="button" id="pre">編輯停 2 秒（先出好）</button>
+        <button type="button" id="go" class="primary">按出片</button>
+        <button type="button" id="reset">重來</button>
+      </div>
+      <div class="keyline" id="keyLine" aria-live="polite"></div>
+      <div>
+        <p class="hint">先出好的成品，用鑰匙當檔名。每次開始做新的一支之前，清到只剩最近 8 支。</p>
+        <div class="shelf" id="shelf"></div>
+      </div>
+      <div class="row">
+        <div id="phone" class="phone" aria-label="出片結果"></div>
+        <p id="goOut" class="out" aria-live="polite" style="flex:1 1 240px;"></p>
+      </div>
+    </div>
+    <p class="hint">這是模型：鑰匙用簡化的雜湊示意（拍吧用 sha256），設定、原片、速度固定不動，畫面只畫盾牌那一塊。「鑰匙算進出片程式」沒勾是 7042c69 的樣子，勾了是 c3b5bca 以後。</p>
+  </section>
+
+  <section>
+    <h2>觀念一：程式也是快取的輸入</h2>
+    <p>成品是「程式拿設定去畫」畫出來的。設定沒變、程式變了，成品也會變。7042c69 的鑰匙只算了資料：壓縮版本、設定、原片的大小和修改時間。</p>
+<pre><code>  const h = createHash('sha256').update(ENCODE_VERSION).update(key).update(`${st.size}:${Math.round(st.mtimeMs)}`).digest('hex').slice(0, 24)</code></pre>
+    <p class="src">src/services/final-cache.ts 的 finalPathFor，7042c69。</p>
+    <p>c3b5bca 之後，同一行多算一個出片程式的指紋：</p>
+<pre><code>  const h = createHash('sha256').update(ENCODE_VERSION).<span class="hl">update(codeVersion())</span>.update(key).update(`${st.size}:${Math.round(st.mtimeMs)}`).digest('hex').slice(0, 24)</code></pre>
+    <p class="src">src/services/final-cache.ts 的 finalPathFor，c3b5bca 以後。</p>
+    <p><code>key</code> 是出片設定、原片路徑和速度轉成的 JSON。算出來的 24 個字就是成品的檔名，找得到這個檔就直接拿。</p>
+    <p>11-28 23:25 的 2688daa 改了 <code>public/scenes.js</code> 和 <code>remotion/src</code> 裡畫圖解的地方。它也在設定裡加了圖解的位置大小，但沒調過位置的片不會多這個欄位，設定的 JSON 一字不差。部署後，這些片算出來的還是同一把鑰匙，先出好的那支是舊程式畫的，照樣被拿出來。c3b5bca 的訊息寫：查出片紀錄，那次是「先出好」直接拿，0 秒。拍吧當天下午剛加了出片紀錄（d865e3a），每次出片記一筆走了哪條路、花幾秒，命中先出好的記成 <code>ready</code>。訊息沒寫查的是哪一份紀錄，但「直接拿、0 秒」這一筆就指向快取。2688daa 和 c3b5bca 兩個 commit 相隔 5 分 46 秒。</p>
+    <p>同一個專案裡，裡面那層快取一開始就想到了這件事。字的圖層也有快取，鑰匙從 11-27 第一天就包含打包程式的指紋：</p>
+<pre><code><span class="cmt">//   key = 這份字幕設定 (props) + 渲染程式的版本 (bundle 指紋)。字、樣式、時間任何一點不同 → key 不同 → 重畫。</span>
+...
+export function overlayKey(props, bundleId) {
+  const { frameMap, overlayOnly, ...rest } = props || {}
+  return createHash('sha256').<span class="hl">update(String(bundleId))</span>.update('\n').update(JSON.stringify(rest)).digest('hex').slice(0, 24)
+}</code></pre>
+    <p class="src">remotion/overlay-cache.mjs（節錄，開頭的註解和 overlayKey）。</p>
+    <p>隔天加在外面的新一層，從零開始想鑰匙該有什麼，就漏了這一項。光抄內層也不夠：打包指紋只看得到打包進瀏覽器的程式，看不到 Node 那邊負責壓片的 <code>render.mjs</code>。判斷的方法是在流程上畫一條線：鑰匙算出來之前跑的程式，結果已經在設定的值裡；鑰匙算完之後才跑的程式，也就是畫面和壓縮，都得另外算進鑰匙。理想的外層鑰匙，要涵蓋內層所有會影響成品的東西，再加上外層自己在鑰匙之後才跑的。壓縮設定是靠手改 <code>ENCODE_VERSION</code> 這個字串涵蓋的（負責壓縮的 <code>remotion/encoder.mjs</code> 不在指紋清單裡），從 v1 改到 v4，每次都跟壓縮設定在同一個 commit 改，目前靠人記得。</p>
+    <p>拍吧現在的兩份指紋是各自維護的，範圍也不一樣。打包指紋還算了 <code>remotion/package-lock.json</code>（套件版本）和 <code>remotion/public</code> 裡的素材（只看檔名、大小、修改時間），成品指紋兩個都沒算。照程式推，只換了字型檔或只升級了出片用的套件，打包會重做，先出好的成品鑰匙卻不變。這是我讀程式推出來的，沒有實際觸發過。</p>
+  </section>
+
+  <section>
+    <h2>觀念二：清單漏一個，是變錯，不是變慢</h2>
+    <p>程式指紋要知道「哪些檔會影響成品」。c3b5bca 的做法是 <code>remotion/src</code> 整個資料夾走一遍，再加一份手寫清單：</p>
+<pre><code>export function codeFiles(root = ROOT): string[] {
+  const walk = (d: string): string[] =&gt; readdirSync(d, { withFileTypes: true }).flatMap((e) =&gt; (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]))
+  const src = join(root, 'remotion', 'src')
+  return [
+    ...(existsSync(src) ? <span class="hl">walk(src)</span> : []),
+    ...[<span class="hl">'remotion/render.mjs', 'remotion/tempo.mjs', 'remotion/keyframes.mjs', 'public/sub-wrap.js', 'public/gap-notes.js', 'public/scenes.js', 'public/scenes-board.js', 'public/scenes-dev.js', 'public/graphics-fx.js', 'public/keyword-caps.js', 'public/frame-look.js', 'public/broll-fx.js'</span>].map((p) =&gt; join(root, p)),
+  ].sort()
+}</code></pre>
+    <p class="src">src/services/final-cache.ts，現在的版本。</p>
+    <p>算指紋時一個一個讀進來，讀不到的就跳過：</p>
+<pre><code>  for (const f of codeFiles(root)) { try { h.update(f.slice(root.length)); h.update(readFileSync(f)) } catch { <span class="hl">/* 沒有就跳過 */</span> } }</code></pre>
+    <p class="src">src/services/final-cache.ts 的 codeVersion。</p>
+    <p>兩種寫法壞掉的方向不一樣。整個資料夾走一遍，多算進一個不相干的檔，最多是改了它也重出一次，變慢而已。手寫清單漏掉一個，改了那個檔鑰匙不會變，拿到的是舊成品，變錯，而且不會報錯。讀不到的檔還會被 <code>catch</code> 安靜地跳過。</p>
+    <p>拍吧另一個地方有意識地選了「變慢」那邊。逐格動畫要知道哪些動態風格需要每格重畫：</p>
+<pre><code><span class="cmt">//    不認得的動態風格一律當「整句都在動」, 所以漏加只會變慢, 不會畫錯。</span></code></pre>
+    <p class="src">remotion/keyframes.mjs 的註解。</p>
+    <p>設計快取時可以先問這一句：有人忘了登記的時候，系統會變慢還是變錯？選變慢那邊。能從資料夾或 import 自動推出來，就不要手寫。</p>
+  </section>
+
+  <section>
+    <h2>觀念三：同一份清單抄兩份，測試只守一份</h2>
+    <p>「出片會載入哪些 <code>public/*.js</code>」這件事，拍吧寫了兩次。一份在打包的指紋（<code>remotion/render.mjs</code>），一份在成品的指紋（<code>final-cache.ts</code>）。打包那份有自動測試：掃 <code>remotion/src</code> 裡 <code>import "../../public/X.js"</code> 這種寫法，看每個檔有沒有出現在 render.mjs 的清單那一行。</p>
+<pre><code>export function missingFromFingerprint(renderSrc: string, srcFiles: Array&lt;[string, string]&gt;): string[] {
+  const used = new Set&lt;string&gt;()
+  for (const [, text] of srcFiles) for (const m of text.matchAll(<span class="hl">/import\s+["']\.\.\/\.\.\/public\/([\w-]+\.js)["']/g</span>)) used.add(m[1])
+  const line = renderSrc.split('\n').find((l) =&gt; l.includes(<span class="hl">'const code = ['</span>)) || ''
+  return [...used].filter((f) =&gt; !line.includes(`'${f}'`))
+}</code></pre>
+    <p class="src">tests/render-bundle-fingerprint.test.ts</p>
+    <p>成品那份的測試是手打一串期望的檔名，只能抓到有人記得打進去的。拉一下時間軸，看兩份清單在每個 commit 的樣子：</p>
+    <div class="box">
+      <label for="t" class="controls">時間 <input type="range" id="t" min="0" max="12" step="1" value="0"></label>
+      <p id="tTitle" class="out" aria-live="polite"></p>
+      <div class="tablewrap"><table class="grid" id="grid" aria-label="兩份清單登記了哪些檔"></table></div>
+      <p id="tTest" class="out"></p>
+    </div>
+    <p class="hint">表格是我用 git 把每個版本的 render.mjs、final-cache.ts 和 remotion/src 取出來重算的：remotion/src 引用了哪些 public 檔，兩份清單各登記了哪些。「測試」那行是把上面那個偵測函式套在當時的檔案上。時間都是 commit 的時間，不是部署的時間。</p>
+    <p>c3b5bca 之後又加了六個共用檔，四個當下兩份都登記了。<code>scenes-dev.js</code> 只登記了有測試守的打包那份，成品那份到 810b3ee 才補上，兩個 commit 相隔 25 小時 14 分。這段時間裡改過它的只有 6ab5258，而那次也改了 <code>remotion/src</code> 和 <code>keyframes.mjs</code>，鑰匙本來就會變。所以從 git 歷史看，找不到單獨踩到這個洞的版本。810b3ee 的訊息寫了補上清單、測試對舊程式驗過會紅，沒寫是怎麼發現的。<code>frame-look.js</code> 兩份都漏，commit 之後打包清單的測試紅了，下一個 commit 兩份一起補上，相隔 5 分 31 秒。</p>
+    <p>往前算，打包清單在 bfb2919 開發時也漏過 <code>scenes.js</code>，那個自動測試就是那次加的。手寫清單漏登記，在一個禮拜裡至少出現了三次。有測試守的那份，漏了當下就被機器抓到；沒守的那份，一天後才另外補上。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>檢查</th><th>結果</th></tr></thead>
+        <tbody>
+          <tr><td>現在的兩個測試檔（final-cache、render-bundle-fingerprint）</td><td class="mono good">4 個全過</td></tr>
+          <tr><td>把 finalPathFor 裡的 <code>.update(codeVersion())</code> 刪掉，也就是把 c3b5bca 修的洞放回去，再跑 final-cache 的測試</td><td class="mono bad">2 個照樣全過</td></tr>
+          <tr><td>打包清單的偵測函式套在 d6409a3 的檔案上</td><td class="mono good">回報漏了 frame-look.js（測試紅）</td></tr>
+          <tr><td>同一個函式套在 7cb12e7 上</td><td class="mono good">沒有漏</td></tr>
+          <tr><td>成品清單在 4e37924 到 810b3ee 之間</td><td class="mono bad">漏 scenes-dev.js，沒有任何測試會紅</td></tr>
+          <tr><td>final-cache 測試手打的期望清單，對到手寫的 12 個檔裡的幾個</td><td class="mono bad">7 個，keyframes.mjs 和後來加的 4 個 public 檔沒列</td></tr>
+          <tr><td>算一次程式指紋（24 個檔，約 222 KB）</td><td class="mono">第一次 12.65 毫秒，之後約 2 毫秒</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>第二列是這篇最想讓人記住的。final-cache 的測試只呼叫算指紋的函式，從來沒呼叫算鑰匙的 <code>finalPathFor</code>。指紋算得再對，鑰匙沒有用到它，測試也看不出來。c3b5bca 說新測試「對舊程式跑是紅的」，紅的原因是舊程式還沒有 <code>codeFiles</code> 這個函式，不是抓到鑰匙少了程式。</p>
+    <p>要守住這件事，測試可以直接測性質：拿一個假專案，改一個會被載入的檔，成品的鑰匙必須跟著變。這種寫法不管清單怎麼排、鑰匙怎麼組，只要接線斷了就會紅。</p>
+    <p>0.8 秒、6.2 秒這幾個數字只寫在 7042c69 的訊息裡，要開伺服器才能重現，我沒有重量。</p>
+    <p>c3b5bca 把指紋記在伺服器程序裡，第一次用到時算一次就不再算，註解寫的理由是「程式只會在部署時換，部署會重開」。這是另一個要有人記得的假設。指紋的成本是我在開發機上量的，機器同時有其他程式在跑，數字只看數量級：每次出片都重算也只要幾毫秒，記起來省下的很少。</p>
+  </section>
+
+  <section>
+    <h2>可以帶走的</h2>
+    <ul>
+      <li><b>快取鑰匙要包含產生結果的程式。</b>在流程上畫一條線，鑰匙算完之後才跑的程式都要算進去。</li>
+      <li><b>新加一層快取，從內層的鑰匙開始加，不要從零開始想。</b>字圖層的鑰匙第一天就有程式指紋，外層從零開始想就漏了；再補上外層自己在鑰匙之後才跑的程式。</li>
+      <li><b>先問漏登記會變慢還是變錯。</b>選變慢那邊，能自動推出來就別手寫清單。</li>
+      <li><b>同一份清單只留一個來源。</b>真的要抄兩份，就寫一個測試把兩份互相比對。</li>
+      <li><b>測試要釘住接線。</b>只把修正拿掉再跑一次，測試沒紅就是沒守到。</li>
+      <li><b>記下每次結果是哪條路出來的。</b>c3b5bca 的訊息寫，查出片紀錄看到那次是「先出好」直接拿、0 秒，才知道拿到的是舊成品。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  // ---- 先出好模型 ----
+  var ENCODE_VERSION = 'nvenc-p4-cq27-or-x264-crf27-aac128-v4';
+  var SETTINGS = '{"props":{"label":"免費？也能很安全？"},"video":"raw.mp4","speed":1}';
+  var SOURCE = '52428800:1764300000000';
+  var CODE = { '1': 'scenes.js 舊畫法：盾牌裡塞長字', '2': 'scenes.js 新畫法：超過 3 個字放下面的標籤框' };
+  var shelf = [];   // { key, look }
+  function fnv(s, seed) {
+    var h = seed >>> 0;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return ('0000000' + h.toString(16)).slice(-8);
+  }
+  function hash(s) { return fnv(s, 2166136261) + fnv(s, 3323198485) + fnv(s, 1505823143); }
+  function codeVersion() { return hash(CODE[pickCode()]).slice(0, 16); }
+  function pickCode() { return document.querySelector('input[name="code"]:checked').value; }
+  function withCode() { return document.getElementById('withCode').checked; }
+  function keyNow() {
+    var parts = [ENCODE_VERSION, withCode() ? codeVersion() : '', SETTINGS, SOURCE];
+    return hash(parts.join('|'));
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var SHIELD = '<svg viewBox="0 0 74 84" aria-hidden="true"><path d="M37 3 L69 15 V40 C69 60 55 74 37 81 C19 74 5 60 5 40 V15 Z" fill="#2e7d4f" stroke="#7fd19b" stroke-width="3"/></svg>';
+  var LABEL = '免費？也能很安全？';
+  function drawPhone(look, stale, tagText) {
+    var el = document.getElementById('phone');
+    el.className = 'phone' + (stale ? ' stale' : '');
+    var inner = look === '1'
+      ? '<div class="shield">' + SHIELD + '<span>' + esc(LABEL) + '</span></div>'
+      : '<div class="shield">' + SHIELD + '</div><div class="labelbox">' + esc(LABEL) + '</div>';
+    el.innerHTML = (tagText ? '<div class="tag ' + (stale ? 'badtag' : 'goodtag') + '">' + esc(tagText) + '</div>' : '') + inner + '<div class="caption">' + (look === '1' ? '舊程式畫的' : '新程式畫的') + '</div>';
+  }
+  function drawEmptyPhone() {
+    var el = document.getElementById('phone');
+    el.className = 'phone';
+    el.innerHTML = '<div class="caption">還沒出片</div>';
+  }
+  function renderKey() {
+    var k = keyNow();
+    document.getElementById('keyLine').innerHTML = '鑰匙 = sha256( 壓縮版本 + ' + (withCode() ? '<b>出片程式指紋 ' + codeVersion() + '</b> + ' : '') + '設定 + 原片大小:修改時間 ) → <b>' + k.slice(0, 24) + '</b>.mp4';
+    var s = document.getElementById('shelf');
+    s.innerHTML = shelf.length ? '' : '<span class="hint">（空的）</span>';
+    shelf.forEach(function (f) {
+      var c = document.createElement('span');
+      c.className = 'chip' + (f.key === k ? ' hit' : '');
+      c.textContent = f.key.slice(0, 12) + '…（' + lookName(f.look) + (f.withCode ? '，鑰匙有算程式' : '') + '）';
+      s.appendChild(c);
+    });
+  }
+  function lookName(look) { return look === '1' ? '舊畫法' : '新畫法'; }
+  function find(k) { for (var i = 0; i < shelf.length; i++) if (shelf[i].key === k) return shelf[i]; return null; }
+  var goOut = document.getElementById('goOut');
+  document.getElementById('pre').addEventListener('click', function () {
+    var k = keyNow();
+    if (find(k)) { goOut.innerHTML = '這把鑰匙已經有先出好的成品，背景不用再做一次。'; renderKey(); return; }
+    if (shelf.length > 8) shelf.length = 8;   // 開始做新的之前先清到 8 支
+    shelf.unshift({ key: k, look: pickCode(), withCode: withCode() });
+    goOut.innerHTML = '背景用<b>' + lookName(pickCode()) + '</b>做好一支，用這把鑰匙存起來。';
+    renderKey();
+  });
+  document.getElementById('go').addEventListener('click', function () {
+    var k = keyNow(), hit = find(k), now = pickCode();
+    if (hit) {
+      var stale = hit.look !== now;
+      drawPhone(hit.look, stale, stale ? '跟現在的畫法不同' : '直接拿');
+      goOut.innerHTML = '鑰匙對上了，<b>直接拿先出好的那支</b>，出片紀錄會記成 ready。'
+        + (stale ? '<br><b class="bad">可是現在的程式是' + lookName(now) + '，這支是用' + lookName(hit.look) + '畫的。</b>設定沒變，鑰匙就沒變。' + (withCode() ? '' : '試試勾「鑰匙算進出片程式」再按一次出片。') : '');
+    } else {
+      drawPhone(now, false, '照常出片');
+      var sameRule = shelf.filter(function (f) { return f.withCode === withCode(); });
+      var reason = !shelf.length ? ''
+        : !sameRule.length ? '架上那幾支是用另一種算法存的（' + (withCode() ? '沒算' : '有算') + '出片程式），算法換了，鑰匙就對不上。'
+        : withCode() ? '現在的程式跟先出好那支不一樣，指紋變了，鑰匙也跟著變，那支不會被拿到。' : '';
+      goOut.innerHTML = '這把鑰匙找不到先出好的成品，<b class="good">照常出片</b>，用的是現在的程式。' + reason;
+    }
+    renderKey();
+  });
+  document.getElementById('reset').addEventListener('click', function () {
+    shelf = []; document.getElementById('c1').checked = true; document.getElementById('withCode').checked = false;
+    goOut.innerHTML = '先按「編輯停 2 秒」。'; drawEmptyPhone(); renderKey();
+  });
+  document.querySelectorAll('input[name="code"], #withCode').forEach(function (r) { r.addEventListener('change', renderKey); });
+  goOut.innerHTML = '先按「編輯停 2 秒」。';
+  drawEmptyPhone();
+  renderKey();
+
+  // ---- 兩份清單的時間軸 (git 重算的結果) ----
+  var FILES = ['sub-wrap.js', 'gap-notes.js', 'scenes.js', 'scenes-board.js', 'scenes-dev.js', 'graphics-fx.js', 'keyword-caps.js', 'frame-look.js', 'broll-fx.js'];
+  // used: remotion/src 引用到的; bundle / fin: 兩份清單登記的 (fin = null 代表成品鑰匙還沒有程式指紋)
+  var A = ['sub-wrap.js', 'gap-notes.js'], B = A.concat(['scenes.js']), C = B.concat(['scenes-board.js']), D = C.concat(['scenes-dev.js']);
+  var E = D.concat(['graphics-fx.js']), F = E.concat(['keyword-caps.js']), G = F.concat(['frame-look.js']), H = G.concat(['broll-fx.js']);
+  var STEPS = [
+    { h: '7042c69', t: '11-28 10:14', what: '先出好上線。成品的鑰匙還沒有程式指紋。', used: A, bundle: A, fin: null, test: '還沒有這個測試' },
+    { h: 'bfb2919', t: '11-28 21:07', what: '加了圖解（scenes.js），打包清單登記了，也加了打包清單的自動測試。', used: B, bundle: B, fin: null, test: 'green' },
+    { h: '2688daa', t: '11-28 23:25', what: '改了圖解的畫法。設定沒變的片拿到舊程式先出好的那支。', used: B, bundle: B, fin: null, test: 'green' },
+    { h: 'c3b5bca', t: '11-28 23:31', what: '成品鑰匙加上程式指紋，清單是手寫的。', used: B, bundle: B, fin: B, test: 'green' },
+    { h: '9a6a677', t: '11-29 10:13', what: '加了 scenes-board.js，兩份都登記。', used: C, bundle: C, fin: C, test: 'green' },
+    { h: '4e37924', t: '11-30 08:28', what: '加了 scenes-dev.js，只登記了打包那份。', used: D, bundle: D, fin: C, test: 'green' },
+    { h: '6ab5258', t: '11-30 14:30', what: '改了 scenes-dev.js（多三種版型皮）。同一個 commit 也改了 remotion/src 和 keyframes.mjs，鑰匙還是變了，這次沒踩到洞。', used: D, bundle: D, fin: C, test: 'green' },
+    { h: '810b3ee', t: '12-01 09:42', what: '補上成品清單。跟 4e37924 相隔 25 小時 14 分。', used: D, bundle: D, fin: D, test: 'green' },
+    { h: '96b93a6', t: '12-01 17:23', what: '加了 graphics-fx.js（圖卡），兩份都登記。', used: E, bundle: E, fin: E, test: 'green' },
+    { h: '5ec4595', t: '12-01 20:31', what: '加了 keyword-caps.js（重點字），兩份都登記。', used: F, bundle: F, fin: F, test: 'green' },
+    { h: 'd6409a3', t: '12-02 19:45', what: '加了 frame-look.js，兩份都漏。', used: G, bundle: F, fin: F, test: 'red' },
+    { h: '7cb12e7', t: '12-02 19:51', what: '下一個 commit 兩份一起補上，相隔 5 分 31 秒。', used: G, bundle: G, fin: G, test: 'green' },
+    { h: 'd194ac6', t: '12-03 07:59', what: '加了 broll-fx.js，兩份都登記。現在就是這個樣子。', used: H, bundle: H, fin: H, test: 'green' },
+  ];
+  var tIn = document.getElementById('t');
+  function cell(file, list, used) {
+    if (used.indexOf(file) < 0) return '<td class="none">還沒有</td>';
+    if (list === null) return '<td class="miss">整份清單還不存在</td>';
+    return list.indexOf(file) >= 0 ? '<td class="yes">有登記</td>' : '<td class="miss">漏了</td>';
+  }
+  function drawTimeline() {
+    var s = STEPS[Number(tIn.value)];
+    document.getElementById('tTitle').innerHTML = '<span class="when">' + s.h + '　' + s.t + '</span><br>' + s.what;
+    var rows = '<thead><tr><th>public 檔</th><th>打包指紋<br>render.mjs</th><th>成品指紋<br>final-cache.ts</th></tr></thead><tbody>';
+    FILES.forEach(function (f) { rows += '<tr><td>' + f + '</td>' + cell(f, s.bundle, s.used) + cell(f, s.fin, s.used) + '</tr>'; });
+    document.getElementById('grid').innerHTML = rows + '</tbody>';
+    var finNote = s.fin === null ? '成品的鑰匙還沒有程式清單' : '成品清單只有手打檔名的測試，不會去比對 import';
+    var t = s.test === 'red' ? '<b class="bad">打包清單的測試：紅</b>，抓到 frame-look.js。' + finNote + '。'
+      : s.test === 'green' ? '打包清單的測試：<span class="good">綠</span>。' + finNote + (s.fin !== null && s.used.some(function (f) { return s.fin.indexOf(f) < 0; }) ? '，<b class="bad">所以漏了也沒人知道</b>。' : '。')
+      : s.test;
+    document.getElementById('tTest').innerHTML = t;
+  }
+  tIn.addEventListener('input', drawTimeline);
+  drawTimeline();
+})();
+</script>
+</body>
+</html>
