@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>程式一行沒改，只是重啟，就開始每分鐘錯一次</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* 版面：單欄講義，整頁同一個底色。先玩一次是一台小小的 bot：硬碟上的檔案、手上的那一份、聊天畫面、紀錄檔 */
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Noto Sans TC", "Microsoft JhengHei", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(27px, 6vw, 40px); font-weight: 900; line-height: 1.25; margin: 0; }
+h1 span, h2 span { display: inline-block; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+.lead code { font-weight: 400; }
+code.nb { white-space: nowrap; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b, .box > b { font-size: 13px; color: var(--soft); font-weight: 700; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+button.next { box-shadow: 0 0 0 3px var(--mark), 0 0 0 5px var(--ink); }
+button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+button[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; line-height: 1.5; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict.idle { color: var(--soft); }
+.verdict small { display: block; font-weight: 400; font-size: 14.5px; line-height: 1.75; color: var(--ink); margin-top: 4px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 14.5px; line-height: 1.65; }
+.file { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+#copy { display: flex; flex-direction: column; gap: 4px; }
+.file > code { align-self: flex-start; background: none; border: 0; padding: 0; font-weight: 700; }
+.entry { font-family: var(--font-code); font-size: 12.5px; line-height: 1.7; border-left: 4px solid var(--line); padding-left: 10px; overflow-wrap: anywhere; }
+.entry.mem { border-left-color: var(--mark); }
+.entry.rem { border-left-color: var(--pass); }
+.entry small { display: block; font-family: var(--font-text); font-size: 12.5px; color: var(--soft); }
+.say { overflow-wrap: anywhere; }
+.err { font-family: var(--font-code); font-size: 12.5px; line-height: 1.7; color: var(--block); overflow-wrap: anywhere; }
+.count { font-weight: 900; font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.count.bad { color: var(--block); }
+.count.good { color: var(--pass); }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; }
+td.num, th.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+@media (max-width: 520px) { th, td { padding: 8px 7px; } table { font-size: 14.5px; } }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1><span>程式一行沒改，<span>只是重啟，</span></span><span>就開始每分鐘錯一次</span></h1>
+    <p class="lead">ClaudeBot 是我的 Telegram 機器人，有個提醒功能：打 <code class="nb">/task add 09:00 寫報告</code>，時間到它會傳訊息給我。11 月 11 日凌晨，Windows 更新把電腦重開，bot 跟著重啟了一次。從那之後，提醒功能每分鐘錯一次，連錯 1,966 次，到隔天早上修好為止。</p>
+    <p>重啟之前的 40 小時，它一個錯都沒有，專案裡也沒有任何新的 commit。原因是更早之前加的另一個功能：它讓 bot 記得每個專案做過什麼決定，存檔的時候剛好選了同一個檔名，<code>data/tasks.json</code>。</p>
+    <p>這篇拆三件事：兩個功能選到同一個檔名，為什麼沒有東西攔下來；為什麼要等到重啟才壞；錯了 1,966 次為什麼沒有人發現。</p>
+    <p class="soft">錯誤的次數和重啟的時間從 bot 的紀錄檔數出來，關機的時間看 Windows 的系統紀錄，寫檔的時間是記憶功能自己記下的。前後兩版的行為，是我把兩版真的程式拿出來，照紀錄裡的順序重播一次。有沒有人因此錯過提醒，我沒有查到證據。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次：按一下重啟</h2>
+    <p>現在是重啟前一刻。記憶功能在 40 小時前寫過一筆，到現在什麼錯都沒有。照著黃色的提示按下去：</p>
+    <div class="lab">
+      <div class="ctl">
+        <b id="l-ver">兩個功能的檔案</b>
+        <div class="opts" id="ver" role="group" aria-labelledby="l-ver">
+          <button type="button" data-v="shared">都叫 tasks.json（以前）</button>
+          <button type="button" data-v="own">各用各的（修好後）</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <b id="l-act">讓一件事發生</b>
+        <div class="opts" id="acts" role="group" aria-labelledby="l-act">
+          <button type="button" data-a="restart">重啟 bot</button>
+          <button type="button" data-a="tick">過 1 分鐘</button>
+          <button type="button" data-a="long">過 1,966 分鐘</button>
+          <button type="button" data-a="add">新增提醒，下一分鐘響</button>
+          <button type="button" data-a="memo">記憶功能多記一筆</button>
+          <button type="button" data-a="done">勾掉提醒</button>
+        </div>
+      </div>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+      <div class="grid">
+        <div class="box"><b>硬碟上的檔案</b><div id="disk"></div></div>
+        <div class="box"><b>提醒功能手上的那一份</b><div id="copy"></div></div>
+        <div class="box"><b>Telegram 上看到的</b><div id="chat"></div></div>
+        <div class="box"><b>紀錄檔裡的錯誤</b><div id="log"></div></div>
+      </div>
+      <div class="opts">
+        <button type="button" id="again">回到重啟前</button>
+        <button type="button" id="empty">從空的硬碟開始</button>
+      </div>
+    </div>
+    <p class="soft">兩個功能的讀檔、存檔和檢查，是照專案的程式改寫的，專案和提醒的內容是編的。紅色那一行錯誤是你的瀏覽器跑到同一行時自己丟出來的，不同瀏覽器的字可能不一樣。真的那次，電腦關了 25 分鐘 bot 才又起來，這裡把它當成同一刻。</p>
+  </section>
+
+  <section>
+    <h2><span>一、檔名是</span><span>沒有人檢查的全域變數</span></h2>
+    <p>提醒功能 2 月 27 日就在了，記憶功能是 11 月 9 日加的，差了 255 天。兩邊存檔的程式放在一起看：</p>
+    <pre><code><span class="dim">// 提醒功能：聊天室 → 一串提醒</span>
+const DATA_PATH = <span class="hl">resolve('data/tasks.json')</span>
+type TaskData = Record&lt;string, TaskItem[]&gt;
+
+<span class="dim">// 記憶功能：專案 → 正在做的事和它的決定</span>
+type TaskData = Record&lt;string, Task&gt;
+const store = createJsonFileStore&lt;TaskData&gt;(<span class="hl">statePath('data', 'tasks.json')</span>, () =&gt; ({}))</code></pre>
+    <p>兩個功能都把自己管的東西叫 task，一個是提醒，一個是專案裡正在做的事。所以檔名一樣，連型別的名字都一樣，叫 <code>TaskData</code>，內容卻不同。兩邊各自看都對。能攔的地方我一個一個看過：</p>
+    <p><b>編譯器不知道它們是同一個檔。</b>讀檔那一行寫的是 <code>JSON.parse(raw) as TaskData</code>。<code>as</code> 只是把我希望的格式寫下來，沒有真的檢查。</p>
+    <p><b>搜尋只找得到一半。</b>在程式裡搜尋 <code>data/tasks.json</code>，只有提醒功能那一行。新功能把路徑拆成兩段寫，要搜 <code>tasks.json</code> 才會兩個一起出現。</p>
+    <p><b>測試碰不到。</b>那時候有 39 個測試檔，沒有一個會跑到提醒功能。而且加新功能的 8 小時前，我才讓測試改用暫存資料夾，免得弄髒真的資料。新功能照新規矩，用上面的 <code>statePath</code> 拿路徑，跑測試時會指到暫存資料夾；提醒功能用 <code>resolve</code>，還寫死在原地。正式跑的時候兩個撞在一起，跑測試的時候卻在兩個資料夾裡。</p>
+  </section>
+
+  <section>
+    <h2><span>二、檔案早就不對了，</span><span>只是還沒有人去讀</span></h2>
+    <p>提醒功能讀檔的開頭是這樣：</p>
+    <pre><code>let cache: TaskData | null = null
+
+function load(): TaskData {
+  <span class="hl">if (cache) return cache</span>
+  try {
+    const raw = readFileSync(DATA_PATH, 'utf-8')
+    cache = JSON.parse(raw) as TaskData
+  } catch {
+    cache = {}
+  }
+  return cache
+}</code></pre>
+    <p>啟動後第一次檢查時讀一次，之後都用手上那一份。11 月 9 日它第一次讀的時候，檔案裡還沒有別人的東西，所以每分鐘檢查都沒事。後來檔案被另一個功能寫成別的格式，它完全不知道，直到下一次啟動。</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>時間</th><th>發生什麼</th><th class="num">錯誤</th></tr></thead>
+        <tbody>
+          <tr><td class="num">11/9 08:46</td><td>記憶功能上線，bot 重啟</td><td class="num">0</td></tr>
+          <tr><td class="num">11/9 09:44</td><td>記憶功能寫進 <code>data/tasks.json</code></td><td class="num">0</td></tr>
+          <tr><td class="num">之後 40 小時</td><td>提醒功能照樣每分鐘檢查，用的是手上那一份</td><td class="num">0</td></tr>
+          <tr><td class="num">11/11 01:32</td><td>Windows 更新，電腦重開，bot 跟著停了</td><td class="num">0</td></tr>
+          <tr><td class="num">11/11 01:57</td><td>bot 重新啟動，重新讀檔</td><td class="num">開始錯</td></tr>
+          <tr><td class="num">11/12 10:44</td><td>修好，再重啟一次</td><td class="num"><span class="block">1,966</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>從 01:57:27 到隔天修好重啟的 10:44:11，是 32 小時 46 分 44 秒，每分鐘檢查一次，最多就是 1,966 次。紀錄裡剛好 1,966 個錯，一次都沒漏。<b>快取沒有擋住這個錯，它把這個錯往後挪了兩天</b>，挪到一次跟它無關的重啟上。只看重啟前後改了什麼，答案會是「什麼都沒改」，頂多懷疑到 Windows 更新頭上。</p>
+    <p>同一份快取還會往另一個方向壞。提醒功能存檔的時候，是把手上那一整份寫回去。在上面的實驗裡，照黃色的提示一路按到新增提醒，再讓記憶功能多記兩筆，最後勾掉提醒，那兩筆就不見了。反過來就不會這樣丟：記憶功能每次寫之前都先看檔案的修改時間，變了就重讀。</p>
+  </section>
+
+  <section>
+    <h2><span>三、每一個看得到的地方</span><span>都正常</span></h2>
+    <p>出錯的是每分鐘檢查的這兩個迴圈：</p>
+    <pre><code>for (const items of Object.values(data)) {
+  <span class="hl">for (const t of items) {</span>        <span class="dim">// 這一格是別人寫的物件，不是陣列</span>
+    if (t.date === today &amp;&amp; !t.done) result.push(t)
+  }
+}</code></pre>
+    <p>它會走過檔案裡的每一格。記憶功能寫的那一格是物件，沒辦法一個一個拿，走到那裡就丟出錯誤，前面已經收好的提醒也一起作廢。所以只要混進一格，所有提醒都不會響。</p>
+    <p>可是 <code>/task add</code> 和 <code>/task</code> 只看自己聊天室的那一格。新增會回「已新增任務」，清單也列得出來。錯誤有人接住，印進紀錄檔，bot 也不會倒。</p>
+    <p>紀錄檔其實喊得很大聲。從第一個錯誤到修好之前，它多了 11,803 行，其中 11,796 行是這個錯和它的堆疊，別的事只有 7 行。可是它只寫在紀錄檔裡，Telegram 上什麼都看不到。後來是怎麼發現的，修正的 commit 沒有寫。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>11 月 12 日的修法很小：提醒功能換成自己的檔名 <code>data/task-schedule.json</code>，檢查的時候跳過不是陣列的那一格。</p>
+    <p>我把修正前後兩版的程式各拿一份，讓兩個功能在同一個空資料夾裡跑。時鐘用假的，從 11 月 9 日 08:46:55 一分鐘一分鐘走到 11 月 12 日 10:44:11，中間照紀錄的時間寫檔、關機、重啟。要檢查幾次沒有事先寫好，是走完才知道的：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>試了什麼</th><th>修正前</th><th>修正後</th></tr></thead>
+        <tbody>
+          <tr><td>記憶功能寫檔之後到關機，檢查了 2,388 次</td><td>0 個錯</td><td>0 個錯</td></tr>
+          <tr><td>重啟之後到修好，檢查了 1,966 次</td><td><span class="block">1,966 個錯</span></td><td><span class="pass">0 個錯</span></td></tr>
+          <tr><td>另外設一個 09:00 的提醒，走過前後十分鐘</td><td><span class="block">沒有響，10 個錯</span></td><td><span class="pass">響一次，0 個錯</span></td></tr>
+          <tr><td>提醒功能讀過檔之後，記憶功能從 1 筆記到 3 筆，再勾掉一個提醒</td><td><span class="block">剩 1 筆</span></td><td><span class="pass">還是 3 筆</span></td></tr>
+          <tr><td>跟著修正一起加的 3 條測試</td><td><span class="block">2 條紅</span></td><td><span class="pass">3 條綠</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>最後把修正前的那一版，換成跑測試時用的暫存資料夾，一樣從空的開始再重播一次：0 個錯。錯還在，只是兩個檔案被分開了。</p>
+  </section>
+
+  <section>
+    <h2>還沒改的</h2>
+    <p>換檔名擋得住這一次，擋不住下一次。哪天第三個功能又選到用過的檔名，一樣沒有東西會攔；而且外來的資料現在會被安靜跳過，連那 1,966 次錯誤都不會有。要攔這一類錯，得有一個地方專門發檔名，重複就不給。這是我的建議，專案裡還沒有做。</p>
+  </section>
+
+  <section>
+    <h2>記一句話就好</h2>
+    <p><b>檔名是全域變數，只是沒有編譯器替你檢查。</b>兩個模組都以為那個檔是自己的，要等到其中一個重新去讀，才會知道不是。</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var SHARED = 'data/tasks.json', OWN = 'data/task-schedule.json';
+  var CHAT = '42', PROJECT = 'C:/work/app';
+  var START = Date.UTC(2026, 10, 9, 8, 47);   // 11/9 08:47，bot 帶著新功能啟動
+  var sim, version = 'shared';
+
+  /* ── 時鐘和硬碟 ─────────────────────────────────── */
+  function clock(plus) { return new Date(START + (sim.minute + (plus || 0)) * 60000); }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function hhmm(plus) { var d = clock(plus); return two(d.getUTCHours()) + ':' + two(d.getUTCMinutes()); }
+  function today(plus) { var d = clock(plus); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); }
+  function writeFile(path, data) { sim.disk[path] = { text: JSON.stringify(data), stamp: ++sim.stamp }; }
+  function readFile(path) { if (!sim.disk[path]) throw new Error('ENOENT'); return sim.disk[path].text; }
+
+  /* ── 提醒功能（src/plugins/task/task-store.ts）──────── */
+  function makeReminders(path, skipStrangers) {
+    var cache = null;
+    function load() {
+      if (cache) return cache;
+      try { cache = JSON.parse(readFile(path)); } catch (e) { cache = {}; }
+      return cache;
+    }
+    function save(data) { writeFile(path, data); cache = data; }
+    function change(edit) { var data = load(), next = Object.assign({}, data); next[CHAT] = edit(data[CHAT] || []); save(next); }
+    return {
+      copy: function () { return cache; },
+      /* 只給畫面用：看一眼，不會讓 bot 去讀檔 */
+      peek: function () { var d = cache; if (d === null) { try { d = JSON.parse(readFile(path)); } catch (e) { d = {}; } } return d[CHAT] || []; },
+      add: function (item) { change(function (list) { return list.concat([item]); }); },
+      mine: function () { return load()[CHAT] || []; },
+      mark: function (id, field) { change(function (list) { return list.map(function (t) { var n = {}; n[field] = true; return t.id === id ? Object.assign({}, t, n) : t; }); }); },
+      pending: function (day) {
+        var data = load(), result = [];
+        for (const items of Object.values(data)) {
+          if (skipStrangers && !Array.isArray(items)) continue;
+          for (const t of items) { if (t.date === day && !t.done) result.push(t); }
+        }
+        return result;
+      }
+    };
+  }
+
+  /* ── 記憶功能（src/bot/task-store.ts）：檔案變了就重讀 ──── */
+  function makeMemory(path) {
+    var cache = null, seen = -1;
+    function load() {
+      var now = sim.disk[path] ? sim.disk[path].stamp : -1;
+      if (cache !== null && now === seen) return cache;
+      try { cache = JSON.parse(readFile(path)); } catch (e) { cache = {}; }
+      seen = now;
+      return cache;
+    }
+    return {
+      count: function () { var t = load()[PROJECT]; return t ? t.decisions.length : 0; },
+      record: function (text) {
+        var data = load(), task = data[PROJECT] || { title: text, decisions: [] }, next = Object.assign({}, data);
+        next[PROJECT] = Object.assign({}, task, { decisions: task.decisions.concat([text]).slice(-40) });
+        writeFile(path, next);
+        cache = next; seen = sim.disk[path].stamp;
+      }
+    };
+  }
+
+  /* ── bot ───────────────────────────────────────── */
+  function boot() {
+    sim.reminders = version === 'shared' ? makeReminders(SHARED, false) : makeReminders(OWN, true);
+    sim.memory = makeMemory(SHARED);
+  }
+  function everyMinute() {
+    sim.minute++;
+    try {
+      sim.reminders.pending(today()).forEach(function (t) {
+        if (t.rang || t.startTime !== hhmm()) return;
+        sim.chat.push('任務開始！' + t.startTime + ' ' + t.text);
+        sim.reminders.mark(t.id, 'rang');
+      });
+    } catch (err) {
+      sim.errors++;
+      sim.lastError = '[task] scheduler error: ' + err.name + ': ' + err.message;
+    }
+  }
+  function pass(minutes) { for (var i = 0; i < minutes; i++) everyMinute(); }
+  function begin(quiet) {
+    sim = { disk: {}, stamp: 0, minute: 0, errors: 0, lastError: '', chat: [], notes: 0, last: 'begin', lost: null };
+    boot();
+    if (quiet) { pass(57); memo(); pass(2388); sim.minute += 25; sim.last = 'quiet'; }   // 最後 25 分鐘電腦關著，沒有檢查
+  }
+  function waiting(t) { return !t.done && t.date === today(); }
+  function memo() { sim.notes++; sim.memory.record('決定 ' + sim.notes); }
+
+  var ACT = {
+    restart: function () { boot(); },
+    tick: function () { pass(1); },
+    long: function () { pass(1966); },
+    add: function () {
+      if (today(1) !== today()) pass(1);   // 提醒記在新增當天，跨午夜就先走過去
+      sim.reminders.add({ id: 't-' + sim.stamp, text: '寫報告', startTime: hhmm(1), dueAt: sim.minute + 1, date: today(), done: false, rang: false });
+      sim.chat.push('已新增任務 ' + hhmm(1) + ' 寫報告');
+    },
+    memo: memo,
+    done: function () {
+      var open = sim.reminders.mine().filter(waiting)[0];
+      if (!open) return;
+      sim.reminders.mark(open.id, 'done');
+      sim.chat.push('已完成：' + open.text);
+    }
+  };
+
+  /* ── 畫面 ──────────────────────────────────────── */
+  function node(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function entries(data) {
+    return Object.keys(data).map(function (key) {
+      var v = data[key], isList = Array.isArray(v);
+      var text = isList ? '"' + key + '": [ ' + v.map(function (t) { return t.startTime + ' ' + t.text + (t.done ? '（完成）' : ''); }).join(', ') + ' ]'
+        : '"' + key + '": { decisions: [ ' + v.decisions.join(', ') + ' ] }';
+      var e = node('div', 'entry ' + (isList ? 'rem' : 'mem'), text);
+      e.appendChild(node('small', '', isList ? '提醒功能的格式：一串提醒' : '記憶功能的格式：一個物件'));
+      return e;
+    });
+  }
+  function fill(id, kids) { var box = $(id); box.textContent = ''; kids.forEach(function (k) { box.appendChild(k); }); }
+
+  function verdict() {
+    var list = sim.reminders.peek(), open = list.filter(waiting).length, newest = list[list.length - 1];
+    var late = list.filter(function (t) { return !t.done && !t.rang && t.dueAt <= sim.minute; });
+    if (sim.lost) return ['block', '記憶功能的 ' + sim.lost[0] + ' 筆，剩 ' + sim.lost[1] + ' 筆。', '提醒功能存檔的時候，把手上那一整份舊的寫回去，它沒看過的東西就被蓋掉了。', version === 'shared' ? 'own' : ''];
+    if (version === 'own') {
+      if (newest && !newest.done && !newest.rang) return ['pass', '0 個錯誤。', '兩個功能各用各的檔案。再過 1 分鐘，看提醒會不會響。', 'tick'];
+      return ['pass', '0 個錯誤。', newest && newest.rang ? '兩個功能各用各的檔案，' + newest.startTime + ' 的提醒也響了。' : '兩個功能各用各的檔案，重啟幾次都一樣。', newest && newest.rang ? '' : 'add'];
+    }
+    if (sim.last === 'add' && sim.reminders.copy()[PROJECT]) return ['idle', '「已新增任務」。看起來很正常。', '再過 1 分鐘，看它會不會響。', 'tick'];
+    if (sim.errors) {
+      if (late.length && (sim.last === 'tick' || sim.last === 'long')) return ['block', late[late.length - 1].startTime + ' 的提醒沒有響。', '新增的時候它回了「已新增任務」，當天的清單裡也看得到。每分鐘的檢查卻走到別人的那一格就停了。', open ? 'memo' : 'add'];
+      if (sim.last === 'memo' && open) return ['idle', '記憶功能現在有 ' + sim.memory.count() + ' 筆。', '把提醒勾掉，再看一次硬碟上的檔案。', 'done'];
+      return ['block', '錯了 ' + sim.errors.toLocaleString('en-US') + ' 次。', '每分鐘檢查一次，每次都停在同一行。程式一行都沒有改。', open ? 'memo' : 'add'];
+    }
+    if (sim.last === 'restart' && sim.disk[SHARED]) return ['idle', '重啟好了。', '提醒功能手上那一份沒了，下一次檢查就會重新讀檔。', 'tick'];
+    var foreign = sim.disk[SHARED] && sim.memory.count() && sim.reminders.copy() && !sim.reminders.copy()[PROJECT];
+    if (foreign) return ['pass', '到現在 0 個錯誤。', '檔案裡已經有別人寫的那一格，可是提醒功能手上是之前讀的那一份，還沒有再看過檔案。', 'restart'];
+    var fresh = sim.last === 'begin';
+    return [fresh ? 'idle' : 'pass', fresh ? '還沒有事情發生。' : '到現在 0 個錯誤。', '硬碟上' + (sim.disk[SHARED] ? '有一個檔案。' : '是空的。') + '自己排順序試試看。', ''];
+  }
+
+  function draw() {
+    var v = verdict(), box = $('verdict');
+    box.className = 'verdict ' + v[0];
+    box.textContent = v[1];
+    box.appendChild(node('small', '', v[2]));
+
+    var paths = Object.keys(sim.disk).sort();
+    fill('disk', paths.length ? paths.map(function (p) {
+      var f = node('div', 'file'); f.appendChild(node('code', '', p));
+      entries(JSON.parse(sim.disk[p].text)).forEach(function (e) { f.appendChild(e); });
+      return f;
+    }) : [node('div', 'say', '（還沒有檔案）')]);
+
+    var copy = sim.reminders.copy();
+    fill('copy', copy === null ? [node('div', 'say', '還沒讀過檔案')] : Object.keys(copy).length ? entries(copy) : [node('div', 'say', '空的。它讀檔的時候，檔案還不存在。')]);
+    fill('chat', sim.chat.length ? sim.chat.slice(-3).map(function (t) { return node('div', 'say', t); }) : [node('div', 'say', '沒有新訊息')]);
+    var log = [node('div', 'count ' + (sim.errors ? 'bad' : 'good'), sim.errors.toLocaleString('en-US') + ' 個')];
+    if (sim.errors) log.push(node('div', 'err', sim.lastError));
+    log.push(node('div', 'soft', '現在是 ' + today() + ' ' + hhmm()));
+    fill('log', log);
+
+    $('ver').querySelectorAll('button').forEach(function (b) { var on = b.getAttribute('data-v') === version; b.setAttribute('aria-pressed', String(on)); b.className = v[3] === b.getAttribute('data-v') && !on ? 'next' : ''; });
+    $('acts').querySelectorAll('button').forEach(function (b) {
+      var a = b.getAttribute('data-a');
+      b.className = v[3] === a ? 'next' : '';
+      if (a === 'done') b.setAttribute('aria-disabled', String(!sim.reminders.peek().some(waiting)));
+    });
+  }
+
+  $('acts').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b || b.getAttribute('aria-disabled') === 'true') return;
+    var a = b.getAttribute('data-a');
+    var before = sim.memory.count();
+    ACT[a]();
+    var after = sim.memory.count();
+    sim.last = a;
+    sim.lost = after < before ? [before, after] : null;
+    draw();
+  });
+  $('ver').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { version = b.getAttribute('data-v'); begin(true); draw(); } });
+  $('again').addEventListener('click', function () { begin(true); draw(); });
+  $('empty').addEventListener('click', function () { begin(false); draw(); });
+
+  begin(true);
+  draw();
+})();
+</script>
+</body>
+</html>
