@@ -75,7 +75,8 @@ GNU tar 看了一眼：喔，主機 `C`，路徑 `\Users\me\...`，我去連連�
 
 ## 為什麼只有某些電腦會壞
 
-Windows 10 從 1803 版起其實內建了 tar，在 `C:\Windows\System32\tar.exe`。
+Windows 10 其實內建了 tar，在 `C:\Windows\System32\tar.exe`。
+微軟在 2017 年底的 Insider 組建 17063 加進來（[官方公告](https://devblogs.microsoft.com/commandline/tar-and-curl-come-to-windows/)），隔年春天的 1803 正式版就有了。
 
 但它不是 GNU tar，是 [bsdtar](https://www.libarchive.org/)（libarchive 那一套），沒有遠端磁帶這個功能，看到 `C:` 就當成一般路徑。
 
