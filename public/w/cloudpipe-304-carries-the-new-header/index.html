@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>快取規則改好了，舊檔還是只留四小時：304 也要帶新標頭</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.ctl[aria-disabled="true"] { opacity: 0.4; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .act { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:disabled { cursor: default; }
+.opts button:focus-visible, .act:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stats div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); min-width: 0; }
+.stats small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.stats span { font-family: var(--font-code); font-size: 15px; font-weight: 700; }
+.stats .jump { color: var(--block); }
+.stats .still { color: var(--pass); }
+@media (max-width: 620px) { .stats { grid-template-columns: 1fr 1fr; } }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+/* 這幾頁共用的小零件 */
+.stats.three { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 620px) { .stats.three { grid-template-columns: 1fr; } }
+input[type="range"] { width: 100%; accent-color: var(--ink); }
+input[type="text"] { font-family: var(--font-code); font-size: 14px; width: 100%; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.bad { color: var(--block); font-weight: 700; }
+.good { color: var(--pass); font-weight: 700; }
+.hops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hops > div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel); min-width: 0; font-size: 14px; line-height: 1.6; }
+.hops b { display: block; font-size: 13px; color: var(--soft); }
+.hops code { display: inline-block; margin-top: 4px; }
+@media (max-width: 620px) { .hops { grid-template-columns: 1fr; } }
+.log { font-family: var(--font-code); font-size: 13px; line-height: 1.7; margin: 0; padding: 0; list-style: none; gap: 4px; min-height: 11em; }
+.log li { border-left: 3px solid var(--line); padding-left: 10px; }
+.log li.bad { border-color: var(--block); font-weight: 400; } .log li.good { border-color: var(--pass); font-weight: 400; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>快取規則改好了，舊檔還是只留四小時：304 也要帶新標頭</h1>
+    <p class="lead">我在自己的部署平台 CloudPipe 加了一條規則：檔名會跟著內容變的檔案，請瀏覽器留一年。規則寫對了，測試也過，但 Cloudflare 手上已經有的舊檔，標頭怎麼都不更新。漏掉的是一個狀態碼。</p>
+    <p>這篇拆三件事：什麼檔案可以放心留一年、304 回應為什麼會決定舊檔的命運、一條用猜的規則會猜錯什麼。</p>
+  </section>
+
+  <section>
+    <h2>為什麼要留一年</h2>
+    <p>12 月 12 日量了所有網站。程式自己回一頁只要 0.2 到 7 毫秒，訪客卻要等大約 0.9 秒。時間都花在路上：台灣有些網路會被帶到 Cloudflare 在美國聖荷西的機房，來回一趟大約 0.32 秒，第一趟還要再加 0.3 秒建立連線。</p>
+    <p>所以一頁多快，看的是它要跑幾趟。<b>最便宜的一趟，是不用跑的那一趟。</b></p>
+    <p>打包工具產生的檔案，名字裡有一段跟著內容變的字，像 <code>index-l958AytN.js</code>。內容改了，名字就換，同一個網址永遠是同一份內容。這種檔案可以放心留一年。但很多專案送出去的是預設的 <code>max-age=0</code>，Cloudflare 再對瀏覽器說留四小時。</p>
+    <p>六十個專案一個一個改，下一個新專案還是會忘。所以規則放在大門：平台轉送專案的回應時，由一個函式決定要不要換標頭。專案自己寫了 <code>no-store</code>、<code>no-cache</code>、<code>private</code> 或 <code>immutable</code> 的，照它的意思，不動。帶著 cookie 的回應也不動。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次</h2>
+    <p>一開始，邊緣（離訪客近的那台快取）手上有一份舊檔，是規則上線前跟源站拿的。源站就是真正放檔案的伺服器，在這裡是我的平台。每按一次「訪客來」，就有一個新訪客來要這個檔。先用「只管 200」按三次，再換成「200 和 304」。</p>
+    <div class="lab">
+      <div class="ctl"><b>大門的規則管哪些回應</b>
+        <div class="opts" role="group" aria-label="大門的規則管哪些回應">
+          <button type="button" data-rule="200" aria-pressed="true">只管 200（第一版）</button>
+          <button type="button" data-rule="304" aria-pressed="false">200 和 304（修好後）</button>
+        </div></div>
+      <div class="hops" aria-live="polite">
+        <div><b>瀏覽器被告知</b><span id="h-browser"></span></div>
+        <div><b>邊緣手上那份</b><span id="h-edge"></span></div>
+        <div><b>源站回了什麼</b><span id="h-home"></span></div>
+      </div>
+      <div class="row">
+        <button type="button" class="act" id="visit">訪客來</button>
+        <button type="button" class="act" id="ship">出新版（檔名換掉）</button>
+        <button type="button" class="act" id="reset">重來</button>
+      </div>
+      <ul class="log" id="log"></ul>
+    </div>
+    <p>第一版有個騙人的地方：按「出新版」再來，它就對了。新檔名邊緣沒看過，會拿到完整的 200，規則有套上。<b>所以你拿新檔去測，永遠測不出這個問題。</b></p>
+    <p class="soft">這是簡化的模型。真的 Cloudflare 不是每次都回源站問，要等它覺得手上那份過期。這裡假設標頭還是舊的時候，每次都剛好要問。</p>
+  </section>
+
+  <section>
+    <h2>一、304 不是「什麼都沒說」</h2>
+    <p>快取手上有一份舊的，不確定還能不能用，就回來問：「這份改過嗎？」沒改，伺服器回 304，沒有內容，只有標頭。快取就繼續用手上那份。</p>
+    <p>容易忘的是後半句。HTTP 的規定是，<b>快取收到 304，要拿裡面的標頭去更新手上那份的標頭</b>。304 裡的 <code>cache-control</code> 是新的，舊檔就換成新的期限；304 裡還是舊的，舊檔就照舊的走。</p>
+    <p>第一版的規則只看 200：</p>
+    <pre><code>if (method !== 'GET' &amp;&amp; method !== 'HEAD') return headers;
+<span class="hl">if (status !== 200) return headers;</span>      <span class="dim">// 304 從這裡原封不動走掉</span></code></pre>
+    <p>檔案沒改，所以每次都是 304。每次 304 都帶著專案原本的 <code>max-age=0</code>。Cloudflare 每次問、每次都再聽一次舊的答案，然後繼續對瀏覽器說四小時。</p>
+    <p>修正是一個條件，在第一版之後不到兩分鐘的下一個 commit：</p>
+    <pre><code><span class="dim">// src/core/asset-cache.js</span>
+<span class="dim">// 304 too: a cache asking "has it changed?" keeps its old headers unless the</span>
+<span class="dim">// answer carries new ones, so Cloudflare would go on telling browsers four hours.</span>
+<span class="hl">if (status !== 200 &amp;&amp; status !== 304) return headers;</span></code></pre>
+    <p>更值得看的是測試。第一版有一行測試寫著「304 不要動」，它是綠的。<b>測試把錯的想法也守住了。</b>修的時候那一行換成 206，另外加一條專門測 304。</p>
+  </section>
+
+  <section>
+    <h2>二、怎麼看出名字會跟著內容變</h2>
+    <p>平台不認識每個專案的打包工具，只能從網址猜。要先是圖片、字型、樣式、程式這類檔案，再符合下面任何一條：</p>
+    <ul>
+      <li>在 <code>/_next/static/</code> 底下。</li>
+      <li>副檔名前面有一段 8 個字元以上的字，裡面有數字，或大小寫混著。</li>
+      <li><code>?v=</code> 後面有 8 個字元以上，而且有數字。</li>
+    </ul>
+    <p>打一個檔名試試。這裡跑的是同一套判斷規則（平台直接送檔案的靜態專案另外還有幾條，這裡沒放）：</p>
+    <div class="lab">
+      <label class="ctl"><b>網址的路徑</b><input type="text" id="url" value="/assets/index-l958AytN.js" spellcheck="false" autocomplete="off"></label>
+      <div class="opts" id="samples" role="group" aria-label="範例"></div>
+      <p id="verdict" aria-live="polite"></p>
+    </div>
+    <p>「要有數字或大小寫混著」這條擋掉了 <code>bootstrap-datepicker.js</code>：datepicker 夠長，但沒數字、沒大寫。手打的 <code>?v=duck</code> 也擋掉了，因為手打的版本號很容易忘了改。</p>
+  </section>
+
+  <section>
+    <h2>三、猜的規則，要知道它會猜錯什麼</h2>
+    <p>上面的範例裡有一個它猜錯的：<code>pdf-reader-v2.js</code>。這是人取的名字，剛好夠長又有數字，被當成會跟著內容變的檔名。</p>
+    <p>兩種猜錯的代價不一樣：</p>
+    <ul>
+      <li><b>該留的沒留：</b>多跑一趟，跟以前一樣慢。</li>
+      <li><b>不該留的留了一年：</b>你改了檔案、名字沒改，看過的人的瀏覽器一年內不會再來問。伺服器這邊叫不回來，只能換網址。</li>
+    </ul>
+    <p>第二種貴很多，所以這種規則寧可漏，不要錯。只看名字猜，縫一定會有，所以要留一條讓專案自己說了算的路：自己送 <code>no-cache</code>，平台就不動它。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>我把兩個 commit 的函式各拿出來，餵一樣的東西：<code>GET /assets/index-l958AytN.js</code>，專案原本的標頭是 <code>public, max-age=0</code>。</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>狀態碼</th><th>第一版送出去的</th><th>修好後送出去的</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">200</td><td class="mono"><span class="pass">max-age=31536000, immutable</span></td><td class="mono"><span class="pass">max-age=31536000, immutable</span></td></tr>
+        <tr><td class="mono">304</td><td class="mono"><span class="block">max-age=0</span></td><td class="mono"><span class="pass">max-age=31536000, immutable</span></td></tr>
+      </tbody></table></div>
+    <p>這個函式現在有 9 個測試，我跑的時候全過。它是純函式：不讀檔、不連線，也不改傳進來的標頭，所以每一種狀態碼都能直接測。</p>
+    <p>要在真的服務上看，就直接打源站，不要經過 Cloudflare，不然 304 可能是它自己回的。看兩次。一次用平常的方式拿，一次帶上 <code>If-None-Match</code> 讓它回 304，兩次的 <code>cache-control</code> 要一樣。有的伺服器不給 etag，就改用 <code>If-Modified-Since</code>：</p>
+    <pre><code>curl -sI http://localhost:3000/assets/index-l958AytN.js
+curl -sI -H 'If-None-Match: "剛剛看到的 etag"' http://localhost:3000/assets/index-l958AytN.js</code></pre>
+    <p>記一句話就好：<b>改了回應的標頭，就要想到手上已經有舊檔的人，他們聽到的是 304，不是 200。</b></p>
+  </section>
+</main>
+<script>
+(function () {
+  var YEAR = 'max-age=31536000', ZERO = 'max-age=0', FOUR = 'max-age=14400';
+  var rule = '200', version, edge, lines;
+  function el(id) { return document.getElementById(id); }
+  function code(id, before, text) {
+    var box = el(id), c = document.createElement('code');
+    box.textContent = before; c.textContent = text;
+    if (text) { box.appendChild(document.createElement('br')); box.appendChild(c); }
+  }
+  function paint() {
+    var ul = el('log'); ul.textContent = '';
+    lines.slice(-6).forEach(function (l) { var li = document.createElement('li'); li.textContent = l[0]; li.className = l[1]; ul.appendChild(li); });
+    if (edge) code('h-edge', '第 ' + edge.v + ' 版的檔', edge.cc); else code('h-edge', '沒有這個檔名', '');
+  }
+  function reset() {
+    version = 1; edge = { v: 1, cc: ZERO }; lines = [['規則剛上線，邊緣手上是之前拿的檔', '']];
+    code('h-browser', '還沒有人來', ''); code('h-home', '還沒被問', ''); paint();
+  }
+  function visit() {
+    if (edge && edge.cc === YEAR) {
+      code('h-home', '沒被問到', '');
+      lines.push(['邊緣直接給，沒有回源站問。瀏覽器留一年', 'good']);
+    } else {
+      var status = edge ? 304 : 200;
+      var cc = status === 200 || rule === '304' ? YEAR : ZERO;
+      edge = { v: version, cc: cc };          // a 304 refreshes the stored headers, right or wrong
+      code('h-home', status === 200 ? '200，整個檔' : '304，沒改過', cc);
+      lines.push([(status === 200 ? '邊緣沒有，回源站拿：200' : '邊緣回源站問：304') + '，標頭 ' + cc + (cc === YEAR ? '。瀏覽器留一年' : '。瀏覽器還是四小時'), cc === YEAR ? 'good' : 'bad']);
+    }
+    if (edge.cc === YEAR) code('h-browser', '留一年', YEAR); else code('h-browser', '留四小時', FOUR);
+    paint();
+  }
+  el('visit').addEventListener('click', visit);
+  el('ship').addEventListener('click', function () { version += 1; edge = null; lines.push(['出了第 ' + version + ' 版，檔名換了，邊緣沒看過', '']); paint(); });
+  el('reset').addEventListener('click', reset);
+  document.querySelectorAll('[data-rule]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      rule = b.dataset.rule;
+      document.querySelectorAll('[data-rule]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      reset();
+    });
+  });
+  reset();
+
+  // The same rules as src/core/asset-cache.js, returning which one matched.
+  var STATIC_EXT = /\.(?:js|mjs|css|woff2?|ttf|otf|png|jpe?g|gif|webp|avif|svg|ico)$/i;
+  var STAMP = /[.-]([A-Za-z0-9_-]{8,})\.[A-Za-z0-9]+$/;
+  function generated(t) { return /\d/.test(t) || (/[a-z]/.test(t) && /[A-Z]/.test(t)); }
+  function judge(url) {
+    var q = url.indexOf('?'), path = q === -1 ? url : url.slice(0, q), query = q === -1 ? '' : url.slice(q + 1);
+    if (!STATIC_EXT.test(path)) return [false, '不是圖片、字型、樣式或程式檔'];
+    if (path.indexOf('/_next/static/') === 0) return [true, '在 /_next/static/ 底下'];
+    var stamp = STAMP.exec(path.slice(path.lastIndexOf('/') + 1));
+    if (stamp && generated(stamp[1])) return [true, '像雜湊的一段是「' + stamp[1] + '」'];
+    var m = /(?:^|&)v=([A-Za-z0-9]{8,})(?:&|$)/.exec(query);
+    if (m && /\d/.test(m[1])) return [true, '版本號是「' + m[1] + '」'];
+    return [false, stamp ? '「' + stamp[1] + '」看起來是普通單字' : '名字裡沒有像雜湊的一段'];
+  }
+  function show() {
+    var r = judge(el('url').value.trim()), p = el('verdict'), b = document.createElement('b');
+    b.className = r[0] ? 'good' : ''; b.textContent = r[0] ? '留一年' : '不動它';
+    p.textContent = ''; p.appendChild(b); p.appendChild(document.createTextNode('。' + r[1] + '。'));
+  }
+  ['/assets/index-l958AytN.js', '/js/bootstrap-datepicker.js', '/app.css?v=1794644456', '/favicon.svg?v=duck', '/js/pdf-reader-v2.js'].forEach(function (u) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = u;
+    b.addEventListener('click', function () { el('url').value = u; show(); });
+    el('samples').appendChild(b);
+  });
+  el('url').addEventListener('input', show);
+  show();
+})();
+</script>
+</body>
+</html>
