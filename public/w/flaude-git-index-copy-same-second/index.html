@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>複製一份 git index，同一秒改的字就不見了</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* 版面：單欄講義，整頁同一個底色。先玩一次是一個小模型：選怎麼改、什麼時候開副本，看 git 一步步怎麼判斷 */
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.times { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.times li { display: grid; grid-template-columns: 7.2em 1fr; gap: 12px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.6; }
+.times li:first-child { border-top: 0; }
+.times time { font-family: var(--font-code); font-size: 13px; font-weight: 700; padding-top: 2px; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.facts div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); min-width: 0; }
+.facts small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; }
+.facts span { font-family: var(--font-code); font-size: 14px; font-weight: 700; }
+@media (max-width: 560px) { .facts { grid-template-columns: 1fr; } .times li { grid-template-columns: 1fr; gap: 0; } }
+.flow { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.flow li { display: grid; grid-template-columns: 7.2em 1fr; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 15px; line-height: 1.6; }
+.flow li b { font-weight: 900; }
+.flow li.open { border-color: var(--pass); }
+.flow li.trust { border-color: var(--block); }
+@media (max-width: 480px) { .flow li { grid-template-columns: 1fr; gap: 0; } }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); margin-top: 4px; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>複製一份 git index，同一秒改的字就不見了</h1>
+    <p class="lead">Flaude 可以把專案連同還沒 commit 的改動複製一份，讓 Claude 在副本裡做，做完你再決定要不要收。有一種改動會在副本裡消失：檔案寫好、commit、再改成一樣的大小，三件事落在同一秒裡。修正只有三行，複製完把副本的時間改回原本的時間。</p>
+    <p>這篇拆三件事：git 怎麼不打開檔案就判斷它沒改、為什麼 index 檔自己的時間是最後一道防線、為什麼那個時間要捨去到整秒。</p>
+    <p class="soft">文中的實驗結果是在 Windows 上用 git 2.55 真的跑出來的。實驗只碰暫存資料夾裡另外開的 repo。</p>
+  </section>
+
+  <section>
+    <h2>問題在哪</h2>
+    <p>做副本不能動專案自己的 index。那是 git 的暫存區，你可能已經 <code>git add</code> 了一半。所以 Flaude 把 index 複製到別的地方，用環境變數 <code>GIT_INDEX_FILE</code> 叫 git 改用這一份，再請 git 把資料夾加進去，拍成一個 tree：</p>
+    <pre><code><span class="dim">// lib/tries.js，簡化過</span>
+const env = { GIT_INDEX_FILE: file };       <span class="dim">// git 改用這份 index，專案自己的不動</span>
+<span class="hl">fs.copyFileSync(projectIndex, file);</span>         <span class="dim">// 修正前：直接複製</span>
+await git(dir, ['add', '-A', '--', ':/'], { env });  <span class="dim">// 新檔超過 500 個或 50 MB 時改用 -u，只收 git 知道的檔</span>
+const tree = await git(dir, ['write-tree'], { env });
+<span class="dim">// 接著 commit-tree 包成一個 commit，再 git worktree add 開出副本</span></code></pre>
+    <p>出事的情況是這樣：<code>a.txt</code> 寫成 one、two、three 三行，馬上 commit。還在同一秒裡，它又被改成 one、WIP、three。two 和 WIP 都是三個字母，檔案大小一樣。過幾秒開副本，副本裡的 <code>a.txt</code> 還是 two。</p>
+    <p>沒有錯誤訊息，改動就是不在副本裡。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次</h2>
+    <p>選檔案怎麼改、什麼時候改、副本什麼時候開、拿到什麼時間，看 git 怎麼一步步判斷，副本裡最後是哪個字。這個模型裡時間只記到秒，跟 commit 說明裡出事的情況一樣。</p>
+    <div class="lab">
+      <div class="ctl">
+        <b>two 改成什麼</b>
+        <div class="opts" data-group="edit" role="group" aria-label="two 改成什麼">
+          <button type="button" data-v="same">WIP（一樣大小）</button>
+          <button type="button" data-v="longer">WIP!（多一個字）</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <b>什麼時候改</b>
+        <div class="opts" data-group="when" role="group" aria-label="什麼時候改">
+          <button type="button" data-v="same">git 寫 index 的同一秒</button>
+          <button type="button" data-v="later">下一秒</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <b>改完到開副本之間</b>
+        <div class="opts" data-group="between" role="group" aria-label="改完到開副本之間">
+          <button type="button" data-v="none">沒有 git 指令碰過專案</button>
+          <button type="button" data-v="status">編輯器跑了 git status，寫回 index</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <b>什麼時候開副本</b>
+        <div class="opts" data-group="copy" role="group" aria-label="什麼時候開副本">
+          <button type="button" data-v="soon">改完馬上（同一秒）</button>
+          <button type="button" data-v="later">改完 3 秒後</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <b>副本的 index 拿到什麼時間</b>
+        <div class="opts" data-group="stamp" role="group" aria-label="副本的 index 拿到什麼時間">
+          <button type="button" data-v="fresh">複製當下的時間（修正前）</button>
+          <button type="button" data-v="kept">原本的時間，捨去到整秒（修正後）</button>
+        </div>
+      </div>
+      <ol class="times" id="times" aria-label="發生了什麼"></ol>
+      <div class="facts" id="facts"></div>
+      <ol class="flow" id="flow" aria-live="polite"></ol>
+      <div class="verdict" id="verdict"></div>
+    </div>
+    <p>預設那一組就是出事的情況。把最後一排換成「原本的時間」，或是任何一個條件換掉，副本裡都會拿到改過的內容。</p>
+  </section>
+
+  <section>
+    <h2>一、git 不打開檔案，看大小和時間</h2>
+    <p>index 不只是暫存區。它也替每個檔記著上次看到時的大小和修改時間，還有 inode 這類檔案屬性。<code>git status</code>、<code>git add</code> 要知道檔案有沒有改，先拿這些跟檔案現在的樣子比。全部一樣，就當它沒改，不讀內容。</p>
+    <p>這是 git 在幾萬個檔的專案裡還很快的原因。代價是它相信一件事：內容改了，大小或時間至少有一個會跟著變。</p>
+    <p>時間會變沒錯，但時間有精度。這個 bug 裡比的是秒：同一秒內寫兩次，時間一樣；改成一樣多的字，大小也一樣。光看這兩個值，分不出檔案改過。git 在 Linux、macOS 上還會比 inode、ctime 這些，但同一個檔原地改寫、又在同一秒裡，它們也一樣。</p>
+  </section>
+
+  <section>
+    <h2>二、最後一道防線是 index 檔自己的時間</h2>
+    <p>git 知道這個洞，它的文件把這叫 racy git。補法是看 index 檔本身的修改時間：</p>
+    <ul>
+      <li><b>檔案的時間比 index 檔早：</b>檔案是在 index 寫下之前改的，index 記的就是改完的樣子，可以相信。</li>
+      <li><b>檔案的時間跟 index 檔一樣，或更晚：</b>檔案可能在 index 寫完之後、同一秒裡又被改過。這筆記錄不可信，打開來比內容。</li>
+    </ul>
+    <p>所以 index 檔的時間也是資料。原本的 index 寫在 12:00:05，<code>a.txt</code> 的時間也是 12:00:05，git 會打開來比，改動抓得到。</p>
+    <p>Flaude 複製 index 的那一行，讓副本拿到複製當下的時間。過三秒才複製，副本的時間就是 12:00:08，比 <code>a.txt</code> 晚。git 拿副本的時間當尺，這筆記錄就變成可以相信，大小、時間又都對得上，於是不讀，副本裡留著舊的 two。</p>
+    <p>哪些系統複製檔案會給新時間？commit 說明寫的是 Linux 和 macOS。我手邊沒有 Linux、macOS 可以實測，Windows 那條是量的，另外兩條是去 Node 底下的 libuv 原始碼讀出來的：</p>
+    <ul>
+      <li><b>Windows 不會。</b><code>fs.copyFileSync</code> 在 Windows 上呼叫系統的 <code>CopyFileW</code>，副本保留原本的時間。所以在 Windows 上一直沒出事，下面的實驗也量到了。</li>
+      <li><b>Linux 和 macOS 會，雖然 libuv 想保留。</b>libuv 在 2024 年 5 月加了「把原檔的時間設給副本」，可是它先設時間、才寫資料，寫進去的那一下又把修改時間改成現在。</li>
+      <li><b>libuv 已經修了，只是還沒發版。</b>2026 年 11 月 13 日的 commit <code>a09ad16</code> 把設時間移到寫完之後，說明寫的就是這件事。寫這篇的時候（2026 年 12 月），最新的正式版 1.53.0 還沒有它，Node 主線的 <code>deps/uv</code> 還是 1.52.1。</li>
+    </ul>
+    <p>等這個修正進了 Node，Linux 和 macOS 的副本通常也會帶著原本的時間（libuv 設時間失敗時不報錯）。Flaude 不等，不管哪個系統都自己把時間設回去：</p>
+    <pre><code><span class="dim">// 修正前</span>
+fs.copyFileSync(projectIndex, file);
+
+<span class="dim">// 修正後</span>
+function copyIndex(from, to) {
+  const was = Math.floor(fs.statSync(from).mtimeMs / 1000);
+  fs.copyFileSync(from, to);
+  <span class="hl">fs.utimesSync(to, was, was);</span>   <span class="dim">// 副本的時間改回原本的，捨去到整秒</span>
+}</code></pre>
+    <p>這個 bug 很難遇到。改完到開副本之間，只要有 git 指令把 index 重寫一次，git 就會打開這筆不可信的記錄，發現內容真的變了，寫回時把它的大小記成 0。之後誰來比，大小都對不上，一定重讀。編輯器的 git 狀態列常常在跑 <code>git status</code>，它通常會順手把 index 寫回去（拿不到鎖、或加了 <code>--no-optional-locks</code> 時不寫）。要出事，下面這些得同時成立：</p>
+    <ul>
+      <li>檔案寫好、commit、再改，三件事在同一秒裡。</li>
+      <li>改成一樣的大小。</li>
+      <li>到開副本之前，index 沒有被重寫過。</li>
+      <li>複製會給副本新時間（今天的 Linux、macOS），而且副本是下一秒以後才開。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>三、時間捨去到整秒，寧可多讀</h2>
+    <p>修正沒有照抄原本的時間，而是捨去到整秒：<code>Math.floor(mtimeMs / 1000)</code>。副本的時間因此只會跟原本一樣或更早，不會更晚。</p>
+    <p>兩個方向錯的代價不一樣：</p>
+    <ul>
+      <li><b>副本比原本舊：</b>更多記錄被當成不可信，git 多打開幾個檔來比。慢一點，結果還是對的。</li>
+      <li><b>副本比原本新：</b>不可信的記錄被當成可以相信，改動不見。</li>
+    </ul>
+    <p>原始碼的註解寫的就是這件事：<code>The second is rounded down: an older index only makes git read more.</code> 拿不準的時候，選只會讓它變慢的那一邊。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>這個情況靠運氣很難碰到，測試要把它做出來。<code>test/tries.test.js</code> 是這樣做的：</p>
+    <ol>
+      <li>把 <code>a.txt</code> 的時間設成下一個整秒 S，跑 <code>git update-index --refresh</code>，讓 index 記下這個時間。</li>
+      <li>內容改成一樣大小的 one、WIP、three，再把時間設回 S。大小、時間都跟 index 記的一樣。</li>
+      <li>中間不跑任何 git 指令，等到 S 之後 1.2 秒。</li>
+      <li>把 <code>fs.copyFileSync</code> 換成「讀出來再寫進去」，在 Windows 上副本也會拿到新時間。</li>
+      <li>開副本，檢查副本裡的 <code>a.txt</code> 是 WIP。</li>
+    </ol>
+    <pre><code>const at = Math.floor(Date.now() / 1000) + 1;
+fs.utimesSync(file, at, at);
+t.git('update-index', '--refresh');
+t.write('a.txt', 'one\nWIP\nthree\n');
+fs.utimesSync(file, at, at);
+<span class="dim">// 中間不跑 git：git status 會重寫 index，自己把這個檔標起來</span>
+while (Date.now() / 1000 &lt; at + 1.2) await new Promise((resolve) =&gt; { setTimeout(resolve, 100); });
+<span class="dim">// 讓每個系統的複製都拿到複製當下的時間（Windows 本來會保留舊時間）</span>
+const copyFileSync = fs.copyFileSync;
+fs.copyFileSync = (from, to) =&gt; fs.writeFileSync(to, fs.readFileSync(from));
+try {
+  const one = await t.tries.start(t.root);
+  <span class="hl">assert.equal(fs.readFileSync(path.join(one.dir, 'a.txt'), 'utf8'), 'one\nWIP\nthree\n');</span>
+} finally { fs.copyFileSync = copyFileSync; }</code></pre>
+    <p>我把修正前的 <code>lib/tries.js</code> 放回去跑這個測試，它失敗了：期待 WIP，拿到 two。換回修正後的版本，通過。這個測試抓得到這個 bug。</p>
+    <p>再用一支獨立的 Node 腳本在暫存資料夾開一個新 repo，用真的 git 重現：<code>a.txt</code> 的時間對準某個整秒，改成一樣大小，等一秒多，然後用五種 index 各跑一次 <code>git add -A</code> 和 <code>git write-tree</code>。最後一個 commit 的 tree 是 <code>7253226</code>（裡面是 two），拍到 <code>c43d31d</code> 表示 WIP 有進去。</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>用哪份 index</th><th>index 檔的時間，跟 a.txt 比</th><th>拍到的 tree</th><th>副本裡</th></tr></thead>
+        <tbody>
+          <tr><td>原本的 index（複製一份，時間設回一模一樣）</td><td>早 0.3 秒</td><td class="mono">c43d31d</td><td><span class="pass">WIP</span></td></tr>
+          <tr><td>副本拿複製當下的時間（修正前；用「讀出來再寫進去」模擬 Linux、macOS）</td><td>晚 1.4 秒</td><td class="mono">7253226</td><td><span class="block">two，改動不見</span></td></tr>
+          <tr><td>副本拿原本的時間，捨去到整秒（修正後）</td><td>早 1 秒</td><td class="mono">c43d31d</td><td><span class="pass">WIP</span></td></tr>
+          <tr><td>Windows 的 <code>fs.copyFileSync</code></td><td>早 0.3 秒，跟原本一樣</td><td class="mono">c43d31d</td><td><span class="pass">WIP</span></td></tr>
+          <tr><td>先跑一次 <code>git status</code>，副本再拿複製當下的時間</td><td>晚 1.6 秒</td><td class="mono">c43d31d</td><td><span class="pass">WIP</span>（index 裡這筆的大小已經是 0）</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>第二列是 bug，第三列是修正。第四列說明 Windows 為什麼一直沒事，第五列說明為什麼平常很少碰到。每一種我都跑了兩次以上，結果一樣。</p>
+  </section>
+
+  <section>
+    <h2>為什麼不乾脆讓 git 全部重讀</h2>
+    <p>最保險的做法是不要舊 index。<code>git read-tree HEAD</code> 會從最後一個 commit 重建一份，裡面沒有任何大小和時間，git 只好把每個檔都讀一次。程式其實有這條路，複製失敗時才走：</p>
+    <pre><code>try { copyIndex(projectIndex, file); }
+catch { await git(dir, ['read-tree', 'HEAD'], { env }); }</code></pre>
+    <p>平常不走，因為那等於每開一次副本就把整個專案讀一遍，要讀的量跟專案大小成正比。我在一份 Flaude 原始碼的副本上量過（641 個檔、29 MB）：兩種做法輪流各跑七次，取中位數，這樣跑了三輪。量的時候這台電腦不是閒著的，單次的時間從 41 ms 到 570 ms 都有，所以只看每輪的中位數：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>做法</th><th>拍一個 tree 要多久（三輪的中位數）</th></tr></thead>
+        <tbody>
+          <tr><td>從 HEAD 重建 index，git 全部重讀</td><td class="mono">290、273、267 ms</td></tr>
+          <tr><td>複製 index，時間改回原本的</td><td class="mono">49、59、101 ms</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>三輪裡兩種做法拍出來的 tree 都完全一樣。兩套流程主要差在 git 要不要把每個檔讀一遍，舊 index 裡的大小和時間讓它可以不讀（這是我的判斷，各步驟沒有拆開量）。修正保住了這份資料，只把時間改對。</p>
+    <p>記一句話就好：<b>複製一個拿時間當判斷依據的檔案，時間也要一起帶走。</b></p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var state = { edit: 'same', when: 'same', between: 'none', copy: 'later', stamp: 'fresh' };
+  var timesEl = document.getElementById('times');
+  var factsEl = document.getElementById('facts');
+  var flowEl = document.getElementById('flow');
+  var verdictEl = document.getElementById('verdict');
+
+  function clock(t) {
+    var whole = Math.floor(t + 1e-9);
+    var tenth = Math.round((t - whole) * 10);
+    return '12:00:' + (whole < 10 ? '0' : '') + whole + (tenth ? '.' + tenth : '');
+  }
+  function second(s) { return '12:00:' + (s < 10 ? '0' : '') + s; }
+
+  function play() {
+    var word = state.edit === 'same' ? 'WIP' : 'WIP!';
+    var size = state.edit === 'same' ? 14 : 15;
+    var editAt = state.when === 'same' ? 5.7 : 6.2;
+    var statusAt = state.between === 'status' ? editAt + 0.1 : null;
+    var copyAt = state.copy === 'soon' ? editAt + 0.2 : editAt + 3;
+    var indexAt = statusAt === null ? 5.3 : statusAt;
+    // git status smudges only a record that size and time still vouch for while the content changed.
+    var smudged = statusAt !== null && size === 14 && Math.floor(editAt) === 5;
+    var entry = { size: smudged ? 0 : 14, sec: 5 };
+    var file = { size: size, sec: Math.floor(editAt) };
+    var copySec = state.stamp === 'fresh' ? Math.floor(copyAt) : Math.floor(indexAt);
+
+    var events = [
+      [5.1, 'a.txt 寫成 two，14 bytes'],
+      [5.3, 'git commit，寫下 index：a.txt 是 14 bytes、' + second(5)],
+      [editAt, 'a.txt 改成 ' + word + '，' + size + ' bytes']
+    ];
+    if (statusAt !== null) {
+      events.push([statusAt, smudged
+        ? 'git status 打開 a.txt 發現內容變了，寫回 index 時把這筆的大小記成 0'
+        : 'git status 看到大小或時間對不上，知道 a.txt 改了，這筆記錄不用動']);
+    }
+    events.push([copyAt, '開副本：複製 index，副本的時間是 ' + second(copySec)]);
+
+    timesEl.textContent = '';
+    events.forEach(function (one) {
+      var li = document.createElement('li');
+      var when = document.createElement('time');
+      when.textContent = clock(one[0]);
+      var what = document.createElement('span');
+      what.textContent = one[1];
+      li.appendChild(when);
+      li.appendChild(what);
+      timesEl.appendChild(li);
+    });
+
+    factsEl.textContent = '';
+    [['index 記的 a.txt', entry.size + ' bytes · ' + second(entry.sec)],
+     ['現在的 a.txt', file.size + ' bytes · ' + second(file.sec)],
+     ['副本 index 檔的時間', second(copySec)]].forEach(function (one) {
+      var box = document.createElement('div');
+      var label = document.createElement('small');
+      label.textContent = one[0];
+      var value = document.createElement('span');
+      value.textContent = one[1];
+      box.appendChild(label);
+      box.appendChild(value);
+      factsEl.appendChild(box);
+    });
+
+    var steps = [];
+    var sizeSame = entry.size === file.size;
+    steps.push(['比大小', 'index 記 ' + entry.size + ' bytes，檔案現在 ' + file.size + ' bytes。' + (sizeSame ? '一樣。' : '不一樣，打開來比內容。'), sizeSame ? '' : 'open']);
+    if (sizeSame) {
+      var timeSame = entry.sec === file.sec;
+      steps.push(['比時間', 'index 記 ' + second(entry.sec) + '，檔案現在 ' + second(file.sec) + '。' + (timeSame ? '一樣。' : '不一樣，打開來比內容。'), timeSame ? '' : 'open']);
+      if (timeSame) {
+        var racy = copySec <= entry.sec;
+        steps.push(['看 index 檔的時間', '副本的 index 是 ' + second(copySec) + '，a.txt 是 ' + second(entry.sec) + '。' + (racy
+          ? '檔案不比 index 舊，同一秒裡可能又改過。不相信記錄，打開來比內容。'
+          : 'index 比檔案新，表示記錄是檔案改完之後才寫的。相信它，不讀。'), racy ? 'open' : 'trust']);
+      }
+    }
+
+    flowEl.textContent = '';
+    steps.forEach(function (one) {
+      var li = document.createElement('li');
+      if (one[2]) li.className = one[2];
+      var who = document.createElement('b');
+      who.textContent = one[0];
+      var what = document.createElement('span');
+      what.textContent = one[1];
+      li.appendChild(who);
+      li.appendChild(what);
+      flowEl.appendChild(li);
+    });
+
+    var last = steps[steps.length - 1];
+    var seen = last[2] === 'open';
+    verdictEl.textContent = '';
+    var small = document.createElement('small');
+    if (seen) {
+      verdictEl.className = 'verdict pass';
+      verdictEl.appendChild(document.createTextNode('副本裡是 ' + word + '，改動有帶到'));
+      if (smudged) small.textContent = 'git status 已經把這筆記錄的大小記成 0，之後不管副本拿到什麼時間，大小都對不上。';
+      else if (!sizeSame) small.textContent = '大小變了，git 一定會打開來看。';
+      else if (last[0] === '比時間') small.textContent = '不在同一秒，時間就對不上，git 一定會打開來看。';
+      else if (state.stamp === 'kept') small.textContent = '副本的時間跟原本的 index 一樣，這筆記錄照樣被當成不可信。這就是修正。';
+      else small.textContent = '同一秒開副本，副本的時間還是 ' + second(copySec) + '，git 照樣會打開來比。要過了這一秒才會出事。';
+    } else {
+      verdictEl.className = 'verdict block';
+      verdictEl.appendChild(document.createTextNode('副本裡還是 two，剛改的字不見了'));
+      small.textContent = '大小、時間都對得上，副本的 index 又比檔案新，git 沒有理由打開它。沒有錯誤訊息，改動就是不在副本裡。';
+    }
+    verdictEl.appendChild(small);
+
+    document.querySelectorAll('.opts').forEach(function (group) {
+      group.querySelectorAll('button').forEach(function (button) {
+        button.setAttribute('aria-pressed', String(state[group.dataset.group] === button.dataset.v));
+      });
+    });
+  }
+
+  document.querySelectorAll('.opts button').forEach(function (button) {
+    button.addEventListener('click', function () {
+      state[button.parentNode.dataset.group] = button.dataset.v;
+      play();
+    });
+  });
+  play();
+})();
+</script>
+</body>
+</html>
