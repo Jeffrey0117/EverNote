@@ -114,7 +114,7 @@ td .pass, td .block { font-weight: 700; }
 <main>
 <section>
     <h1><span class="ph">程式變慢了，</span><span class="ph">量出來卻快了十倍</span></h1>
-    <p class="lead">我在一個小頁面量「圖要多久才回來」，量 12 次，由快排到慢，取中間值，也就是第 7 個。一半的圖等 50 毫秒，一半等 700，印出 706.7 毫秒。把 700 改成 1500，印出 67.7。圖明明更慢了，數字卻好看了十倍。</p>
+    <p class="lead">我在一個小頁面量「圖要多久才回來」，量 12 次，由快排到慢，取中間值，12 個的話就是第 7 個。一半的圖等 50 毫秒，一半等 700，印出 706.7 毫秒。把 700 改成 1500，印出 67.7。圖明明更慢了，數字卻好看了十倍。</p>
     <p>原因一句話：等超過 900 毫秒就放棄，放棄的那幾次沒有進清單。剩下的全是快的，中間值就變漂亮了。</p>
     <p>這套量法是從 dukppt 的測速工具搬來的。dukppt 是我做的簡報程式，那支工具會開起真的程式，打 12 個字，每打一個就量投影片多久才跟著變。它等投影片最多 3 秒，等圖最多 5 秒，放棄的時候寫法一樣。</p>
     <p>這篇拆三件事：沒跑完的那幾次去哪了、應該把它們排在哪裡、碼錶要停在哪一刻。</p>
@@ -162,7 +162,7 @@ const saw = await changed
     <p>沒跑完的那次不是沒有消息，它說的是「至少有這麼慢」。中間值只看順序，不用知道最慢的到底多慢。所以把放棄的當成無限大，排在最後面就好。</p>
     <p>12 次取的是第 7 個。漏 5 次以內，算出來的跟真的中間值一模一樣。漏 6 次以上，排到中間的就是無限大，老實說「超過上限」。</p>
     <p>這有兩個前提。每一次願意等的時間要一樣長，跑完了但超過的也算放棄，這樣放棄的才一定比跑完的慢。放棄的那次也要真的停掉，不然它遲到的結果會算到下一次頭上。</p>
-    <p class="soft">課本的中位數是第 6、7 個的平均，工具只拿第 7 個。開頭那兩次量測照課本算，是 394.2 變成 67.3，一樣是慢了反而好看。</p>
+    <p class="soft">個數是雙數的時候，課本的中位數是中間兩個的平均，工具只拿後面那一個：12 個是第 7 個，只剩 6 個就是第 4 個。開頭那兩次量測照課本算，是 394.2 變成 67.3，一樣是慢了反而好看。</p>
     <p>我讓電腦擲數字，每一列擲兩萬組，每組 12 次，最多等 5000 毫秒。快慢拉得很開，同一組裡最慢的常常是最快的十幾倍。表裡的毫秒數都是平均，換一種擲法數字會變：</p>
     <div class="tablewrap"><table>
       <thead><tr><th>真的中間值</th><th>12 次平均漏幾次</th><th>拿掉，印出來</th><th>排在最後，印出來</th></tr></thead>
@@ -198,7 +198,7 @@ if (page.keysSeen !== 12) throw new Error(`the slide changed for only ${page.key
       <p id="clock-say" aria-live="polite">還沒量。</p>
     </div>
     <p class="soft">這是真的在量，每台電腦的數字會有一點不同。第四個碼錶等字和圖都到了，再用瀏覽器下一次更新畫面的時機估。圖很慢的時候，字其實早就先出現了。量的時候請留在這一頁，切走的分頁瀏覽器不會畫。</p>
-    <p>選第一種的時候，在我的電腦上前三個碼錶都說不到 1 毫秒，第四個說 201。前三個沒有算錯，只是停在別的事情上。Google 評網頁反應快不快的 INP，停的也是下一次畫面。不過晚一點才出現的字和圖，它不算。</p>
+    <p>選第一種的時候，在我的電腦上前三個碼錶都說不到 1 毫秒，第四個說 201。前三個沒有算錯，只是停在別的事情上。Google 評網頁反應快不快的 <a href="https://web.dev/articles/inp" rel="noopener">INP</a>，停的也是下一次畫面。不過晚一點才出現的字和圖，它不算。</p>
     <p>dukppt 的三個數字幾乎一樣，有兩個原因。它在處理打字的函式裡就把投影片的內容換好了，圖又是同一張，瀏覽器不用重新拿。哪天改成晚一點才換，或是圖每次都要重拿，三個數字就會分開。</p>
   </section>
 
@@ -318,6 +318,15 @@ if (page.keysSeen !== 12) throw new Error(`the slide changed for only ${page.key
   function mark() { document.querySelectorAll('#prog button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === prog)); }); }
   mark();
 })();
+
+// 太寬、要左右捲的程式碼和表格，用鍵盤也捲得到
+const reachWide = () => document.querySelectorAll('pre, .tablewrap').forEach((box) => {
+  if (box.scrollWidth > box.clientWidth) box.setAttribute('tabindex', '0')
+  else box.removeAttribute('tabindex')
+})
+addEventListener('load', reachWide)
+addEventListener('resize', reachWide)
+addEventListener('click', () => setTimeout(reachWide))
 </script>
 </body>
 </html>
