@@ -100,7 +100,7 @@ td b.no { color: var(--pass); } td b.yes { color: var(--block); }
 <main>
 <section>
     <h1><span class="ph">刪掉上鎖的那一行，</span><span class="ph">64 個測試照樣全過</span></h1>
-    <p class="lead">dukppt 是我做的簡報程式，用 Electron 寫的，也就是把瀏覽器引擎包成桌面程式的工具。裡面有一塊「上網找圖」，任何網站都能在裡面打開。加了這塊的 26 天後做安全檢查才發現，那段時間，網站只要來要鏡頭或麥克風，程式就直接給，沒有先問人，自己也沒有提示。現在已經補好了。</p>
+    <p class="lead">dukppt 是我做的簡報程式，用 Electron 寫的，也就是把瀏覽器引擎包成桌面程式的工具。裡面有一塊「上網找圖」，任何網站都能在裡面打開。加了這塊的 26 天後做安全檢查才發現，那段時間，網站只要來要鏡頭或麥克風，程式就直接給，沒有先問人，自己也沒有提示。0.8.1 已經補好了。</p>
     <p>原因一句話：Electron 沒收到指示的時候，預設是直接答應。後來補了規則，也寫了測試，全部通過。寫這篇的時候，我故意把編輯器上鎖的那一行刪掉，64 個測試照樣全過。專案另外有一個檢查，會開真的視窗去問，只有它看得出來。</p>
     <p>這篇拆三件事：沒人吩咐的時候聽誰的、問一下和開口要是兩扇門、規則寫對和有接上要分開檢查。</p>
     <p class="soft">實驗用 Electron 45.8.2，視窗藏起來，鏡頭和麥克風是假的。那 26 天用的是 31.7.7，我也跑過，答案一樣。</p>
@@ -136,8 +136,8 @@ td b.no { color: var(--pass); } td b.yes { color: var(--block); }
         <tr><td>通知</td><td class="mono" data-n="notifications">還沒問</td><td class="mono">prompt</td><td class="mono block">granted</td><td class="mono pass">denied</td></tr>
       </tbody></table></div>
     <button type="button" class="ask" id="ask">問你的瀏覽器（只查狀態，不會跳視窗）</button>
-    <p>那個跳出來問人的小視窗，是瀏覽器外面那一層做的，不在引擎裡。拿引擎來包程式，問人的那一層沒有跟過來，答案就看外殼怎麼預設。Electron 的安全文件直接寫了：除非自己裝處理函式，不然所有要求自動通過。作業系統的隱私設定還是可能擋下來，那是另一層。</p>
-    <p>別的外殼不一定這樣。Android WebView 的文件寫，網頁要鏡頭或麥克風，程式沒處理就是不給。WebView2 的文件寫，預設通常會問人。<b>換一種外殼，先查它沒設定的時候怎麼答。</b></p>
+    <p>那個跳出來問人的小視窗，是瀏覽器外面那一層做的，不在引擎裡。拿引擎來包程式，問人的那一層沒有跟過來，答案就看外殼怎麼預設。<a href="https://www.electronjs.org/docs/latest/tutorial/security#5-handle-session-permission-requests-from-remote-content" rel="noopener">Electron 的安全文件</a>直接寫了：除非自己裝處理函式，不然所有要求自動通過。作業系統的隱私設定還是可能擋下來，那是另一層。</p>
+    <p>別的外殼不一定這樣。<a href="https://developer.android.com/reference/android/webkit/WebChromeClient#onPermissionRequest(android.webkit.PermissionRequest)" rel="noopener">Android WebView 的文件</a>寫，網頁要鏡頭或麥克風，程式沒處理就是不給。<a href="https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2permissionstate" rel="noopener">WebView2 的文件</a>寫，預設通常會問人。<b>換一種外殼，先查它沒設定的時候怎麼答。</b></p>
   </section>
 
   <section>
@@ -156,7 +156,7 @@ td b.no { color: var(--pass); } td b.yes { color: var(--block); }
       <p class="verdict" id="door-say" aria-live="polite"></p>
     </div>
     <p>最怪的是只裝「查詢」那扇。網頁讀到的狀態是 denied，開口要鏡頭，卻真的拿到了。反過來只裝「要求」那扇，要不到東西，狀態卻寫著 granted，連鏡頭和麥克風叫什麼名字都看得到。</p>
-    <p>Electron 的安全檢查清單只提到「要求」那個函式，另一個寫在 API 文件裡，說兩個都要裝才算完整。所以寫成一個函式，一次裝兩扇：</p>
+    <p>Electron 的安全檢查清單只提到「要求」那個函式，另一個寫在 <a href="https://www.electronjs.org/docs/latest/api/session#sessetpermissionrequesthandlerhandler" rel="noopener">API 文件</a>裡，說兩個都要裝才算完整。所以寫成一個函式，一次裝兩扇：</p>
     <pre><code><span class="dim">// 簡化成一律不給，找圖就是這樣</span>
 export function lockSession(session) {
   session.<span class="hl">setPermissionRequestHandler</span>((contents, permission, answer) =&gt; answer(false))
@@ -182,7 +182,7 @@ assert.equal(session.onCheck(null, 'media', 'https://evil.example'), false)  <sp
     <pre><code><span class="dim">// lockSession 就是上一節那個，一律不給</span>
 app.on('session-created', lockSession)</code></pre>
     <p>我試過，只鎖預設那一份的時候，另外開一份，查鏡頭和要通知都答應。改在源頭鎖，兩份都不給。</p>
-    <p>這一行要寫在程式最前面，碰到任何 session、開任何視窗之前，<code>protocol.handle</code> 也算碰到。<b>晚一步，預設那份已經開好了，這一鎖蓋不到它，它會整份開著，也不會報錯。</b></p>
+    <p>這一行要寫在程式最前面，碰到任何 session、開任何視窗之前。用 <code>protocol.handle</code> 註冊自己的網址，也算碰到。<b>晚一步，預設那份已經開好了，這一鎖蓋不到它，它會整份開著，也不會報錯。</b></p>
   </section>
 
   <section>
@@ -286,6 +286,15 @@ app.on('session-created', lockSession)</code></pre>
   });
   drawDoors();
 })();
+
+// 太寬、要左右捲的程式碼和表格，用鍵盤也捲得到
+const reachWide = () => document.querySelectorAll('pre, .tablewrap').forEach((box) => {
+  if (box.scrollWidth > box.clientWidth) box.setAttribute('tabindex', '0')
+  else box.removeAttribute('tabindex')
+})
+addEventListener('load', reachWide)
+addEventListener('resize', reachWide)
+addEventListener('click', () => setTimeout(reachWide))
 </script>
 </body>
 </html>
