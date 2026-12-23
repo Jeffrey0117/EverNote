@@ -76,6 +76,7 @@ tags:
 |------|------|
 | [同一份 React，我的安裝檔裝了兩次](/EverNote/posts/electron-installer-packed-twice) | 安裝檔瘦 189 MB、打包前檢查缺檔 |
 | [一個打勾符號，讓我的下載腳本只在打包時當掉](/EverNote/posts/python-emoji-crash-when-redirected) | Windows 上 Python 輸出被導走的編碼坑、PyInstaller 多收的檔 |
+| [在 tar 眼裡，C 槽是一台電腦](/EverNote/posts/gnu-tar-thinks-c-drive-is-a-host) | 輕量版下載完卻解不開：GNU tar 把 C: 當遠端主機 |
 
 ### UI/UX 設計
 
