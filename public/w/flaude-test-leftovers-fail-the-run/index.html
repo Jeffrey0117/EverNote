@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>測試全過，npm test 卻失敗：把測試留下的東西數出來</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* 版面：單欄講義，整頁同一個底色。先玩一次是一個小模型：選暫存放哪、測試怎麼開資料夾，按跑一次看 npm test 最後說什麼 */
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .act { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible, .act:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.act.go { background: var(--ink); color: var(--paper); }
+.out { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 15em); gap: 12px; }
+@media (max-width: 600px) { .out { grid-template-columns: minmax(0, 1fr); } }
+.term { margin: 0; min-height: 12.5em; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.term .bad { color: #f08a7a; font-weight: 700; }
+.term .good { color: #6fcf8f; font-weight: 700; }
+.pile { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pile small { color: var(--soft); font-size: 12px; font-weight: 700; line-height: 1.5; }
+.pile .count { font-family: var(--font-code); font-size: 26px; font-weight: 700; line-height: 1.1; }
+.dots { display: flex; flex-wrap: wrap; gap: 3px; min-height: 9px; }
+.dots i { width: 9px; height: 9px; border-radius: 2px; background: var(--block); display: block; }
+.dots span { font-family: var(--font-code); font-size: 12px; font-weight: 700; color: var(--soft); line-height: 9px; padding-left: 2px; }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; }
+.verdict[hidden] { display: none; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict.calm { color: var(--soft); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); margin-top: 4px; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>測試全過，npm test 卻失敗：把測試留下的東西數出來</h1>
+    <p class="lead">Flaude 的測試會在系統的暫存資料夾開資料夾，很多跑完沒刪。2026 年 12 月 15 日的 commit 說明寫，測試在暫存資料夾裡留下了大約 94,000 個 flaude- 開頭的資料夾，約 62 GB。修正做了兩件事：當時測試開資料夾的一百多處，全部改走同一個 fixture；整輪測試用自己的暫存資料夾，跑完清點，留下東西就讓 npm test 失敗，就算每個測試都過了。</p>
+    <p>這篇拆三件事：為什麼要先隔開才數得出來、留下的東西怎麼說出是誰留的、清理時為什麼要先停掉還在寫的程式。</p>
+    <p class="soft">94,000 和 62 GB 是 commit 說明寫的，沒寫怎麼數。Flaude 自己平常跑也會在暫存資料夾開 flaude- 開頭的東西，所以不一定全是測試留的。文中寫明是我量的數字，都是在 Windows 上跑出來的；互動模型裡的數字是假的。</p>
+  </section>
+
+  <section>
+    <h2>問題在哪</h2>
+    <p>測試常要一個乾淨的資料夾：開一個假專案、放幾個檔、跑 git。Node 的寫法是這樣：</p>
+    <pre><code>const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-day-'));
+<span class="dim">// ……測試……</span>
+fs.rmSync(dir, { recursive: true, force: true });   <span class="dim">// 這行要記得寫，還要跑得到</span></code></pre>
+    <p>開了要記得刪。一百多處，總有幾處忘了寫；就算寫了，測試在那行之前失敗，它也跑不到。這種漏，測試照樣會過，結束碼看不出來，暫存資料夾就一直長。</p>
+    <p>直覺的修法是一支一支找出沒刪的補上。這次也做了，一百多處全改。但下一支新寫的測試還是可能忘，所以還加了一個會失敗的清點。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次</h2>
+    <p>一輪五支假測試。選暫存資料夾放哪、新寫的 <code>checks.test.js</code> 怎麼開資料夾、它這一輪有沒有過，按「跑一次 npm test」看最後印出什麼、結束碼是多少。</p>
+    <div class="lab">
+      <div class="ctl">
+        <b>測試的暫存資料夾</b>
+        <div class="opts" data-group="temp" role="group" aria-label="測試的暫存資料夾">
+          <button type="button" data-v="shared">系統共用的那個（改之前）</button>
+          <button type="button" data-v="own">這一輪自己的，跑完清點（改之後）</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <b>checks.test.js 怎麼開資料夾</b>
+        <div class="opts" data-group="make" role="group" aria-label="checks.test.js 怎麼開資料夾">
+          <button type="button" data-v="forgot">自己 mkdtemp，忘了刪</button>
+          <button type="button" data-v="atEnd">自己 mkdtemp，測試最後一行刪</button>
+          <button type="button" data-v="fixture">用 fixture 的 tempDir</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <b>這一輪的 checks.test.js</b>
+        <div class="opts" data-group="run" role="group" aria-label="這一輪的 checks.test.js">
+          <button type="button" data-v="pass">過了</button>
+          <button type="button" data-v="fail">中途失敗了</button>
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" class="act go" id="once">跑一次 npm test</button>
+        <button type="button" class="act" id="many">連跑 20 次</button>
+        <button type="button" class="act" id="reset">清空重來</button>
+      </div>
+      <div class="out">
+        <pre class="term" id="term" aria-live="polite" aria-label="npm test 最後印出的東西"></pre>
+        <div class="pile">
+          <small>系統暫存資料夾裡，這幾輪留下的資料夾</small>
+          <div class="count" id="pile-count">0</div>
+          <div class="dots" id="dots" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="verdict" id="verdict" hidden></div>
+    </div>
+    <p>預設是改之前的樣子：按幾次，每輪都全過、結束碼 0，系統暫存資料夾那格一直變多。把第一排換成「這一輪自己的」，同樣全過，結束碼變成 1，留下的那個叫得出名字，那格不再變多。再把第二排換成 fixture，第三排怎麼選都不會留下東西。</p>
+    <p class="soft">模型裡的測試、資料夾名字和數量是假的，也假設 runner 最後都刪得掉。輸出節錄 <code>dev/runtests.js</code> 印的樣子，路徑換成 <code>%TEMP%</code>；最後一行的 exit 是結束碼，不是 runner 印的。</p>
+  </section>
+
+  <section>
+    <h2>一、先隔開，才數得出來</h2>
+    <p>要知道這一輪留下什麼，最直接的想法是跑之前數一次暫存資料夾、跑完再數一次。這行不通，因為系統的暫存資料夾是大家共用的：別的程式在用，同時在跑的另一輪測試在用，Flaude 自己平常跑也會在裡面開 <code>flaude-keep-</code>、<code>flaude-act-</code>、<code>flaude-merge-</code> 這些資料夾。多出來的東西，分不出是誰的。</p>
+    <p>所以先隔開。<code>npm test</code> 本來就是跑 <code>dev/runtests.js</code>，這次它多做了一件事：先開一個這一輪自己的資料夾，把 <code>TEMP</code>、<code>TMP</code>、<code>TMPDIR</code> 三個環境變數都指過去，才啟動測試：</p>
+    <pre><code><span class="dim">// dev/runtests.js，簡化過</span>
+const runTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-suite-'));
+const env = { ...process.env, <span class="hl">TEMP: runTemp, TMP: runTemp, TMPDIR: runTemp</span> };
+let code = await nodeTest(args, env);                <span class="dim">// node --test，帶著這組環境變數</span>
+const { inside } = leftBehind(runTemp, before);      <span class="dim">// 列出還在裡面的，然後整個刪掉</span>
+<span class="dim">// 測試失敗就照測試的結束碼；測試全過但留了東西，就是 1</span>
+return code !== 0 ? code : (inside.length ? 1 : 0);</code></pre>
+    <p>Node 的 <code>os.tmpdir()</code> 就是看這幾個變數，Windows 先看 <code>TEMP</code>，其他系統先看 <code>TMPDIR</code>，三個都設就不用管是哪個系統。測試再啟動的程式（git、測試開的伺服器、一個假的 claude），只要沒有另外指定，也會繼承這組變數，開暫存檔一樣開在這裡。瀏覽器的設定檔資料夾是測試明確指定的，也開在 fixture 的資料夾裡。</p>
+    <p>跑完，這個資料夾裡剩下的每一樣東西，都只可能是這一輪留的。runner 把它們列出來，再把整個資料夾刪掉。所以就算有測試漏了，系統的暫存資料夾通常也不會再變多；裡面還有檔案被開著、刪不掉的時候，它會另外印一行說這件事（這一行不會讓整輪失敗）。</p>
+    <p>系統暫存資料夾裡的 <code>flaude-*</code> 也會看：跑之前數一次，跑完列出多出來的新名字，印成「前、後」兩個數字，但不算失敗。runner 的註解寫了原因：同時在跑的另一輪測試也會開這些。</p>
+  </section>
+
+  <section>
+    <h2>二、留下東西就失敗，而且說出是誰</h2>
+    <p>暫存資料夾裡留了多少，原本不影響結束碼，也就不會有人知道。一個沒有人會去看的數字，等於沒有。所以清點的結果直接決定結束碼：測試全過，但這一輪的資料夾裡還有東西，<code>npm test</code> 就以 1 結束。只有一種例外：已經清空的資料夾，runner 會先試著刪掉，刪得掉的只說一聲、不算數。</p>
+    <p>只說「留下 3 個」還不夠，要能馬上知道去哪裡修。測試開資料夾改用一個 fixture：</p>
+    <pre><code><span class="dim">// test/fixtures/tmp.js，簡化過</span>
+function homeDir() {
+  if (!home) {
+    const who = path.basename(process.argv[1]).replace(/\.test\.js$/, '');   <span class="dim">// 哪支測試檔</span>
+    home = fs.mkdtempSync(path.join(os.tmpdir(), `flaude-test-${who}-${process.pid}-`));
+    <span class="hl">fs.writeFileSync(path.join(home, '.made-by'), path.basename(process.argv[1]));</span>
+  }
+  return home;
+}
+const tempDir = (prefix) =&gt; fs.mkdtempSync(path.join(homeDir(), prefix));
+
+<span class="dim">// 這支檔的測試都跑完時刪；那時沒刪成的，行程結束時再試一次</span>
+if (process.env.NODE_TEST_CONTEXT) require('node:test').after(endAndRemove);
+process.on('exit', () =&gt; { removeAll(); });</code></pre>
+    <p>一支測試檔透過 fixture 開的資料夾，全部放在同一個以它命名的資料夾底下，裡面還有一個 <code>.made-by</code> 寫著檔名。runner 清點時讀它，印成「哪支測試檔：裡面還有什麼」。沒有 <code>.made-by</code> 的（例如測試自己用 <code>mkdtemp</code> 開的），就往下列出最多十二個路徑，寫成 <code>(holds: …)</code>。</p>
+    <p>檔名也放進資料夾自己的名字裡。註解寫了原因：留下來的可能是一個已經清空、只是還有測試啟動的程式把它當工作資料夾的空殼，那時 <code>.made-by</code> 已經刪了，只剩名字可以找線索（名字裡的檔名只留英數字，最多 24 個字）。</p>
+    <p>刪的時機也不靠測試自己。寫在測試裡的刪，測試失敗就跑不到；fixture 的刪掛在「這支檔的測試都跑完」和「行程結束」上，測試過不過都會跑（行程被強制砍掉時例外）。</p>
+    <p>這套做法有沒有用，看後來的紀錄。12 月 23 日有兩個 commit，說明裡是同一句：</p>
+    <pre><code>npm test ended with exit 1 (temp folder: left 7) though every test passed</code></pre>
+    <p>兩次都是一支測試檔自己用 <code>mkdtemp</code> 開資料夾、沒有刪。測試全過，清點讓整輪失敗，修正就是改成走 fixture。換成改之前，這 7 個會安靜地留在系統暫存資料夾裡。</p>
+  </section>
+
+  <section>
+    <h2>三、先停掉還在寫的，再刪</h2>
+    <p>刪資料夾有一個順序問題。測試啟動的伺服器、瀏覽器、假的 claude 如果還開著，就可能還在寫那個資料夾。fixture 的開頭寫了這條規矩：測試啟動的東西，要在測試結束前自己關掉，因為在 Windows 上，還被開著的檔案常常刪不掉（要看對方開檔的方式）。</p>
+    <p>有一種東西不屬於任何一個測試：同一支測試檔裡的測試共用的一個瀏覽器，開一次就好，整支檔跑完才關。Flaude 原本這樣關它：</p>
+    <pre><code><span class="dim">// test/fixtures/phonepage.js，修正前</span>
+const { tempDir } = require('./tmp');          <span class="dim">// 這一行就讓 fixture 登記了「刪資料夾」的 after()</span>
+<span class="dim">// ……</span>
+<span class="hl">after(async () =&gt; { if (headless) await headless.stop(); });</span></code></pre>
+    <p>看起來沒問題，但 <code>node:test</code> 的 <code>after()</code> 是照登記的順序跑的，先登記先跑。在 <code>node --test</code> 底下，刪資料夾的那個在 require fixture 時就登記了，關瀏覽器的排在它後面。所以是先刪、後關，刪的時候瀏覽器通常還開著。</p>
+    <p>修正是讓 fixture 自己掌握順序。要跟測試檔活一樣久的東西，改用 <code>endFirst</code> 交給它，它在刪之前先把這些關掉：</p>
+    <pre><code><span class="dim">// test/fixtures/tmp.js，簡化過</span>
+function endFirst(end) { enders = enders.concat(end); }
+
+async function endAndRemove() {
+  <span class="hl">try { for (const end of enders) await end(); } finally { removeAll(); }</span>
+}
+
+<span class="dim">// test/fixtures/phonepage.js，修正後</span>
+endFirst(async () =&gt; { if (headless) await headless.stop(); });</code></pre>
+    <p>commit 說明講的後果是瀏覽器會把資料夾寫回來。fixture 的註解說的是不鎖檔的系統：刪得掉，可是還開著的瀏覽器會再寫回去。照程式看，那時 fixture 已經當它刪完了（第一次刪成功，就不再記著這個資料夾），行程結束時不會再刪，寫回來的就留下來。對應的測試模擬的就是這一下：瀏覽器關的時候寫一個 <code>Local State</code> 檔，檢查關的當下資料夾還在、關完之後什麼都沒留下。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>我把 Flaude 的 <code>dev/runtests.js</code> 和 <code>test/fixtures/tmp.js</code> 原封不動抄到一個空專案，配兩支測試：一支用 fixture 開資料夾；一支自己 <code>mkdtemp</code>、寫一個 <code>notes.txt</code>、不刪。兩支都會過。最後一列是 Flaude 自己的全部測試，12 月 23 日的版本。</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>跑哪些</th><th>測試</th><th>清點</th><th>結束碼</th></tr></thead>
+        <tbody>
+          <tr><td>兩支都跑</td><td>2 過，0 失敗</td><td class="mono">left 1<br>checks-ajRhbm (holds: notes.txt)</td><td class="mono"><span class="block">1</span></td></tr>
+          <tr><td>只跑用 fixture 的那支</td><td>1 過，0 失敗</td><td class="mono">left 0</td><td class="mono"><span class="pass">0</span></td></tr>
+          <tr><td>Flaude 全部的測試</td><td>1,276 個：1,274 過、2 略過、0 失敗；之後單獨跑的更新測試 2 過</td><td class="mono">left 0<br>%TEMP% 裡的 flaude-*：前後都是 1,523 個</td><td class="mono"><span class="pass">0</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>前兩列的 <code>%TEMP%</code> 裡的 <code>flaude-*</code> 也是前後一樣多：漏掉的 <code>checks-ajRhbm</code> 開在這一輪自己的資料夾裡，數完就跟著刪了。</p>
+    <p><code>after()</code> 的順序：同一支測試檔登記兩個 <code>after()</code>，各印一行，印出來是先登記的先跑。</p>
+    <p>瀏覽器那件事，我用 Flaude 自己開無頭瀏覽器的程式（<code>lib/headless.js</code>），把設定檔資料夾放在一個暫存資料夾裡，用跟 fixture 一樣的刪法（<code>rmSync</code>，最多重試 10 次、每次多等 100 ms），兩種順序各跑兩次：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>順序</th><th>刪的結果</th><th>刪完當下還有</th><th>再等 3 秒</th></tr></thead>
+        <tbody>
+          <tr><td>先刪再關（修正前的順序）</td><td class="mono"><span class="block">試了 5.8 秒、5.7 秒，EBUSY</span></td><td class="mono">216、237 個檔和資料夾</td><td class="mono">225、242 個</td></tr>
+          <tr><td>先關再刪（endFirst）</td><td class="mono"><span class="pass">141 ms、383 ms 刪完</span></td><td class="mono">0</td><td class="mono">0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>瀏覽器開著的時候，資料夾裡大約有 200 個檔和資料夾。先刪再關的兩次都是 EBUSY：刪不掉，瀏覽器還繼續寫，最後比刪之前還多。不鎖檔的系統我手邊沒有，那邊「刪掉又寫回來」是 commit 和註解的說法。</p>
+    <p>Windows 這邊還有一層。fixture 第一次刪失敗時會記著這個資料夾，行程正常結束時再刪一次，那時瀏覽器已經關了。照上表第二列，那一次應該刪得掉，修正前的順序在 Windows 上多花的就只是那五秒多的重試。這一段是推的，我沒有在 Flaude 的測試裡實際量。</p>
+    <p>量的時候還看到一個小出入。runner 對「已經清空、只是還有程式站在裡面」的資料夾會再刪一次，註解說會「試幾秒」，寫法是 <code>fs.rmdirSync(dir, { maxRetries: 25, retryDelay: 200 })</code>。可是 Node 的 <code>rmdirSync</code> 沒帶 <code>recursive</code> 時，這兩個參數只檢查格式，不會用到。我開一個子程式站在空資料夾裡，用這行去刪，0 ms 就丟 EBUSY，沒有等。換成 <code>fs.rmSync</code> 加 <code>recursive</code> 和 fixture 那組重試，對這個空資料夾也是 0 ms 就放棄；同一個 <code>rmSync</code> 在上面瀏覽器那個實驗裡，卻試了 5.8 秒才放棄。換成 <code>fs.promises.rm</code> 加 <code>recursive</code>、<code>force</code> 和同樣的重試，它在 3.0 秒時刪掉了，那時子程式已經結束。設了重試參數，不代表每種失敗都會重試，要量才知道。</p>
+    <p>這個出入只會讓清點更嚴：那種資料夾刪不掉，就被算成留下，不會被漏掉。</p>
+  </section>
+
+  <section>
+    <h2>這個做法管不到的</h2>
+    <ul>
+      <li><b>只有經過 runner 的才會清點。</b><code>npm test</code> 或 <code>node dev/runtests.js</code> 會數；直接用 <code>node --test</code> 跑一支檔，fixture 照樣會刪自己的資料夾，但沒有人數。</li>
+      <li><b>已經在系統暫存資料夾裡的不會變少。</b>這台電腦的系統暫存資料夾現在還有 1,523 個 <code>flaude-</code> 開頭的東西（寫這篇用的暫存資料夾也是其中一個）。清點只管這一輪：前後都印 1,523，表示這一輪沒有多出新的 <code>flaude-</code> 名字，已經在那裡的它不管。</li>
+      <li><b>已經清空的資料夾，刪得掉就不算。</b>測試忘了刪、但裡面什麼都沒有的資料夾，runner 會先刪掉、說一聲，不讓整輪失敗。</li>
+      <li><b>不走 fixture 的資料夾，只說得出裡面有什麼。</b>像上面的 <code>checks-ajRhbm (holds: notes.txt)</code>，是哪支測試開的要自己去找。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>為什麼不定期把 flaude-* 掃掉就好</h2>
+    <p>掃得掉空間，掃不掉原因。下一支新測試照樣忘記刪，只是沒人知道。而且共用的暫存資料夾裡，同一時間可能有另一輪測試、或 Flaude 自己正在用的 <code>flaude-</code> 資料夾，掃的程式分不出哪些能刪。</p>
+    <p>隔開以後兩個問題都沒了：這一輪的資料夾裡，只可能有這一輪的東西，可以放心整個刪；刪之前先數，數到就讓整輪失敗，下一支忘記刪的測試，第一次經過 <code>npm test</code> 就會被抓到。</p>
+    <p>記一句話就好：<b>讓副作用有一個只屬於自己的地方，結束時清點，留下就算失敗。</b></p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var state = { temp: 'shared', make: 'forgot', run: 'pass' };
+  var pile = 0;
+  var termEl = document.getElementById('term');
+  var pileEl = document.getElementById('pile-count');
+  var dotsEl = document.getElementById('dots');
+  var verdictEl = document.getElementById('verdict');
+  var ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  var MAX_DOTS = 240;
+
+  function rand6() {
+    var s = '';
+    for (var i = 0; i < 6; i += 1) s += ABC.charAt(Math.floor(Math.random() * ABC.length));
+    return s;
+  }
+  function esc(text) { return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  /** What checks.test.js leaves this run: nothing through the fixture; a folder when it forgot, or failed before its last line. */
+  function leftThisRun() {
+    if (state.make === 'fixture') return [];
+    if (state.make === 'forgot' || state.run === 'fail') return ['flaude-checks-' + rand6() + ' (holds: notes.txt)'];
+    return [];
+  }
+
+  function once() {
+    var left = leftThisRun();
+    var failed = state.run === 'fail';
+    var lines = [{ t: '# tests 5' }, { t: '# pass ' + (failed ? 4 : 5) }, { t: '# fail ' + (failed ? 1 : 0), cls: failed ? 'bad' : '' }];
+    var exit = failed ? 1 : 0;
+    if (state.temp === 'own') {
+      lines.push({ t: '' }, { t: '# temp folder: left ' + left.length, cls: left.length ? 'bad' : 'good' });
+      left.forEach(function (one) { lines.push({ t: '#   ' + one, cls: 'bad' }); });
+      lines.push({ t: '# flaude-* in %TEMP%: ' + pile + ' before, ' + pile + ' after' });
+      if (left.length && exit === 0) exit = 1;
+    } else {
+      pile += left.length;
+    }
+    lines.push({ t: 'exit ' + exit, cls: exit ? 'bad' : 'good' });
+    return { lines: lines, exit: exit, left: left.length, failed: failed };
+  }
+
+  function drawPile() {
+    pileEl.textContent = String(pile);
+    var html = '';
+    for (var i = 0; i < Math.min(pile, MAX_DOTS); i += 1) html += '<i></i>';
+    if (pile > MAX_DOTS) html += '<span>+' + (pile - MAX_DOTS) + '</span>';
+    dotsEl.innerHTML = html;
+  }
+
+  function say(cls, head, small) {
+    verdictEl.hidden = false;
+    verdictEl.className = 'verdict ' + cls;
+    verdictEl.innerHTML = esc(head) + (small ? '<small>' + esc(small) + '</small>' : '');
+  }
+
+  function judge(last, runs, added) {
+    var times = runs > 1 ? runs + ' 輪' : '這一輪';
+    var allGreen = runs > 1 ? runs + ' 輪都是全過' : '這一輪全過';
+    if (state.temp === 'shared') {
+      if (last.left && !last.failed) return say('block', allGreen + '、結束碼 0。系統暫存資料夾又多了 ' + added + ' 個，沒有人知道。', '到現在累計 ' + pile + ' 個。');
+      if (last.left) return say('block', '有測試失敗，結束碼 1；它開的資料夾留在系統暫存資料夾裡，沒有任何地方提到它。', times + '多了 ' + added + ' 個，到現在累計 ' + pile + ' 個。');
+      if (last.failed) return say('calm', '有測試失敗，結束碼 1。它開的資料夾這次刪掉了，不過沒有人檢查過。', '');
+      return say('calm', times + '全過，沒留下東西。不過也沒有人檢查過。', '');
+    }
+    if (last.left && !last.failed) return say('block', '測試全過，npm test 以 1 結束：留下的資料夾叫什麼、裡面有什麼，都印出來了。', '數完以後，runner 把這一輪的資料夾整個刪掉，系統暫存資料夾那格不會再變多。');
+    if (last.left) return say('block', '有測試失敗，它開的資料夾也被數出來了。', '它跟這一輪的資料夾一起刪掉，系統暫存資料夾那格不會再變多。');
+    if (last.failed) return say('calm', '有測試失敗，結束碼 1；它開的資料夾 fixture 照樣刪了，left 0。', '失敗的是測試本身，不是清點。');
+    return say('pass', times + '全過，什麼都沒留下，結束碼 0。', '');
+  }
+
+  function run(times) {
+    var before = pile;
+    var last = null;
+    for (var i = 0; i < times; i += 1) last = once();
+    termEl.innerHTML = last.lines.map(function (one) { return one.cls ? '<span class="' + one.cls + '">' + esc(one.t) + '</span>' : esc(one.t); }).join('\n');
+    drawPile();
+    judge(last, times, pile - before);
+  }
+
+  function idle(text) {
+    termEl.textContent = text;
+    verdictEl.hidden = true;
+  }
+
+  document.querySelectorAll('.opts').forEach(function (group) {
+    var key = group.getAttribute('data-group');
+    var buttons = group.querySelectorAll('button');
+    function mark() { buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === state[key])); }); }
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        state[key] = b.getAttribute('data-v');
+        mark();
+        idle('選項改了，按「跑一次 npm test」。');
+      });
+    });
+    mark();
+  });
+  document.getElementById('once').addEventListener('click', function () { run(1); });
+  document.getElementById('many').addEventListener('click', function () { run(20); });
+  document.getElementById('reset').addEventListener('click', function () { pile = 0; drawPile(); idle('按「跑一次 npm test」。'); });
+  drawPile();
+  idle('按「跑一次 npm test」。');
+})();
+</script>
+</body>
+</html>
