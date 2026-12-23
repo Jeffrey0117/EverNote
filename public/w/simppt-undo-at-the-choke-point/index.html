@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>「上一動」記在每個改動都會經過的那一點</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+h3 { font-size: 16px; margin: 0; }
+p { margin: 0; }
+a { color: var(--accent); }
+.lead { font-size: 17px; color: var(--muted); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; font-variant-ligatures: none; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: inherit; font-size: 15px; font-weight: 500; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn:disabled { opacity: .4; cursor: default; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .cols { grid-template-columns: 1fr; } }
+.col { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.col h3 { color: var(--muted); font-weight: 500; }
+.deck { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 120px; }
+.row { font-size: 14px; display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; }
+.row .k { color: var(--muted); }
+.findbox { font-family: var(--font-mono); font-size: 13px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 6px; min-width: 60px; display: inline-block; }
+.focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mem { font-size: 13.5px; }
+.mem ol { gap: 2px; font-family: var(--font-mono); font-size: 13px; }
+.mem li.at { color: var(--accent); font-weight: 600; }
+.mem li.future { color: var(--muted); text-decoration: line-through; }
+.say { font-size: 14px; min-height: 1.75em; }
+.say.badline { color: var(--bad); }
+.say.goodline { color: var(--good); }
+textarea { font-family: var(--font-mono); font-size: 14px; line-height: 1.6; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); resize: vertical; min-height: 110px; width: 100%; font-variant-ligatures: none; }
+textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.why { font-size: 14px; font-family: var(--font-mono); }
+.steps { font-family: var(--font-mono); font-size: 13px; display: flex; flex-direction: column; gap: 2px; padding-left: 1.6em; }
+.steps li.at { color: var(--accent); font-weight: 600; }
+.steps li.future { color: var(--muted); text-decoration: line-through; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>「上一動」記在每個改動都會經過的那一點</h1>
+    <p class="lead">SimPPT 是在瀏覽器裡寫的 Markdown 簡報工具，整份簡報就是編輯器裡的一段文字。編輯器的「上一動」「下一動」就是 Ctrl+Z、Ctrl+Y，一般叫復原、重做。這個功能是 2026-11-13 下午換掉的：14:58 加整頁操作時（commit 6803dbd），先做了一個只記一步的「復原」，刪頁之後放在狀態列；61 分鐘後，15:59（6f698b2，index.html 改了 181 行，另加 110 行測試）整個換成一條歷史，打字、拖曳、版型、配色、整頁操作、全部取代、AI 改寫都在裡面，工具列也多了「上一動」「下一動」兩顆按鈕。</p>
+    <p class="lead">做法不是每個功能各記各的，而是記在 <code>scheduleSave()</code> 裡。每次改內容都會呼叫這個函式（停手 300 毫秒後把內容存進瀏覽器，重新整理才不會掉），它的第一行多了一句 <code>noteHistory()</code>。這篇拆三件事：記在必經之路；連續打字怎麼算成一步；上一動要分清楚是哪一份簡報、哪一個輸入框。另外記一個同一個 commit 修掉的焦點 bug。歷史陣列、索引、有新改動就丟掉可以下一動的那幾步這些基本功，〈<a href="/EverNote/posts/lightweight-undo-redo/">不用 Redux 的 Undo/Redo</a>〉講過，這裡不重講。</p>
+  </header>
+
+  <section>
+    <h2>先玩一次：打字、加一頁、按兩次上一動</h2>
+    <p>下面同一串動作同時做在兩邊：「改寫前」那一欄是 6f698b2 之前的編輯器，「現在」那一欄是現在的。先照這個順序按：「在簡報打字」、「加一頁」、「Ctrl+Z」、「Ctrl+Z」。再按「重來」，換這個順序：「加一頁」、「在搜尋框打字」、「Ctrl+Z」。</p>
+    <div class="controls">
+      <button class="btn" id="d-type" type="button">在簡報打字</button>
+      <button class="btn" id="d-add" type="button">加一頁</button>
+      <button class="btn" id="d-find" type="button">在搜尋框打字</button>
+      <button class="btn" id="d-back" type="button">點回簡報</button>
+      <button class="btn" id="d-undo" type="button">Ctrl+Z</button>
+      <button class="btn" id="d-redo" type="button">Ctrl+Y</button>
+      <button class="btn" id="d-reset" type="button">重來</button>
+    </div>
+    <div class="box">
+      <div class="cols">
+        <div class="col" id="c-old">
+          <h3>改寫前（6f698b2 之前）</h3>
+          <pre class="deck"><code data-k="deck"></code></pre>
+          <div class="row"><span class="k">搜尋框</span><span class="findbox" data-k="find"></span></div>
+          <div class="mem" data-k="mem"></div>
+          <p class="say" data-k="say" aria-live="polite"></p>
+        </div>
+        <div class="col" id="c-new">
+          <h3>現在</h3>
+          <pre class="deck"><code data-k="deck"></code></pre>
+          <div class="row"><span class="k">搜尋框</span><span class="findbox" data-k="find"></span></div>
+          <div class="mem" data-k="mem"></div>
+          <p class="say" data-k="say" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+    <p class="src">「現在」那一欄用的是從 index.html 的 history-logic 原樣貼過來的 <code>EditHistory</code>，按鍵規則照現在的快捷鍵程式：焦點在搜尋框時 Ctrl+Z 留給搜尋框。「改寫前」那一欄是照 6f698b2 之前的程式寫的模型：整頁操作記一格 <code>pageUndo = { before, after }</code>，內容沒再變過才算數，而且不管焦點在哪都先搶 Ctrl+Z；其餘交給瀏覽器自己的復原。瀏覽器自己的復原在程式改寫整份內容（<code>textarea.value = …</code>）時會清掉，這一點我在 Chrome 裡試過：在 textarea 打 abc，程式把內容設成 abcX，按 Ctrl+Z 還是 abcX。框起來的是現在焦點所在。「改寫前」那一欄沒有模擬「下一動」。</p>
+  </section>
+
+  <section>
+    <h2>觀念一：記在必經之路，不要每個功能各記一次</h2>
+    <p>改寫前有三套東西各管一塊。整頁操作是 6803dbd 那時加的 <code>pageUndo</code>，只記一步，而且只在內容沒再動過時有效：</p>
+<pre><code>const undoPageOp = () => {
+  if (!pageUndo || <span class="hl">edText.value !== pageUndo.after</span>) return false
+  const { before } = pageUndo
+  pageUndo = null
+  replaceEditorText(before.text)
+  ...</code></pre>
+    <p class="src">6f698b2 之前的 index.html（節錄）。</p>
+    <p>拖曳區塊另外有一顆「還原版面」，一按清掉這頁所有拖曳。打字靠瀏覽器自己的復原。麻煩在最後這個：整頁操作、拖曳、套版型，都是程式直接改寫 textarea 的內容，瀏覽器的復原紀錄一被程式改寫就清掉。所以只要中間做過其中一件事，前面打的字就再也復原不了。上面「改寫前」那一欄，「在簡報打字」再「加一頁」，按第二次 Ctrl+Z 什麼都不會發生，就是這個。</p>
+    <p>這樣下去，每加一個會改內容的功能，就得再想一次它的上一動要怎麼做。6f698b2 換了個地方記。SimPPT 從 2026-07-18（05d12b1）起就有一個改完內容要呼叫的函式：<code>scheduleSave()</code>，停手 300 毫秒後把整份內容存進瀏覽器（關分頁、重新整理時另外還會直接存一次）。改內容的路本來就幾乎都會呼叫它。例外有兩個，都是故意的：AI 邊寫邊出現的那幾秒，編輯器只是拿來顯示，寫完才照正常的路放結果；貼圖片時先放的「上傳中…」那行不單獨記，上傳完換成網址才記成一步。歷史就記在這裡：</p>
+<pre><code>const scheduleSave = () => {
+  <span class="hl">noteHistory()</span>
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(saveSession, 300)
+}</code></pre>
+    <p class="src">index.html。<code>noteHistory</code> 拍下編輯器現在的樣子（全文、選取範圍、捲動位置），交給 <code>EditHistory.note</code>。</p>
+    <p>SimPPT 的簡報整份就是一段 Markdown：區塊的位置和顏色寫在行尾的 <code>{x= y= w=}</code>，頁的設定寫在分隔線上，頁的順序就是文字的順序。所以「拍下全文」就是拍下全部狀態，不用知道剛才是哪個功能改的。</p>
+    <p>要能從任何地方呼叫，記錄這件事必須「多叫幾次也沒關係」。<code>note</code> 的第一個判斷就是這個：</p>
+<pre><code>const note = (h, state, { typing = false, now = 0 } = {}) => {
+  <span class="hl">if (current(h).text === state.text) {</span>
+    return { ...h, items: h.items.map((item, i) => (i === h.at ? state : item)) }
+  }
+  ...</code></pre>
+    <p class="src">index.html 的 history-logic。</p>
+    <p>內容沒變就只更新游標位置，不多記一步。存檔會呼叫 <code>scheduleSave</code>；整頁操作做完、跳到那一頁之後會再呼叫一次，好把新的游標位置記進去；連「上一動」自己最後也呼叫它。這些都不會多出一步。</p>
+    <p>21 分鐘後（ba60d16）加了「在預覽上雙擊改字」，改完走 <code>setEditorText</code>，它最後呼叫 <code>scheduleSave</code>，所以一行歷史的程式都沒寫就能上一動，ba60d16 的 commit 說明也寫了「The edit is one undo step」。從 6f698b2 到 2026-11-27 的 7d7e23d，有 22 個 commit 改過 index.html，沒有一個動到歷史的程式。</p>
+    <p>反過來，不想被記的東西就要刻意繞開這一點。2026-11-26 加的「AI 邊寫邊出現」（fb11d29），AI 寫的過程直接塞進 textarea 給你看，不呼叫 <code>scheduleSave</code>；寫完先把編輯器還原成 AI 動手前的樣子，再照原本的路放一次結果。所以整個 AI 修改是一步，不是幾十步。</p>
+  </section>
+
+  <section>
+    <h2>觀念二：連續打字算一步，其他每個改動各算一步</h2>
+    <p>一個字一步的話，打一句話要按幾十次上一動。<code>note</code> 只在這些條件全部成立時，把這次的改動併進上一步：</p>
+<pre><code>const PAUSE_MS = 900 <span class="cmt">// 停手這麼久，下一個字就算新的一步</span>
+const BURST_MS = 5000 <span class="cmt">// 一口氣打再久，一步最多涵蓋這麼長</span>
+...
+const sameBurst = <span class="hl">typing &amp;&amp; h.kind === 'typing'</span> &amp;&amp; !canRedo(h) &amp;&amp; canUndo(h)
+  &amp;&amp; <span class="hl">now - h.lastAt &lt; PAUSE_MS &amp;&amp; now - h.burstStart &lt; BURST_MS</span>
+if (sameBurst) return { ...h, items: [...h.items.slice(0, h.at), state], lastAt: now }</code></pre>
+    <p>「這次是打字」由輸入事件決定，而且必須是使用者真的按出來的：</p>
+<pre><code>const TYPING_INPUTS = /^(insertText|insertCompositionText|deleteContentBackward|deleteContentForward)$/
+
+edText.addEventListener('input', (e) => {
+  typedSinceNote = <span class="hl">e.isTrusted &amp;&amp; TYPING_INPUTS.test(e.inputType || '')</span>
+  ...
+  scheduleSave()
+})</code></pre>
+    <p>打字、輸入法選字、Backspace 或 Delete 刪一個字，算打字。Enter（<code>insertLineBreak</code>）、貼上、剪下、Ctrl+Backspace 一次刪一個詞，各自一步。程式自己觸發的 input 事件 <code>isTrusted</code> 是 false，也各自一步。上一步如果是整頁操作，緊接著打的字也不會併進去，因為 <code>h.kind</code> 不是 typing。另外兩個條件是保險：<code>!canRedo(h)</code> 是說後面沒有還能下一動的步（剛按過上一動就不併），<code>canUndo(h)</code> 是說這不是歷史的第一格（打開時的原文不能被併掉）。下面這塊用的是一樣的規則，自己打打看：快快打一串、停一秒再打、按 Enter、貼上一段。</p>
+    <div class="box">
+      <textarea id="t2" spellcheck="false" aria-label="打字試試看">簡報第一頁</textarea>
+      <div class="controls">
+        <button class="btn" id="t2-undo" type="button">上一動</button>
+        <button class="btn" id="t2-redo" type="button">下一動</button>
+        <button class="btn" id="t2-reset" type="button">清空重來</button>
+      </div>
+      <p class="why" id="t2-why" aria-live="polite">還沒打字。</p>
+      <ol class="steps" id="t2-steps"></ol>
+    </div>
+    <p class="src">這塊的 textarea 照編輯器的接法：input 事件判斷是不是打字，交給原樣貼過來的 <code>EditHistory.note</code>；Ctrl+Z、Ctrl+Y、Ctrl+Shift+Z 和兩顆按鈕走 <code>EditHistory.step</code>。列表是目前記著的每一步，橘色是現在這一步，劃掉的是可以下一動回去的。</p>
+  </section>
+
+  <section>
+    <h2>觀念三：上一動要分清楚是哪一份、哪一個框</h2>
+    <p>歷史存的是整份全文，所以它只能屬於一份簡報。打開另一份時要丟掉，不然在新簡報按上一動，會把上一份的全文倒進來。判斷「是不是同一份」看的是內容，不是檔名：</p>
+<pre><code><span class="cmt">// 換了一份內容就從頭記；從播放回來（內容一樣）則接著原本的歷史</span>
+if (!keepHistory &amp;&amp; history &amp;&amp; <span class="hl">EditHistory.current(history).text !== text</span>) history = null</code></pre>
+    <p class="src">index.html，enterEditor。</p>
+    <p>從播放或講者模式回來，帶回來的是同一份全文，歷史留著。AI 改寫同一份簡報時內容不同，所以那條路明確帶 <code>keepHistory</code>（<code>enterEditor(data.markdown, { keepHistory: mode === 'revise' })</code>），AI 的改寫變成可以上一動回去的一步。開新簡報、打開別份，內容不一樣，就從頭記。比的只有內容：回首頁再打開同一份，或打開一份內容一字不差的別份，歷史會接著用。</p>
+    <p>另一個邊界是鍵盤。Ctrl+Z 是整個編輯器共用的快捷鍵，但游標在搜尋框裡時，使用者要的是搜尋框自己的復原：</p>
+<pre><code><span class="cmt">// 游標在搜尋框之類的別的輸入框裡時，Ctrl+Z 留給那個輸入框自己用</span>
+const field = document.activeElement
+const inOtherField = Boolean(field) &amp;&amp; field !== edText &amp;&amp; /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName)
+...
+if (<span class="hl">!inOtherField</span> &amp;&amp; (e.code === 'KeyZ' || e.code === 'KeyY')) {
+  stepHistory(e.code === 'KeyY' || e.shiftKey ? 1 : -1)</code></pre>
+    <p>改寫前的 <code>pageUndo</code> 掛在整個 document 上，不看焦點：剛加完一頁、到搜尋框打字、按 Ctrl+Z，被拿掉的是剛加的那一頁，搜尋框裡的字不動。</p>
+  </section>
+
+  <section>
+    <h2>同一個 commit 順手修的：搜尋框把焦點送進簡報</h2>
+    <p>這個 bug 跟上一動無關，但也是焦點的問題，從 2026-07-24 加搜尋列（f907be9）時就在。找到符合的字時，程式要把它選起來給你看，於是呼叫 <code>edText.focus()</code>，焦點就從搜尋框跑進簡報。接下來打的字，打進了簡報，蓋掉剛選起來的那段：</p>
+<pre><code>const selectFindMatch = () => {
+  ...
+  <span class="cmt">// 焦點要留在搜尋列：不然打第二個字、或按 Enter 找下一個，都會直接打進簡報、蓋掉選到的字</span>
+  const typingIn = [findQueryInput, findReplacementInput].includes(document.activeElement)
+    ? document.activeElement
+    : null
+  edText.focus()
+  edText.setSelectionRange(start, start + len)
+  ...
+  <span class="hl">if (typingIn) typingIn.focus()</span></code></pre>
+    <p class="src">現在的 selectFindMatch（節錄）。改寫前沒有 <code>typingIn</code> 那兩段。</p>
+    <p>我在 6f698b2 之前的頁面上試：按「新簡報」，範本的檔頭（檔案最前面給整份用的設定）有一行 <code>accent: #f4b860</code>，在搜尋框打 accent。打完搜尋框裡只有 a，那一行變成 <code>ccentccent: #f4b860</code>，強調色的設定就這樣壞了；再按 Enter 想找下一個，簡報裡又多一個換行。commit 沒寫這是怎麼發現的，這個 bug 到現在也沒有自動測試，只是專案的開發守則裡寫了一條。</p>
+  </section>
+
+  <section>
+    <h2>這樣做的代價</h2>
+    <ul>
+      <li>歷史只放在記憶體（<code>let history = null</code>），沒有存起來。重新整理之後，內容會從瀏覽器記下的那份接回來，歷史不會：上一動從那一刻重新開始記。</li>
+      <li>「一步」由經過 <code>scheduleSave</code> 的次數決定。一個動作如果分好幾次寫進內容，就會變成好幾步；拖曳區塊是放開滑鼠時才寫一次，所以拖一次是一步。</li>
+      <li>併成一步只看時間，不看游標跳到哪。在開頭打一個字，不到 900 毫秒就點到結尾再打一個，兩處會變成同一步，一次上一動一起拿掉（用頁面上那份 <code>EditHistory</code> 跑過）。</li>
+      <li>900 毫秒和 5 秒是人訂的數字，commit 沒有寫怎麼選的。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>前三列是我用自動操作的 Chrome，對 6f698b2 之前和現在兩個版本的 index.html 實際按鍵得到的，每一列都用乾淨的瀏覽器從「新簡報」開始。接下來六列是在 Node 裡直接跑頁面上那份 <code>EditHistory</code>；最後兩列是跑測試檔和用 git log 數的。</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>情況</th><th>改寫前</th><th>現在</th></tr></thead>
+        <tbody>
+          <tr><td>在簡報最後打「 hello」，Ctrl+M 加一頁，Ctrl+Z 兩次</td><td class="bad">第一次拿掉新頁（252 → 240 字），第二次什麼都沒發生，「 hello」還在</td><td class="good">第一次拿掉新頁，第二次拿掉「 hello」（240 → 234 字）</td></tr>
+          <tr><td>Ctrl+M 加一頁，到搜尋框打 qx，按 Ctrl+Z</td><td class="bad">新頁被拿掉（245 → 234 字），搜尋框還是 qx</td><td class="good">搜尋框變 q，簡報不動（245 字）</td></tr>
+          <tr><td>在搜尋框打 accent</td><td class="bad">搜尋框只剩 a，焦點跑進簡報，那行變成 ccentccent: #f4b860；按 Enter 簡報多一個換行</td><td class="good">搜尋框是 accent，焦點留在搜尋框，按 Enter 簡報不變</td></tr>
+          <tr><td>兩個字之間隔 899 毫秒 / 900 毫秒</td><td>—</td><td>併成一步 / 分成兩步</td></tr>
+          <tr><td>每 100 毫秒 / 250 毫秒打一個字，打 60 個</td><td>—</td><td>歷史裡記著的狀態，依序是打了 0、50、60 個字 / 0、20、40、60 個字（一步最多涵蓋 5 秒）</td></tr>
+          <tr><td>加一頁之後 50 毫秒打一個字</td><td>—</td><td>3 個狀態，打字沒有併進整頁操作</td></tr>
+          <tr><td>a → b → c，上一動一次，再打 X</td><td>—</td><td>變成 a、b、bX，下一動那條（c）丟掉</td></tr>
+          <tr><td>上一動之後，又記一次同樣內容</td><td>—</td><td>還是 2 個狀態，下一動還在，只更新游標</td></tr>
+          <tr><td>連記 400 次</td><td>—</td><td>留 200 個狀態，最舊的是第 201 次，可以上一動 199 次</td></tr>
+          <tr><td><code>node test/history-logic.test.mjs</code></td><td>—</td><td class="good">9/9 通過</td></tr>
+          <tr><td>6f698b2 之後到 7d7e23d 改過 index.html 的 commit</td><td>—</td><td>22 個，沒有一行增減動到 <code>EditHistory</code>、<code>noteHistory</code>、<code>stepHistory</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>可以帶走的</h2>
+    <ul>
+      <li>找一個每次改動本來就一定會經過的函式，把記錄放在那裡。之後的新功能只要照常走那條路，就自動記進歷史。</li>
+      <li>放在必經之路上的記錄，要讓它多叫幾次也沒關係：內容沒變就不多記一步。</li>
+      <li>狀態如果是一段文字，就拍整段。不用知道是誰改的，也就不會漏。</li>
+      <li>連續打字算一步要看兩件事：是不是使用者真的按出來的，還有停手多久。</li>
+      <li>全域快捷鍵要讓給正在打字的那個框。焦點是看不見的全域狀態。程式要搬動它，先記下它原本在哪，用完還回去。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+// 從 SimPPT 的 index.html（<script id="history-logic">）原樣貼過來
+// 編輯器的復原／重做。全部是純函式：收一份歷史，回一份新的。
+// 一個 state = { text, start, end, scroll }（全文、選取範圍、捲動位置）。
+const EditHistory = (() => {
+  'use strict'
+
+  const LIMIT = 200
+  const PAUSE_MS = 900 // 停手這麼久，下一個字就算新的一步
+  const BURST_MS = 5000 // 一口氣打再久，一步最多涵蓋這麼長
+
+  const start = (state) => ({ items: [state], at: 0, kind: 'op', burstStart: 0, lastAt: 0 })
+
+  const current = (h) => h.items[h.at]
+  const canUndo = (h) => h.at > 0
+  const canRedo = (h) => h.at < h.items.length - 1
+
+  // 記下編輯器現在的樣子。typing = 這次是打字造成的（連續打字會併成一步）。
+  const note = (h, state, { typing = false, now = 0 } = {}) => {
+    if (current(h).text === state.text) {
+      return { ...h, items: h.items.map((item, i) => (i === h.at ? state : item)) }
+    }
+    const sameBurst = typing && h.kind === 'typing' && !canRedo(h) && canUndo(h)
+      && now - h.lastAt < PAUSE_MS && now - h.burstStart < BURST_MS
+    if (sameBurst) return { ...h, items: [...h.items.slice(0, h.at), state], lastAt: now }
+    const items = [...h.items.slice(0, h.at + 1), state].slice(-LIMIT)
+    return { items, at: items.length - 1, kind: typing ? 'typing' : 'op', burstStart: now, lastAt: now }
+  }
+
+  // delta = -1 復原、+1 重做。走不動就原樣回傳。
+  const step = (h, delta) => {
+    const to = h.at + delta
+    return to < 0 || to >= h.items.length ? h : { ...h, at: to, kind: 'op' }
+  }
+
+  return { LIMIT, start, note, step, current, canUndo, canRedo }
+})()
+</script>
+<script>
+(function () {
+  'use strict'
+  var DECK0 = '# 開場\n\n今天講三件事'
+  var WORDS = [' hello', ' world', '!']
+  var snap = function (text) { return { text: text, start: text.length, end: text.length, scroll: 0 } }
+  var O, N, wordAt
+
+  function reset() {
+    wordAt = 0
+    O = { text: DECK0, find: '', focus: 'deck', pageUndo: null, native: [], findNative: [], say: '剛打開，什麼都還沒做。', kind: '' }
+    N = { text: DECK0, find: '', focus: 'deck', history: EditHistory.start(snap(DECK0)), findNative: [], findRedo: [], say: '剛打開，歷史從這份內容開始記。', kind: '' }
+    draw()
+  }
+
+  function lastLine(t) { var ls = t.split('\n').filter(function (l) { return l.trim() }); var l = ls[ls.length - 1] || ''; return l.length > 22 ? '…' + l.slice(-22) : l }
+
+  function drawCol(el, S, memHtml) {
+    el.querySelector('[data-k="deck"]').textContent = S.text
+    var deckPre = el.querySelector('.deck')
+    var find = el.querySelector('[data-k="find"]')
+    find.textContent = S.find || '（空）'
+    deckPre.classList.toggle('focus', S.focus === 'deck')
+    find.classList.toggle('focus', S.focus === 'find')
+    el.querySelector('[data-k="mem"]').innerHTML = memHtml
+    var say = el.querySelector('[data-k="say"]')
+    say.textContent = S.say
+    say.className = 'say' + (S.kind ? ' ' + S.kind : '')
+  }
+
+  function esc(s) { return s.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] }) }
+
+  function draw() {
+    var pu = !O.pageUndo ? '沒有' : (O.text === O.pageUndo.after ? '有一格（內容沒再變過，Ctrl+Z 會用它）' : '有一格，但內容已經變了，不算數')
+    drawCol(document.getElementById('c-old'), O,
+      '<div class="row"><span class="k">pageUndo</span><span>' + pu + '</span></div>' +
+      '<div class="row"><span class="k">瀏覽器自己的復原紀錄</span><span>' + O.native.length + ' 筆</span></div>')
+    var h = N.history
+    var items = h.items.map(function (it, i) {
+      return '<li class="' + (i === h.at ? 'at' : (i > h.at ? 'future' : '')) + '">' + esc(lastLine(it.text)) + '</li>'
+    }).join('')
+    drawCol(document.getElementById('c-new'), N, '<div class="row"><span class="k">歷史</span><span>' + h.items.length + ' 個狀態，橘色是現在</span></div><ol>' + items + '</ol>')
+    document.getElementById('d-redo').disabled = N.focus === 'find' ? !N.findRedo.length : !EditHistory.canRedo(N.history)
+  }
+
+  document.getElementById('d-type').addEventListener('click', function () {
+    var w = WORDS[wordAt % WORDS.length]; wordAt += 1
+    O.focus = 'deck'; N.focus = 'deck'
+    O.native.push(O.text); O.text += w
+    O.say = '打了「' + w + '」，瀏覽器自己記了一筆。'; O.kind = ''
+    N.text += w
+    N.history = EditHistory.note(N.history, snap(N.text), { typing: true, now: Date.now() })
+    N.say = '打了「' + w + '」，經過 scheduleSave，記進歷史（快快連按會併成一步）。'; N.kind = ''
+    draw()
+  })
+  document.getElementById('d-add').addEventListener('click', function () {
+    var add = '\n\n---\n\n# 新的一頁'
+    var before = O.text
+    var lost = O.native.length
+    O.text += add; O.pageUndo = { before: before, after: O.text }; O.native = []
+    O.say = '程式改寫整份內容：pageUndo 記下這一格' + (lost ? '，瀏覽器自己的復原紀錄（' + lost + ' 筆）被清掉。' : '。'); O.kind = lost ? 'badline' : ''
+    N.text += add
+    N.history = EditHistory.note(N.history, snap(N.text), { typing: false, now: Date.now() })
+    N.say = '程式改寫整份內容，一樣經過 scheduleSave，記成一步。'; N.kind = ''
+    draw()
+  })
+  document.getElementById('d-find').addEventListener('click', function () {
+    O.focus = 'find'; N.focus = 'find'
+    O.findNative.push(O.find); O.find += 'q'
+    N.findNative.push(N.find); N.find += 'q'; N.findRedo = []
+    O.say = '在搜尋框打了 q（簡報裡沒有 q，焦點留在搜尋框）。'; O.kind = ''
+    N.say = '在搜尋框打了 q。'; N.kind = ''
+    draw()
+  })
+  document.getElementById('d-back').addEventListener('click', function () {
+    O.focus = 'deck'; N.focus = 'deck'
+    O.say = '焦點回到簡報。'; O.kind = ''
+    N.say = '焦點回到簡報。'; N.kind = ''
+    draw()
+  })
+  document.getElementById('d-undo').addEventListener('click', function () {
+    // 改寫前：pageUndo 還算數就先搶走 Ctrl+Z，不看焦點；不然交給焦點所在的框自己
+    if (O.pageUndo && O.text === O.pageUndo.after) {
+      O.text = O.pageUndo.before; O.pageUndo = null; O.native = []
+      O.say = O.focus === 'find' ? 'Ctrl+Z 被 pageUndo 搶走，拿掉的是剛才加的那一頁；焦點明明在搜尋框，搜尋框裡的字沒動。' : 'pageUndo 拿掉剛才加的那一頁。'
+      O.kind = O.focus === 'find' ? 'badline' : ''
+    } else if (O.focus === 'find') {
+      if (O.findNative.length) { O.find = O.findNative.pop(); O.say = '搜尋框自己的復原。'; O.kind = '' } else { O.say = '搜尋框沒東西可以復原。'; O.kind = '' }
+    } else if (O.native.length) {
+      O.text = O.native.pop(); O.say = '瀏覽器自己的復原，拿掉一段打的字。'; O.kind = ''
+    } else {
+      O.say = '什麼都沒發生。瀏覽器的復原紀錄在程式改寫內容時清掉了，剛才打的字回不去。'; O.kind = 'badline'
+    }
+    // 現在：焦點在別的輸入框就留給它；不然走那一條歷史
+    if (N.focus === 'find') {
+      if (N.findNative.length) { N.findRedo.push(N.find); N.find = N.findNative.pop(); N.say = '焦點在搜尋框，Ctrl+Z 留給搜尋框自己，簡報不動。'; N.kind = 'goodline' } else { N.say = '焦點在搜尋框，搜尋框沒東西可以復原，簡報不動。'; N.kind = '' }
+    } else {
+      var next = EditHistory.step(N.history, -1)
+      if (next === N.history) { N.say = '已經是第一步了。'; N.kind = '' } else {
+        N.history = next; N.text = EditHistory.current(next).text
+        N.history = EditHistory.note(N.history, snap(N.text), { typing: false, now: Date.now() })
+        N.say = '上一動：回到歷史裡的前一個狀態。'; N.kind = 'goodline'
+      }
+    }
+    draw()
+  })
+  document.getElementById('d-redo').addEventListener('click', function () {
+    if (N.focus === 'find') {
+      if (N.findRedo.length) { N.findNative.push(N.find); N.find = N.findRedo.pop(); N.say = '焦點在搜尋框，Ctrl+Y 留給搜尋框自己：搜尋框的下一動，簡報不動。'; N.kind = 'goodline' } else { N.say = '焦點在搜尋框，搜尋框沒有可以下一動的，簡報不動。'; N.kind = '' }
+    } else {
+      var next = EditHistory.step(N.history, 1)
+      if (next !== N.history) {
+        N.history = next; N.text = EditHistory.current(next).text
+        N.history = EditHistory.note(N.history, snap(N.text), { typing: false, now: Date.now() })
+        N.say = '下一動。'; N.kind = ''
+      }
+    }
+    O.say = '（「改寫前」這一欄不模擬下一動）'; O.kind = ''
+    draw()
+    if (this.disabled) document.getElementById('d-undo').focus()
+  })
+  document.getElementById('d-reset').addEventListener('click', reset)
+  reset()
+
+  // ---- 觀念二：自己打打看 ----
+  var TYPING_INPUTS = /^(insertText|insertCompositionText|deleteContentBackward|deleteContentForward)$/
+  var t2 = document.getElementById('t2')
+  var why = document.getElementById('t2-why')
+  var stepsEl = document.getElementById('t2-steps')
+  var START = '簡報第一頁'
+  var h2, typed = false, lastNow = 0
+
+  function shot() { return { text: t2.value, start: t2.selectionStart, end: t2.selectionEnd, scroll: t2.scrollTop } }
+  function drawSteps() {
+    stepsEl.innerHTML = ''
+    h2.items.forEach(function (it, i) {
+      var li = document.createElement('li')
+      var t = it.text.replace(/\n/g, '⏎')
+      li.textContent = t.length > 40 ? '…' + t.slice(-40) : (t || '（空）')
+      if (i === h2.at) li.className = 'at'
+      else if (i > h2.at) li.className = 'future'
+      stepsEl.appendChild(li)
+    })
+    document.getElementById('t2-undo').disabled = !EditHistory.canUndo(h2)
+    document.getElementById('t2-redo').disabled = !EditHistory.canRedo(h2)
+  }
+  function t2reset() {
+    t2.value = START
+    h2 = EditHistory.start(shot())
+    lastNow = 0
+    why.textContent = '還沒打字。'
+    drawSteps()
+  }
+  t2.addEventListener('input', function (e) {
+    typed = e.isTrusted && TYPING_INPUTS.test(e.inputType || '')
+    var now = Date.now()
+    var before = h2
+    var same = EditHistory.current(before).text === t2.value
+    h2 = EditHistory.note(h2, shot(), { typing: typed, now: now })
+    // 併進這一步 = 還停在同一格，而且它前面那一格沒換。
+    // 只看長度不夠：滿 200 步時新的一步也是同樣長度（最舊的那步被擠掉了）
+    var merged = !same && h2.at === before.at && h2.items[h2.at - 1] === before.items[before.at - 1]
+    var full = !same && !merged && before.items.length === EditHistory.LIMIT
+    var gap = lastNow ? (now - lastNow) + ' ms' : '第一下'
+    lastNow = now
+    // 只是把 note 的判斷講成字；真正決定的是上面那次 EditHistory.note
+    var reason = same ? '內容跟這一步一樣，只更新游標，不多記'
+      : merged ? '併進這一步'
+      : full ? '新的一步（已經記滿 ' + EditHistory.LIMIT + ' 步，最舊的那一步丟掉）'
+      : !typed ? '不算打字，自己一步'
+      : before.kind !== 'typing' ? '上一步不是打字，新的一步'
+      : now - before.lastAt >= 900 ? '停超過 900 ms，新的一步'
+      : now - before.burstStart >= 5000 ? '這一步已經打超過 5 秒，新的一步'
+      : '新的一步'
+    why.textContent = 'inputType=' + (e.inputType || '（無）') + '，' + (typed ? '算打字' : '不算打字') + '，距上一下 ' + gap + ' → ' + reason
+    drawSteps()
+  })
+  function t2step(d) {
+    var next = EditHistory.step(h2, d)
+    if (next === h2) return
+    h2 = next
+    var to = EditHistory.current(h2)
+    t2.value = to.text
+    t2.setSelectionRange(to.start, to.end)
+    h2 = EditHistory.note(h2, shot(), { typing: false, now: Date.now() })
+    why.textContent = d < 0 ? '上一動' : '下一動'
+    drawSteps()
+  }
+  t2.addEventListener('keydown', function (e) {
+    if (!(e.ctrlKey || e.metaKey)) return
+    if (e.code === 'KeyZ' || e.code === 'KeyY') {
+      e.preventDefault()
+      t2step(e.code === 'KeyY' || e.shiftKey ? 1 : -1)
+    }
+  })
+  // 走到頭，按鈕會把自己變成不能按；焦點交給另一顆，那顆也不能按就回到打字的框
+  function keepFocus(btn, other) { if (btn.disabled) (other.disabled ? t2 : other).focus() }
+  var t2undo = document.getElementById('t2-undo'), t2redo = document.getElementById('t2-redo')
+  t2undo.addEventListener('click', function () { t2step(-1); keepFocus(t2undo, t2redo) })
+  t2redo.addEventListener('click', function () { t2step(1); keepFocus(t2redo, t2undo) })
+  document.getElementById('t2-reset').addEventListener('click', t2reset)
+  t2reset()
+})()
+</script>
+</body>
+</html>
