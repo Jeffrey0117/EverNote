@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JavaScript 的 Intl 說 2027 年春節是 2 月 7 日：新月離半夜只差 4 分鐘</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6; --ink: #14110e; --soft: #5d5348; --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5); --code-bg: #14110e; --code-fg: #efe4d6; --code-dim: #a3978a;
+  --pass: #1f6b3a; --block: #a32a1c; --mark: #f2c14e;
+  --code-hl: rgba(242, 193, 78, 0.16); --code-del: #f08a7a;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --pass: #6fcf8f; --block: #f08a7a; --mark: #d4a72c; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --pass: #6fcf8f; --block: #f08a7a; --mark: #d4a72c; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+  padding-top: calc(16px + 1.6em);
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+h3 { font-size: 18px; font-weight: 900; margin: 8px 0 0; }
+p { margin: 0; }
+a { color: inherit; text-underline-offset: 3px; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: normal; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; overflow-wrap: normal; }
+pre .dim { color: var(--code-dim); }
+pre mark { background: var(--mark); color: #14110e; border-radius: 3px; padding: 0 2px; }
+/* 整行標記：換行寫在 span 裡面，結束標籤放在下一行開頭，不然每個標記行後面會多一行空白 */
+pre .hl { display: block; margin: 0 -20px; padding: 0 20px; background: var(--code-hl); }
+pre .del { display: block; color: var(--code-del); text-decoration: line-through; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 主題：自動／淺／深 */
+.theme { position: absolute; top: 8px; right: max(8px, env(safe-area-inset-right, 0px)); display: flex; gap: 4px; }
+.theme button { font: inherit; font-size: 13px; font-weight: 700; line-height: 1.4; padding: 3px 10px; border-radius: 999px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; }
+.theme button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.theme button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+
+/* 開頭的數字條 */
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar { display: grid; grid-template-columns: 9em 1fr; gap: 12px; align-items: center; font-size: 14px; }
+.bar span { display: block; min-width: max-content; height: 26px; background: var(--ink); border-radius: 6px; color: var(--paper); font-family: var(--font-code); font-size: 12.5px; line-height: 26px; padding-left: 8px; white-space: nowrap; overflow: hidden; }
+@media (max-width: 480px) { .bar { grid-template-columns: 1fr; gap: 2px; } }
+
+/* 小實驗：幾組選項按鈕，一條由上往下的步驟，最後一格結果 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button { font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.opts button:disabled { opacity: 0.45; cursor: default; }
+.flow { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.flow li { display: grid; grid-template-columns: 5.5em 1fr; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 15px; line-height: 1.6; }
+.flow li b { font-weight: 900; }
+.flow li.stop { border-color: var(--block); }
+@media (max-width: 480px) { .flow li { grid-template-columns: 1fr; gap: 0; } }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); }
+
+/* 重點框、錯對對照 */
+.goal { border: 2px solid var(--ink); border-radius: 14px; padding: 14px 16px; font-weight: 700; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair > div { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; font-size: 15px; line-height: 1.7; }
+.pair h3 { margin: 0 0 4px; font-size: 16px; }
+.pair .bad h3 { color: var(--block); }
+.pair .good h3 { color: var(--pass); }
+@media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono, span.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+
+/* 即時讀數：左邊名稱、右邊值 */
+.readout { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--panel); }
+.readout dt { color: var(--soft); }
+.readout dd { margin: 0; font-family: var(--font-code); font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.readout .pass { color: var(--pass); font-weight: 700; }
+.readout .block { color: var(--block); font-weight: 700; }
+.btn { font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; border-radius: 999px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.src { font-size: 13px; color: var(--soft); }
+
+/* 125 年的格子 */
+.years { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 3px; }
+.years button { font: inherit; font-size: 11px; line-height: 1.3; padding: 3px 1px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; font-variant-numeric: tabular-nums; }
+.years button b { display: block; font-size: 12px; }
+.years button.off { background: var(--block); border-color: var(--block); color: var(--paper); }
+.years button[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 1px; }
+.years button:focus-visible { outline: 3px solid var(--soft); outline-offset: 1px; }
+
+/* 半夜線：每一列一次新月 */
+.strip { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.strip text { fill: var(--ink); font-family: var(--font-code); font-size: 11px; }
+.strip .axis { stroke: var(--ink); stroke-dasharray: 3 3; }
+.strip .link { stroke: var(--soft); stroke-width: 2; }
+.strip .nasa { fill: var(--ink); }
+.strip .icu { fill: var(--paper); stroke: var(--soft); stroke-width: 2; }
+.strip .hit .link, .strip .hit .icu { stroke: var(--block); }
+.strip .hit text.year { fill: var(--block); font-weight: 700; }
+.strip .near .link, .strip .near .icu { stroke: var(--mark); }
+.strip text.small { font-size: 10px; fill: var(--soft); }
+blockquote { margin: 0; border-left: 3px solid var(--ink); padding: 2px 0 2px 14px; font-family: var(--font-code); font-size: 14px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="theme" role="group" aria-label="主題">
+  <button type="button" data-t="auto" aria-pressed="true">自動</button>
+  <button type="button" data-t="light" aria-pressed="false">淺</button>
+  <button type="button" data-t="dark" aria-pressed="false">深</button>
+</div>
+<main>
+  <section>
+    <h1>JavaScript 的 Intl 說 2027 年春節是 2 月 7 日：新月離半夜只差 4 分鐘</h1>
+    <p class="lead">allbox 的生肖年齡對照表沒用 JavaScript 內建的 <code>Intl</code> 算農曆，而是把香港天文台 1912 到 2036 年的 125 個過年日期抄成一張表。程式註解寫了原因：<code>Intl</code> 的農曆在 1954、2027、2030 年差一天。我們重測，Node、Chrome、WebKit 的 <code>Intl</code> 都說 2027 年春節是 2 月 7 日；人事行政總處、中央氣象署和香港天文台都是 2 月 6 日。</p>
+    <p>差這一天，2027 年 2 月 6 日出生的寶寶，照官方日曆屬羊，照 <code>Intl</code> 屬馬。</p>
+    <p class="soft">拆三件事：瀏覽器內建的農曆怎麼用；為什麼剛好差一天；抄來的表為什麼要配一個會到期的測試。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次：讓你的瀏覽器算 125 年</h2>
+    <p>這一頁一打開，就用你現在這個瀏覽器的 <code>Intl</code>，把 1912 到 2036 年每年的正月初一找出來，跟香港天文台的表比。紅色是對不上的年份，點一格看那一年的細節。瀏覽器有新的 <code>Temporal</code> 的話，也用它算一次。</p>
+    <div class="lab">
+      <div class="verdict" id="verdict" role="status">計算中…</div>
+      <div class="verdict" id="temporal" role="status" hidden></div>
+      <div class="years" id="years" role="group" aria-label="1912 到 2036 年"></div>
+      <dl class="readout" id="detail" aria-live="polite" aria-atomic="true"></dl>
+    </div>
+    <p class="soft">這是實測，算的就是你手上這個瀏覽器。我們在 Node 22.16、Chromium 145 和 161、Playwright 的 WebKit 27.2 都跑過，時區換台北、上海、UTC，語系換中文、英文，<code>Intl</code> 都是 1954、2027、2030 這三年對不上。iPhone 的 Safari 用的是系統內建的曆法資料，我們沒有在實機上測，以你這裡看到的為準。</p>
+  </section>
+
+  <section>
+    <h2>一、瀏覽器本來就會算農曆</h2>
+    <p>語系後面加上 <code>-u-ca-chinese</code>，<code>Intl.DateTimeFormat</code> 就改用農曆。用 <code>formatToParts</code> 拿出月和日，從一月中旬一天一天往後問，第一個「1 月 1 日」就是正月初一：</p>
+<pre><code>const fmt = new Intl.DateTimeFormat('en-<mark>u-ca-chinese</mark>', {
+  timeZone: 'UTC', month: 'numeric', day: 'numeric',
+});
+
+function newYear(year) {
+  for (let t = Date.UTC(year, 0, 19, 12); t &lt;= Date.UTC(year, 1, 22, 12); t += 86400000) {
+    const parts = fmt.formatToParts(new Date(t));
+    const month = parts.find((p) =&gt; p.type === 'month').value;
+    const day = parts.find((p) =&gt; p.type === 'day').value;
+    if (month === '1' &amp;&amp; day === '1') return new Date(t);
+  }
+}
+
+newYear(2027); <span class="dim">// 2027-02-07，官方是 2 月 6 日</span></code></pre>
+    <p>每一天都用 UTC 中午去問、時區也設 UTC，問到的就是那個日期本身，不會跑到前一天或後一天。瀏覽器和 Node 裡負責日曆的函式庫叫 ICU，它判斷新月落在哪一天，一律照東八區算，跟你在哪個時區無關。用這個 UTC 中午去問的方法，我們換了台北、上海、UTC 三種時區，錯的都是同樣三年。</p>
+    <p>算 125 年只要幾十毫秒，不用下載任何東西。這麼方便，問題只剩它算得對不對。</p>
+    <p>瀏覽器還有一個比較新的日期 API，<code>Temporal</code>，也能換成農曆（<code>withCalendar('chinese')</code>）。在 Chromium 145 裡，它這三年都算對；WebKit 27.2 的 <code>Temporal</code> 跟它自己的 <code>Intl</code> 錯得一樣。同一個 Chrome 裡兩個 API 答案不同，因為背後是兩套程式：<code>Intl</code> 用 ICU，<code>Temporal</code> 用 Rust 寫的 temporal_rs，農曆交給後面會提到的 ICU4X。Node 22.16 還沒有 <code>Temporal</code>。</p>
+  </section>
+
+  <section>
+    <h2>二、差一天，是因為新月離半夜只差 4 分鐘</h2>
+    <p>農曆的規則是：新月落在哪一天，那天就是初一。1929 年起，農曆照東八區的時間判斷日期，也就是現在台灣和北京用的時間。2027 年過年前那次新月，NASA 和美國海軍天文台算的都是台灣時間 2 月 6 日 23:56。中央氣象署的日曆資料表也寫 23 時 56 分，它列的第一項參考資料就是美國海軍天文台的 MICA 天文曆。離半夜只差 4 分鐘，所以 2 月 6 日是初一。</p>
+    <p>照 ICU 的公式重算，這次新月在 2 月 7 日 00:03:31，晚了大約 7 分鐘，剛好跨過半夜。初一就變成 2 月 7 日，2 月 6 日變成臘月三十。</p>
+    <svg class="strip" id="strip" viewBox="0 0 360 340" role="img" aria-label="十次離半夜最近的過年新月：實際時刻和照 ICU 公式重算的時刻"></svg>
+    <p class="soft">每一列是一次過年前的新月，挑 1929 到 2036 年裡離半夜最近的十次（1929 年以前，官方照北京的地方時算，半夜線不在同一個地方）。黑點是 NASA 公布的時刻（原表是世界時、只到分，這裡換成東八區）。空心點是照 ICU 的公式重算的時刻。<code>Intl</code> 不會告訴你新月幾點，所以我們把 ICU 77.1 的天文函式逐行改寫成 JavaScript。這個改寫版跟 Node 的 <code>Intl</code> 比過 45,657 天，每一天的農曆日期都一樣，但沒有跟編譯好的 ICU 比到秒。兩個點分在半夜線兩邊，日期就差一天：紅色那三列就是錯的三年；1988 年照這個公式只比半夜早 28 秒，差點也錯。</p>
+    <p>ICU 為什麼會差幾分鐘，原始碼裡有線索。負責天文的 <code>CalendarAstronomer</code>，在 astro.h 開頭的說明是：</p>
+    <blockquote>The calculations in this class are mostly modelled after those described in the book Practical Astronomy With Your Calculator, by Peter J. Duffett-Smith, Cambridge University Press, 1990.</blockquote>
+    <p>那是一本教人用計算機算天文的書。算月亮位置的地方還留著一行 <code>// TODO: Convert the time of day portion into ephemeris time</code>。ephemeris time（曆書時）是天文公式用的均勻時間，現在跟鐘錶上的時間差一分多鐘；ICU 沒做這一步換算。這幾個簡化各自造成多少誤差，我們沒有拆開算，只比了總結果：照這個公式算 1912 到 2036 年的 1,546 次新月，跟 NASA 比，從早 17.8 分鐘到晚 20.4 分鐘都有，差距大小的中位數是 4.7 分鐘。新月大多離半夜很遠，差幾分鐘沒影響；只有剛好卡在半夜附近的那幾次，會翻到隔天。</p>
+    <p>不只過年。同一段期間，連這三個春節在內，<code>Intl</code> 一共有 7 個農曆月的初一放錯一天，另外 4 個在 1955、1999、2012、2018 年。初一錯了，整個月都跟著錯：2027 年的元宵，<code>Intl</code> 說 2 月 21 日，官方是 2 月 20 日。另外還有 3 個閏月放錯月份。</p>
+    <p>這不是新發現。ICU 的問題單裡，早就有人拿香港天文台的表比過 1950 到 2040 年的日期，抓到一樣的月份錯誤（ICU-10893），當時標成修好了；2026 年 7 月又有人回報 2027 年的春節算成 2 月 7 日（ICU-23469），狀態是已接受，預定在 ICU 80.1 修。修正寫在一個還沒合併的 PR 裡，哪一版瀏覽器會帶到，還不知道。我們做的只是重新量一次，確定到現在還是錯的。</p>
+  </section>
+
+  <section>
+    <h2>三、抄官方的表，再讓測試在表用完前先紅</h2>
+    <p>allbox 的做法是把香港天文台「公曆與農曆對照表」裡每一年的正月初一抄下來，一年一個字串，註解寫明為什麼不用 <code>Intl</code>：</p>
+<pre><code><span class="dim">// src/lib/lunar-new-years.js</span>
+<span class="dim">// The day Lunar New Year falls on, 1912 to 2036, taken from the Hong Kong Observatory's calendar files</span>
+<span class="dim">// (hko.gov.hk/tc/gts/time/conversion.htm). </span><mark>Not from Intl: its Chinese calendar is a day off in 1954, 2027 and 2030.</mark>
+const FIRST = 1912;
+const DAYS = `
+  2/18 2/6 1/26 2/14 2/3 1/23 2/11 2/1 2/20 2/8
+  <span class="dim">…一行十年，到 2036…</span>
+`.trim().split(/\s+/);
+
+export const LAST = FIRST + DAYS.length - 1;
+export const newYearOf = (year) =&gt; DAYS[year - FIRST];</code></pre>
+    <p>測試裡跟這件事有關的是這兩行（節錄）。第一行把 <code>Intl</code> 會錯的那三年，連同幾個普通年份一起釘住；測試不呼叫 <code>Intl</code>，它守的是表的答案，哪天有人想把表換回 <code>Intl</code>，這三年就會紅。第二行檢查這張表還夠用：</p>
+<pre><code><span class="dim">// test/lookup.test.js</span>
+assert.deepEqual([1954, 1990, 2000, 2026, 2027, 2030].map(newYearOf),
+  ['2/3', '1/27', '2/5', '2/17', '2/6', '2/3']);
+<span class="hl">assert.ok(LAST &gt;= new Date().getFullYear() + 3, 'add the next years from the Observatory');
+</span></code></pre>
+    <p>表只到 2036 年。<code>LAST &gt;= 今年 + 3</code> 到 2034 年 1 月 1 日就不成立，測試會紅，訊息直接寫要做什麼：去天文台抄接下來的年份。生肖頁會列到明年，每一年都寫出從哪天到哪天；2035 年 build 時，要寫 2036 年的農曆年到哪天結束，得查 2037 年的正月初一，查不到，build 就失敗。所以測試剛好早一年提醒。</p>
+    <div class="goal">會用完的資料，讓測試在用完之前先紅。</div>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>表裡每一列都另外量過或查過。<code>Intl</code> 是 Node 22.16（ICU 77.1）、Chromium 145、Chromium 161（ICU 78）、WebKit 27.2，時區台北、上海、UTC，語系中文、英文。</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>檢查</th><th>用 <code>Intl</code></th><th>用 allbox 的表</th></tr></thead>
+      <tbody>
+        <tr><td>1954、2027、2030 的正月初一</td><td><span class="block mono">2/4、2/7、2/2</span><br>24 種組合都一樣</td><td><span class="pass mono">2/3、2/6、2/3</span><br>跟香港天文台的年度對照表一樣</td></tr>
+        <tr><td>其他 122 年的正月初一</td><td><span class="pass">全對</span></td><td><span class="pass">全對</span>：125 年都跟天文台的年度檔一致</td></tr>
+        <tr><td>人事行政總處 116 年辦公日曆表、中央氣象署 116 年日曆資料表</td><td><span class="block">差一天</span></td><td><span class="pass">2027 年 2 月 6 日是正月初一</span><br>氣象署寫：朔，2 月 6 日 23 時 56 分</td></tr>
+        <tr><td><code>Temporal</code> 的農曆：Chromium 145、161；WebKit 27.2</td><td colspan="2"><span class="pass">Chromium：1912 到 2036 年 1,546 個初一全對</span><br><span class="block">WebKit：跟它的 <code>Intl</code> 錯得一樣</span>；Node 22.16 沒有 <code>Temporal</code></td></tr>
+        <tr><td>allbox 的測試（<code>lookup.test.js</code>）農曆那一條</td><td>－</td><td><span class="pass">通過</span><br>把時鐘改成 2034 年 1 月 1 日再跑，紅：<code>add the next years from the Observatory</code></td></tr>
+      </tbody>
+    </table></div>
+    <p class="soft">這些都是這次寫文章時重新量的。allbox 加這張表的 commit（9b7235b）沒有寫當初怎麼發現這三年，這裡不猜。</p>
+  </section>
+
+  <section>
+    <h2>為什麼不自己把天文算準</h2>
+    <ul>
+      <li><b>連 ICU 自己的修法，也是一張表。</b> 那個還沒合併的 PR（#4070）沒有去改天文公式，而是把 1901 到 2101 年裡九個離半夜太近的新月寫死：算出來是 2027 年 2 月 7 日，就改成 2 月 6 日。另外加了一份 12,799 行的對照資料當測試。</li>
+      <li><b>要準到分鐘，程式會很大。</b> 要精密的月球和太陽公式、地球自轉的修正，還有 1929 年以前照北京地方時（UTC+7:45:40）算的規矩，寫完還得自己驗證。</li>
+      <li><b>算得再準，遠的年份也說不定。</b> 香港天文台自己寫了：幾十年後的新月如果很靠近午夜，對照表的日期可能差一天，例如 2057、2089、2097 年。</li>
+      <li><b>Unicode 的新一代函式庫也這樣做。</b> ICU4X 把到 2100 年的農曆先算好放進資料，並寫明跟香港天文台 1901 到 2100 年的資料一致。</li>
+    </ul>
+    <p>記一句話就好：<b>有官方答案的東西，抄官方的表；表會用完，就讓測試先叫。</b></p>
+  </section>
+
+  <section>
+    <h2>資料來源</h2>
+    <ul class="src">
+      <li><a href="https://www.hko.gov.hk/tc/gts/time/conversion.htm" rel="noopener">香港天文台：公曆與農曆對照表</a></li>
+      <li><a href="https://www.dgpa.gov.tw/information?uid=30&amp;pid=12982" rel="noopener">行政院人事行政總處：116 年政府行政機關辦公日曆表</a></li>
+      <li><a href="https://www.cwa.gov.tw/Data/astronomy/2027cal.pdf" rel="noopener">中央氣象署：中華民國 116 年日曆資料表（PDF）</a></li>
+      <li><a href="https://eclipse.gsfc.nasa.gov/phase/phases1901.html" rel="noopener">NASA：Moon Phases 1901 to 2000</a>、<a href="https://eclipse.gsfc.nasa.gov/phase/phases2001.html" rel="noopener">2001 to 2100</a></li>
+      <li><a href="https://aa.usno.navy.mil/data/MoonPhases" rel="noopener">美國海軍天文台：Dates of Primary Phases of the Moon</a></li>
+      <li><a href="https://github.com/unicode-org/icu/blob/main/icu4c/source/i18n/astro.h" rel="noopener">ICU 原始碼：astro.h</a>、<a href="https://github.com/unicode-org/icu/blob/main/icu4c/source/i18n/astro.cpp" rel="noopener">astro.cpp</a>、<a href="https://github.com/unicode-org/icu/blob/main/icu4c/source/i18n/chnsecal.cpp" rel="noopener">chnsecal.cpp</a></li>
+      <li><a href="https://unicode-org.atlassian.net/browse/ICU-10893" rel="noopener">ICU-10893</a>、<a href="https://unicode-org.atlassian.net/browse/ICU-23469" rel="noopener">ICU-23469</a>、<a href="https://github.com/unicode-org/icu/pull/4070" rel="noopener">ICU PR #4070</a></li>
+      <li><a href="https://github.com/unicode-org/icu4x/blob/main/components/calendar/src/cal/east_asian_traditional.rs" rel="noopener">ICU4X：east_asian_traditional.rs</a></li>
+      <li><a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/s58GKzoQZFg" rel="noopener">Chromium：Intent to Ship: Temporal in ECMA262</a></li>
+    </ul>
+  </section>
+</main>
+<script>
+(() => {
+  const root = document.documentElement;
+  const themeButtons = document.querySelectorAll('.theme button');
+  themeButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.t === 'auto') root.removeAttribute('data-theme');
+      else root.setAttribute('data-theme', button.dataset.t);
+      themeButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+    });
+  });
+
+  // 香港天文台的正月初一，1912 到 2036（跟 allbox 的 src/lib/lunar-new-years.js 同一份）
+  const FIRST = 1912;
+  const HKO = `
+    2/18 2/6 1/26 2/14 2/3 1/23 2/11 2/1 2/20 2/8
+    1/28 2/16 2/5 1/24 2/13 2/2 1/23 2/10 1/30 2/17
+    2/6 1/26 2/14 2/4 1/24 2/11 1/31 2/19 2/8 1/27
+    2/15 2/5 1/25 2/13 2/2 1/22 2/10 1/29 2/17 2/6
+    1/27 2/14 2/3 1/24 2/12 1/31 2/18 2/8 1/28 2/15
+    2/5 1/25 2/13 2/2 1/21 2/9 1/30 2/17 2/6 1/27
+    2/15 2/3 1/23 2/11 1/31 2/18 2/7 1/28 2/16 2/5
+    1/25 2/13 2/2 2/20 2/9 1/29 2/17 2/6 1/27 2/15
+    2/4 1/23 2/10 1/31 2/19 2/7 1/28 2/16 2/5 1/24
+    2/12 2/1 1/22 2/9 1/29 2/18 2/7 1/26 2/14 2/3
+    1/23 2/10 1/31 2/19 2/8 1/28 2/16 2/5 1/25 2/12
+    2/1 1/22 2/10 1/29 2/17 2/6 1/26 2/13 2/3 1/23
+    2/11 1/31 2/19 2/8 1/28
+  `.trim().split(/\s+/);
+  const ANIMALS = '鼠牛虎兔龍蛇馬羊猴雞狗豬';
+  const animalOf = (year) => ANIMALS[(((year - 4) % 12) + 12) % 12];
+
+  const fmt = new Intl.DateTimeFormat('en-u-ca-chinese', { timeZone: 'UTC', month: 'numeric', day: 'numeric' });
+  const lunarOf = (t) => {
+    const parts = fmt.formatToParts(new Date(t));
+    const get = (type) => (parts.find((p) => p.type === type) || {}).value;
+    return { month: get('month'), day: get('day') };
+  };
+  const md = (t) => { const d = new Date(t); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+  const instantOf = (year, text) => { const [m, d] = text.split('/').map(Number); return Date.UTC(year, m - 1, d, 12); };
+  const intlNewYear = (year) => {
+    for (let t = Date.UTC(year, 0, 19, 12); t <= Date.UTC(year, 1, 22, 12); t += 86400000) {
+      const { month, day } = lunarOf(t);
+      if (month === '1' && day === '1') return md(t);
+    }
+    return null;
+  };
+  // Temporal：有的瀏覽器才算。用 ISO 日期一天一天換成農曆，找月份 M01、第 1 天。
+  const hasTemporal = typeof Temporal !== 'undefined' && typeof Temporal.PlainDate === 'function';
+  const temporalNewYear = (year) => {
+    try {
+      const end = Temporal.PlainDate.from({ year, month: 2, day: 22 });
+      for (let d = Temporal.PlainDate.from({ year, month: 1, day: 19 }); Temporal.PlainDate.compare(d, end) <= 0; d = d.add({ days: 1 })) {
+        const c = d.withCalendar('chinese');
+        if (c.monthCode === 'M01' && c.day === 1) return `${d.month}/${d.day}`;
+      }
+    } catch (e) {
+      return null;
+    }
+    return null;
+  };
+
+  const verdict = document.getElementById('verdict');
+  const verdictTemporal = document.getElementById('temporal');
+  const grid = document.getElementById('years');
+  const detail = document.getElementById('detail');
+  const supported = fmt.resolvedOptions().calendar === 'chinese';
+
+  const started = performance.now();
+  const rows = supported ? HKO.map((hko, i) => ({ year: FIRST + i, hko, intl: intlNewYear(FIRST + i) })) : [];
+  const ms = Math.round(performance.now() - started);
+  const off = rows.filter((r) => r.intl !== r.hko);
+
+  const line = (dt, dd, cls) => {
+    const a = document.createElement('dt');
+    a.textContent = dt;
+    const b = document.createElement('dd');
+    b.textContent = dd;
+    if (cls) b.className = cls;
+    return [a, b];
+  };
+
+  const show = (row) => {
+    grid.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.year) === row.year)));
+    const same = row.intl === row.hko;
+    const out = [
+      ...line('年份', `${row.year}（民國 ${row.year - 1911}）`),
+      ...line('香港天文台', `正月初一是 ${row.hko}`),
+      ...line('你的 Intl', row.intl ? `正月初一是 ${row.intl}` : '找不到', same ? 'pass' : 'block'),
+    ];
+    if (hasTemporal) out.push(...line('你的 Temporal', row.temporal ? `正月初一是 ${row.temporal}` : '找不到', row.temporal === row.hko ? 'pass' : 'block'));
+    if (!row.intl) {
+      out.push(...line('生肖', 'Intl 在 1/19 到 2/22 之間找不到正月初一，沒辦法比'));
+    } else if (!same) {
+      const early = instantOf(row.year, row.hko) < instantOf(row.year, row.intl) ? row.hko : row.intl;
+      const lunar = lunarOf(instantOf(row.year, early));
+      const officialYear = early === row.hko ? row.year : row.year - 1;
+      const browserYear = early === row.intl ? row.year : row.year - 1;
+      out.push(...line(`${early} 在 Intl 裡`, `農曆 ${lunar.month} 月 ${lunar.day} 日`, 'block'));
+      out.push(...line(`${row.year}/${early} 出生`, `官方屬${animalOf(officialYear)}，Intl 說屬${animalOf(browserYear)}`, 'block'));
+    } else {
+      out.push(...line('生肖', `${row.hko} 起是${animalOf(row.year)}年，兩邊一樣`));
+    }
+    detail.replaceChildren(...out);
+  };
+
+  const runLab = () => {
+  if (!supported) {
+    verdict.className = 'verdict block';
+    verdict.replaceChildren(document.createTextNode('你的瀏覽器的 Intl 不支援農曆'));
+    const small = document.createElement('small');
+    small.textContent = `它把 ca-chinese 換成了 ${fmt.resolvedOptions().calendar}，所以沒辦法比。`;
+    verdict.append(small);
+    detail.remove();
+    return;
+  }
+
+  grid.replaceChildren(...rows.map((row) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.year = String(row.year);
+    b.setAttribute('aria-pressed', 'false');
+    const y = document.createElement('b');
+    y.textContent = String(row.year);
+    if (row.intl === row.hko) {
+      b.append(y, document.createTextNode(row.hko));
+    } else {
+      b.className = 'off';
+      const s = document.createElement('s');
+      s.textContent = row.intl || '？';
+      b.append(y, s, document.createElement('br'), document.createTextNode(row.hko));
+      b.setAttribute('aria-label', `${row.year} 年：Intl ${row.intl || '找不到'}，天文台 ${row.hko}`);
+    }
+    b.addEventListener('click', () => show(row));
+    return b;
+  }));
+
+  const small = document.createElement('small');
+  small.textContent = `算 125 年花了 ${ms} 毫秒。紅格子裡，劃掉的是你的 Intl 算的，底下是天文台的。`;
+  const missing = off.filter((r) => !r.intl).length;
+  if (off.length) {
+    verdict.className = 'verdict block';
+    verdict.replaceChildren(document.createTextNode(`你的瀏覽器的 Intl 有 ${off.length} 年跟天文台不一樣：${off.map((r) => r.year).join('、')}`), small);
+    if (missing) small.textContent += `其中 ${missing} 年它找不到正月初一。`;
+  } else {
+    verdict.className = 'verdict pass';
+    verdict.replaceChildren(document.createTextNode('你的瀏覽器的 Intl 125 年全對'), small);
+    small.textContent = `算 125 年花了 ${ms} 毫秒。結果跟我們測過的四個環境不一樣。`;
+  }
+  if (hasTemporal) {
+    const t0 = performance.now();
+    rows.forEach((row) => { row.temporal = temporalNewYear(row.year); });
+    const tms = Math.round(performance.now() - t0);
+    const offT = rows.filter((r) => r.temporal !== r.hko);
+    const note = document.createElement('small');
+    note.textContent = `同一個瀏覽器、另一個 API，算 125 年花了 ${tms} 毫秒。`;
+    verdictTemporal.className = offT.length ? 'verdict block' : 'verdict pass';
+    verdictTemporal.replaceChildren(document.createTextNode(offT.length ? `Temporal 有 ${offT.length} 年不一樣：${offT.map((r) => r.year).join('、')}` : 'Temporal 125 年全對'), note);
+    verdictTemporal.hidden = false;
+  }
+  show(off.find((r) => r.year === 2027) || off[0] || rows.find((r) => r.year === 2027));
+  };
+  runLab();
+
+  // 半夜線：[年, NASA 的標籤, NASA 離半夜幾分鐘, ICU 離半夜幾分鐘]，負的是半夜之前
+  const NEAR = [
+    [2027, '2/6 23:56', -4, 3.53], [1954, '2/3 23:55', -5, 0.29], [1988, '2/17 23:54', -6, -0.46],
+    [2030, '2/3 00:07', 7, -2.88], [1966, '1/21 23:46', -14, -16.56], [2007, '2/18 00:14', 14, 24.21],
+    [1958, '2/18 23:38', -22, -28.56], [1969, '2/17 00:25', 25, 20.92], [1935, '2/4 00:27', 27, 24.32],
+    [1968, '1/30 00:29', 29, 16.5],
+  ];
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.getElementById('strip');
+  const el = (name, attrs, text) => {
+    const node = document.createElementNS(NS, name);
+    Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, String(v)));
+    if (text) node.textContent = text;
+    return node;
+  };
+  const x = (min) => 190 + min * 4.6;
+  const parts = [
+    el('line', { x1: 190, y1: 26, x2: 190, y2: 332, class: 'axis' }),
+    el('text', { x: 190, y: 14, 'text-anchor': 'middle' }, '東八區 00:00'),
+    el('text', { x: x(-30), y: 14, 'text-anchor': 'middle', class: 'small' }, '早 30 分'),
+    el('text', { x: x(30), y: 14, 'text-anchor': 'middle', class: 'small' }, '晚 30 分'),
+  ];
+  NEAR.forEach(([year, label, nasa, icu], i) => {
+    const y = 44 + i * 29;
+    const flips = Math.sign(nasa) !== Math.sign(icu);
+    const near = !flips && Math.abs(icu) < 1;
+    const g = el('g', { class: flips ? 'hit' : near ? 'near' : '' });
+    g.append(
+      el('text', { x: 2, y: y + 4, class: 'year' }, String(year)),
+      el('line', { x1: x(nasa), y1: y, x2: x(icu), y2: y, class: 'link' }),
+      el('circle', { cx: x(nasa), cy: y, r: 4, class: 'nasa' }),
+      el('circle', { cx: x(icu), cy: y, r: 4, class: 'icu' }),
+      el('text', { x: x(nasa), y: y - 8, 'text-anchor': 'middle', class: 'small' }, label),
+    );
+    parts.push(g);
+  });
+  svg.replaceChildren(...parts);
+})();
+</script>
+</body>
+</html>
