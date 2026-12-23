@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>同一串聲音，只把 16000 改成 8000，它就聽懂了</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* 版面：單欄講義，整頁同一個底色。先玩一次是一句話配三種送法，字和波形一起變；第二個實驗是三個嫌疑犯的開關 */
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Noto Sans TC", "Microsoft JhengHei", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(27px, 6vw, 40px); font-weight: 900; line-height: 1.25; margin: 0; }
+h1 span, h2 span { display: inline-block; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+code.nb { white-space: nowrap; }
+a { color: inherit; text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b, .heard dt, .fig > small { font-size: 13px; color: var(--soft); font-weight: 700; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+button:focus-visible, summary:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.heard { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.heard dd { margin: 0 0 8px; font-size: 18px; line-height: 1.75; overflow-wrap: anywhere; }
+.heard dd:last-child { margin-bottom: 0; }
+.heard mark { background: none; color: var(--block); font-weight: 900; border-bottom: 2px solid currentColor; }
+.heard .lost { color: var(--soft); border-bottom: 2px dotted currentColor; }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; line-height: 1.5; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14.5px; line-height: 1.75; color: var(--ink); margin-top: 4px; }
+.fig { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wave { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.wave svg { display: block; width: 100%; height: 84px; }
+.wave path { fill: var(--ink); }
+.axis { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--soft); font-variant-numeric: tabular-nums; line-height: 1.4; }
+.playrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.meter { height: 14px; border-radius: 7px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--block); transition: width 0.25s; }
+@media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
+details summary { cursor: pointer; font-weight: 700; font-size: 14.5px; }
+details table { margin-top: 8px; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; }
+td.num, th.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+tr.now td { background: var(--panel); font-weight: 700; }
+@media (max-width: 520px) { th, td { padding: 8px 7px; } table { font-size: 14.5px; } }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1><span>同一串聲音，</span><span>只把 16000 <span>改成 8000，</span></span><span>它就聽懂了</span></h1>
+    <p class="lead">ClaudeBot 是我的 Telegram 機器人。我傳語音過去，它先在電腦上轉成文字，再交給 Claude。為了快一點，它會先把聲音「加速兩倍」：一排數字縮成一半的個數，再拿去辨識。這個做法在程式裡待了 254 天。</p>
+    <p>11 月 9 日拿掉加速的時候，我在 commit 裡寫了兩個原因：取樣率還寫著 16000，音高升了八度；還有高頻摺下來變成雜音。這次我把它們一個一個分開量。最容易被懷疑的雜音，影響反而小得多；光是把那個忘了改的 16000 說對，話就回來了。</p>
+    <p>這篇拆三件事：一串數字為什麼離不開它的取樣率、嫌疑犯有三個的時候怎麼一次開一個、省下來的時間到底是從哪裡來的。</p>
+    <p class="soft">數字是 12 月 23 日在同一台電腦上量的，模型和辨識設定都和 bot 用的相同，直接呼叫，沒有經過 bot。聲音是兩個公開模型附的測試錄音（bot 用的那個 7 段，另一個中英文模型 4 段）和電腦唸的合成語音，不是我的語音訊息。</p>
+  </section>
+
+  <section>
+    <h2><span>先玩一次：</span><span>同一串數字，兩種說法</span></h2>
+    <p>選一句話，再換「怎麼送進辨識程式」的三個按鈕。前兩個送進去的是同一串數字，一個都沒有變，只有「每秒幾個」說得不一樣。</p>
+    <div class="lab">
+      <div class="ctl">
+        <b id="l-line">哪一句</b>
+        <div class="opts" id="lines" role="group" aria-labelledby="l-line"></div>
+      </div>
+      <div class="ctl">
+        <b id="l-way">怎麼送進辨識程式</b>
+        <div class="opts" id="ways" role="group" aria-labelledby="l-way">
+          <button type="button" data-v="as16">縮成一半，說每秒 16000 個（以前）</button>
+          <button type="button" data-v="as8">縮成一半，說每秒 8000 個</button>
+          <button type="button" data-v="x1">原來的個數，說每秒 16000 個（現在）</button>
+        </div>
+      </div>
+      <dl class="heard">
+        <dt>原速聽到的</dt><dd id="ref"></dd>
+        <dt>這樣送，它聽到的</dt><dd id="hyp"></dd>
+      </dl>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+      <div class="fig">
+        <small>五個母音 ㄚㄧㄨㄟㄛ，用同樣的方法送</small>
+        <div class="wave"><svg id="wave" viewBox="0 0 240 84" preserveAspectRatio="none" role="img" aria-label=""><path id="wavePath" d=""></path></svg></div>
+        <div class="axis" aria-hidden="true"><span>0</span><span>0.5</span><span>1</span><span>1.5</span><span>2 秒</span></div>
+        <div class="playrow"><button type="button" id="play">播放</button><span id="facts"></span></div>
+      </div>
+    </div>
+    <p class="soft">上面的字是辨識程式真的輸出，只拿掉英文之間的空格，紅字是跟原速不同的，虛線是被漏掉或換掉的。要改幾個字才會跟原速一樣，就算差幾個，英文字母一個也算一個字（350 個裡有 79 個）。11 句放了 5 句，最後兩句說 8000 也沒有全對，最後那句是特地挑的。波形和聲音是這一頁自己合成的，經過同一個加速函式，音高是頁面當場量的。</p>
+  </section>
+
+  <section>
+    <h2><span>一、聲音是一串數字，</span><span>加上一個「每秒幾個」</span></h2>
+    <p>電腦裡的聲音就是一排數字，旁邊記一個取樣率，說明每秒要放幾個。同一排 16000 個數字，說每秒 16000 個，是 1 秒的聲音；說每秒 8000 個，就變成 2 秒，音高也低一半。數字本身看不出誰對。</p>
+    <p>加速那段是這樣寫的：</p>
+    <pre><code><span class="dim"># sherpa_server.py，節錄。speed_factor 是 2</span>
+def _speedup_audio(self, samples):
+    if self.speed_factor &lt;= 1:
+        return samples
+    <span class="hl">new_len = int(len(samples) / self.speed_factor)</span>
+    old_indices = np.linspace(0, len(samples) - 1, new_len)
+    return np.interp(old_indices, np.arange(len(samples)), samples).astype(np.float32)
+
+<span class="dim"># 辨識</span>
+samples_fast = self._speedup_audio(samples)
+stream.accept_waveform(<span class="hl">sample_rate</span>, samples_fast)   <span class="dim"># 還是 16000</span></code></pre>
+    <p>第一個標起來的地方讓個數剩一半，新的點落在兩個舊的中間，就用兩邊內插。第二個標起來的地方照舊說 16000。辨識程式聽到的就是快轉：長度剩一半，頻率變成兩倍（4000 Hz 以上的聲音不一樣，下一節講）。我量了其中一句，音高從 120 Hz 變成 242 Hz。</p>
+    <p>同一份資料，把那個 16000 改成 8000，辨識程式會自己先換算回模型要的 16000，話就回來了。</p>
+    <p>這個函式最早是每兩個數字取一個，後來才改成內插，那個 commit 的標題寫著「proper resampling」。它確實重新取樣了，只是取樣率沒有跟著改，跟原速差的字從 154 個變成 149 個。</p>
+    <p>ClaudeBot 最後的修法更簡單：啟動參數 <code class="nb">--speed</code>（就是上面的 <code class="nb">speed_factor</code>）從 2 改成 1，那排數字原封不動送進去。</p>
+  </section>
+
+  <section>
+    <h2><span>二、三個嫌疑犯，</span><span>一次只開一個</span></h2>
+    <p>「縮成一半，還說 16000」同時造成三件事：節奏變快、音高變高、高頻疊進來。最後一個叫 aliasing，學過訊號處理的人多半第一個想到它：每秒只剩 8000 個數字，表示不了 4000 Hz 以上的聲音，那些聲音不會消失，會摺回低的地方變成雜音。正規的做法是先把高頻濾掉，再縮。</p>
+    <p>三件事一起發生，聽起來只有一種結果，就是辨識得很爛。所以我把它們拆成三個開關，八種組合各跑一遍 11 句錄音，一共 350 個字。先猜猜看，哪一個關掉最有感：</p>
+    <div class="lab">
+      <div class="ctl">
+        <b id="l-sus">嫌疑犯（可以同時開）</b>
+        <div class="opts" id="suspects" role="group" aria-labelledby="l-sus">
+          <button type="button" data-k="0">節奏變快</button>
+          <button type="button" data-k="1">音高變高</button>
+          <button type="button" data-k="2">高頻疊進來</button>
+        </div>
+      </div>
+      <div class="verdict" id="susSay" aria-live="polite"></div>
+      <div class="meter" aria-hidden="true"><i id="susBar"></i></div>
+      <dl class="heard"><dt>同一句話，這樣會聽成</dt><dd id="susText"></dd></dl>
+      <details>
+        <summary>八種組合的數字</summary>
+        <table>
+          <thead><tr><th>節奏變快</th><th>音高變高</th><th>高頻疊進來</th><th class="num">差幾個字</th></tr></thead>
+          <tbody id="cube"></tbody>
+        </table>
+      </details>
+    </div>
+    <p class="soft">八種組合都先把聲音縮到只剩 4000 Hz 以下，再動節奏和音高，所以全部關掉也有 17 個字跟原速不同。節奏和音高要分開動，得靠 ffmpeg 的 atempo，它自己也會弄壞一點聲音：放慢一倍再加快回來，差 13 個字。這些數字看大小就好，不要看到個位數：原速的錄音只切掉最前面一個數字，也會差 6 個字。只開「高頻疊進來」，其實就是上一個實驗的「說每秒 8000 個」，那邊差 17 個、這邊 21 個，也是這種大小的誤差。</p>
+    <p>節奏和音高單獨開都會傷，兩個一起開就到 148 個字。高頻疊進來不是沒有影響，前兩個只開一個的時候，它會再多 17 到 20 個字；可是兩個都開著，它只多 2 個。聽出來的字其實換了不少，有它和沒有它，兩種結果互相比差 72 個字，只是離原速都差不多遠。換個方法再試也一樣：照最早的寫法每兩個數字取一個，差 154 個字；先老實濾掉高頻再取，還是差 144 個。</p>
+    <p><b>節奏和音高看起來是兩件事，其實是同一個原因，就是那個沒改的取樣率。</b>說對了，兩個一起消失。我的 commit 把 aliasing 也寫成原因，照那個方向去修，加一個濾波器，忙完還是聽不懂。</p>
+  </section>
+
+  <section>
+    <h2><span>三、省下來的時間，</span><span>也是那個錯標籤給的</span></h2>
+    <p>拿掉加速的那天，我在註解裡寫：它大約省一半的時間，20 秒的語音省 1 到 2 秒。沒有寫怎麼量的。這次拿 20 秒的聲音量，三種送法輪流跑 31 輪，只省 0.2 秒。</p>
+    <p>差這麼多，我去翻 bot 的紀錄檔，每一次都換算成 20 秒的聲音。拿掉加速之前留下 8 次，有 7 次不到 0.7 秒；改成原速之後留下 10 次，卻有 5 次要 4 秒以上，都在 11 月 19 日以後。bot 是在背景跑的，Windows 可能為了省電把它放慢（<a href="/EverNote/posts/tray-app-throttled-by-windows/">縮到托盤，它就慢了十倍</a>寫過這件事）。我讓量測的程式向 Windows 要求用省電的方式跑（EcoQoS，工作管理員的「效率模式」也會用到它），再跑 5 輪：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>送進去的</th><th class="num">平常跑</th><th class="num">EcoQoS</th><th>11 句跟原速差幾個字</th></tr></thead>
+        <tbody>
+          <tr><td>原速</td><td class="num">0.45 秒</td><td class="num">4.0 秒</td><td class="num">拿它當基準</td></tr>
+          <tr><td>縮一半，說 16000</td><td class="num">0.24 秒</td><td class="num">2.4 秒</td><td class="num"><span class="block">149</span></td></tr>
+          <tr><td>縮一半，說 8000</td><td class="num">0.45 秒</td><td class="num">3.8 秒</td><td class="num"><span class="pass">17</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>所以註解那 1 到 2 秒，慢的時候才說得通。寫下它的那幾天，紀錄裡多半是快的，省的大概也只有 0.2 秒。慢的那 5 次是不是就在這種模式裡，紀錄檔沒有寫，只能說數字對得上。</p>
+    <p>兩種速度有一件事相同：<b>取樣率一說對，省的幾乎就沒了。</b>EcoQoS 那欄還差 0.2 秒，只跑了 5 輪，看不出是不是真的。辨識要花多久，看的是它以為聲音有多長。省下來的時間和聽錯的字，來自同一個錯。</p>
+    <p>這個錯待了 254 天，我從程式碼看到三個原因：</p>
+    <ul>
+      <li><b>找不到量過的紀錄。</b>語音辨識本來就會有錯字，錯得比較多，看起來還是像正常的錯字。</li>
+      <li><b>註解說後面有人會修。</b>文字出來之後，bot 還會請 Gemini 改一次錯字。改成兩倍的那一行就寫著「Gemini LLM fixes errors」，錯字像是有人負責了。</li>
+      <li><b>畫面上的字，不是送出去的字。</b>2 月 28 日之後，Gemini 改過的字只拿去更新聊天畫面，Claude 收到的一直是沒改的那份。光看畫面，看不出它聽錯了多少。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>公開錄音沒有標準答案，我只能拿原速的結果當基準，所以它自己那格是 0。另外讓電腦的三個合成聲音各唸 12 句，這一組就有標準答案：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>送法</th><th>11 句錄音，350 字，跟原速差</th><th>36 句合成，696 字，錯</th></tr></thead>
+        <tbody>
+          <tr class="now"><td>原速（現在）</td><td class="num">0</td><td class="num">25（3.6%）</td></tr>
+          <tr><td>縮一半，說 8000</td><td class="num">17（4.9%）</td><td class="num">31（4.5%）</td></tr>
+          <tr><td>1.5 倍，說 16000</td><td class="num">48（13.7%）</td><td class="num">28（4.0%）</td></tr>
+          <tr><td>兩倍，用 ffmpeg 保持音高</td><td class="num">54（15.4%）</td><td class="num">45（6.5%）</td></tr>
+          <tr><td>先濾高頻，再每兩個取一個，說 16000</td><td class="num">144（41.1%）</td><td class="num">63（9.1%）</td></tr>
+          <tr><td>縮一半，說 16000（以前）</td><td class="num"><span class="block">149（42.6%）</span></td><td class="num"><span class="block">63（9.1%）</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>合成語音唸得很標準，差距小很多，不過兩組都是最下面兩列最差，說 8000 的接近原速。三個聲音裡，男聲分不出兩種兩倍的高下：舊做法錯 13 個字，保持音高的那種錯 16 個。</p>
+    <p>實驗是我自己接起來的，會不會跟真的那支不一樣？我把真的 <code>sherpa_server.py</code> 照 bot 的方式叫起來，兩倍、1.5 倍、原速各跑一遍這 47 段，聽出來的字跟實驗一模一樣。頁面裡的加速函式是從 Python 改寫的，同一段錄音兩邊各跑一次，44,917 個數字，最大的差是 0。</p>
+    <p class="soft">這些數字說的是公開錄音和合成語音，不是我自己的語音訊息。那 254 天裡我的訊息被聽錯多少，沒有留下可以量的東西。</p>
+  </section>
+
+  <section>
+    <h2>還沒改的</h2>
+    <p>那支辨識程式是我的另一個專案，它自己的預設值還是 1.5 倍，ClaudeBot 每次啟動都要明講 1。照上面的表，1.5 倍會讓那 11 句錄音跟原速差 48 個字。合成語音那一組，錯字只從 25 個變成 28 個，光看那一組會以為沒事。下一個拿它去用的程式，很容易再踩一次。</p>
+  </section>
+
+  <section>
+    <h2>記一句話就好</h2>
+    <p><b>把同一段聲音重新取樣成別的個數，取樣率就要跟著變。</b>一排數字離開它的單位，後面每一步都會很認真地算出錯的答案。</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ── 真的辨識結果 ───────────────────────────────── */
+  var LINES = [
+    { tag: '重點呢…', x1: '重點呢想談三個問題首先呢就是這一輪全球金融動盪的表現', as16: '不能想看這個問題首先呢就是對人全程這部分的表現', as8: '重點呢想談三個問題首先呢就是這一輪全球金融動盪的表現' },
+    { tag: '深入的分析…', x1: '深入的分析這一次全球金融動盪背後的根源', as16: '深入的分析這一次全球金融購買帶要的根源', as8: '深入的分析這一次全球金融動盪背後的根源' },
+    { tag: '其實他就是…（天津口音）', x1: '其實他就是那每個人都可以守法就這意思法律意識太單薄了而且就是嗯也不顧及到別人的感受', as16: '因爲孩子的話每天都被收罰這個意思打律意識太單薄了而且就是嗯也不顧及到畢業的感受', as8: '其實他就是那每個人都可以守法就這意思法律意識太單薄了而且就是嗯也不顧及到別人的感受' },
+    { tag: '他這個管…（河南口音）', x1: '他這個管一向都通到有時候都通到七八層樓高然後他這管一向就可以澆到那個那柱子上', as16: '他這個乖這個頭的優瘦的頭的十八寸六等然後他的乖一閃就可以找到來來種視他', as8: '他這個管一向都通到有時候都通到七八層樓高然後他的管一向就可以澆到那個那柱子上' },
+    { tag: '好這是第一種…（中英夾雜）', x1: '好這是第一種第二種叫呃與alwaysos什麼意思啊', as16: '這這種第二種叫呃與二維二維分比的', as8: '好這是第一種第二種叫呃與osos什麼意思啊' }
+  ];
+  var TOTAL = { as16: 149, as8: 17, x1: 0 }; // 11 句合計，350 個字
+  /* 節奏、音高、高頻 → 11 句錯幾個字，和第一句聽成什麼 */
+  var CUBE = {
+    '000': [17, '重點呢想談三個問題首先呢就是這一輪全球金融動盪的表現'],
+    '001': [21, '重點呢想談三個問題首先呢就是這一輪全球金融動盪的表現'],
+    '010': [83, '重點來想看三個問題首先呢就是這一輪全球金融動亂的表現'],
+    '011': [100, '重點來想看三個問題首先呢就是這一輪全球金融動亂的表現'],
+    '100': [73, '重點來想看三個問題首先呢就是這一輪全球金融工門的表現'],
+    '101': [93, '重點來想看三個問題首先呢就是這一輪全球金融顧門的表現'],
+    '110': [148, '不想想的問題首先呢就是被人全球這個部亂的表現'],
+    '111': [150, '不能想看看的問題首先呢就是對人全職這部分的表現']
+  };
+
+  /** Edit distance with the path: which characters of `a` were lost and which of `b` are wrong. */
+  function compare(a, b) {
+    var d = [], i, j;
+    for (i = 0; i <= a.length; i++) { d.push([i]); for (j = 1; j <= b.length; j++) d[i][j] = i === 0 ? j : Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); }
+    var lost = {}, wrong = {};
+    i = a.length; j = b.length;
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0 && a[i - 1] === b[j - 1] && d[i][j] === d[i - 1][j - 1]) { i--; j--; }
+      else if (i > 0 && j > 0 && d[i][j] === d[i - 1][j - 1] + 1) { lost[--i] = 1; wrong[--j] = 1; }
+      else if (i > 0 && d[i][j] === d[i - 1][j] + 1) lost[--i] = 1;
+      else wrong[--j] = 1;
+    }
+    return { edits: d[a.length][b.length], lost: lost, wrong: wrong };
+  }
+  function paint(box, text, marked, tag, cls) {
+    box.textContent = '';
+    for (var i = 0; i < text.length;) {
+      var from = i, on = !!marked[i];
+      while (i < text.length && !!marked[i] === on) i++;
+      var piece = document.createElement(on ? tag : 'span');
+      if (on && cls) piece.className = cls;
+      piece.textContent = text.slice(from, i);
+      box.appendChild(piece);
+    }
+  }
+
+  /* ── 聲音 ──────────────────────────────────────── */
+  var FS = 16000;
+  /** _speedup_audio, line by line: np.linspace for the places, np.interp for the values. */
+  function speedup(x, k) {
+    if (k <= 1) return x;
+    var m = Math.floor(x.length / k), y = new Float32Array(m), step = (x.length - 1) / (m - 1);
+    for (var i = 0; i < m; i++) {
+      var p = i === m - 1 ? x.length - 1 : i * step, a = Math.floor(p), f = p - a;
+      y[i] = a + 1 < x.length ? x[a] + (x[a + 1] - x[a]) * f : x[a];
+    }
+    return y;
+  }
+  /** Five vowels from harmonics shaped by formants. Nobody's voice. */
+  function vowels() {
+    var F = [[730, 1090, 2440], [270, 2290, 3010], [300, 870, 2240], [530, 1840, 2480], [570, 840, 2410]];
+    var each = Math.round(FS * 0.4), out = new Float32Array(each * F.length), phase = 0, peak = 0;
+    F.forEach(function (form, v) {
+      var amp = [];
+      for (var h = 1; h * 120 < 7000; h++) {
+        var f = h * 120, g = 1 / h;
+        form.concat([3500, 4500]).forEach(function (c, n) {
+          var r = f / c, b = [80, 90, 120, 175, 250][n] / c;
+          g /= Math.sqrt((1 - r * r) * (1 - r * r) + r * b * r * b);
+        });
+        amp.push(g);
+      }
+      for (var i = 0; i < each; i++) {
+        var t = i / each, s = 0;
+        phase += 2 * Math.PI * (124 - 8 * t) / FS;
+        for (var n = 0; n < amp.length; n++) s += amp[n] * Math.sin((n + 1) * phase);
+        s *= Math.min(1, t / 0.08, (1 - t) / 0.12);
+        out[v * each + i] = s;
+      }
+    });
+    /* 每個母音調到一樣大聲 */
+    F.forEach(function (_, v) {
+      peak = 0;
+      for (var i = v * each; i < (v + 1) * each; i++) peak = Math.max(peak, Math.abs(out[i]));
+      for (i = v * each; i < (v + 1) * each; i++) out[i] *= 0.7 / peak;
+    });
+    return out;
+  }
+  /** Median autocorrelation pitch of `x`, if `rate` samples are one second. */
+  function pitch(x, rate) {
+    var found = [], w = Math.round(rate * 0.064), lo = Math.floor(rate / 500), hi = Math.ceil(rate / 70);
+    for (var at = 0; at + w + hi < x.length; at += w * 2) {
+      var e = 0, best = 0, lag = 0, i, k;
+      for (i = 0; i < w; i++) e += x[at + i] * x[at + i];
+      if (e / w < 0.001) continue;
+      for (k = lo; k <= hi; k++) {
+        var c = 0, q = 0;
+        for (i = 0; i < w; i++) { c += x[at + i] * x[at + i + k]; q += x[at + i + k] * x[at + i + k]; }
+        c /= Math.sqrt(e * q) || 1;
+        if (c > best + 0.02) { best = c; lag = k; }
+      }
+      if (best > 0.5) found.push(rate / lag);
+    }
+    found.sort(function (a, b) { return a - b; });
+    return found.length ? found[Math.floor(found.length / 2)] : 0;
+  }
+
+  var whole = vowels(), half = speedup(whole, 2);
+  var SENT = { as16: { data: half, rate: 16000 }, as8: { data: half, rate: 8000 }, x1: { data: whole, rate: 16000 } };
+  Object.keys(SENT).forEach(function (k) { var s = SENT[k]; s.hz = Math.round(pitch(s.data, s.rate)); s.sec = s.data.length / s.rate; });
+
+  function wave(s) {
+    var cols = 240, perCol = 2 / cols * s.rate, top = [], bottom = [];
+    for (var c = 0; c < cols; c++) {
+      var from = Math.floor(c * perCol), to = Math.min(s.data.length, Math.floor((c + 1) * perCol)), lo = 0, hi = 0;
+      if (from >= s.data.length) break;
+      for (var i = from; i < to; i++) { lo = Math.min(lo, s.data[i]); hi = Math.max(hi, s.data[i]); }
+      top.push(c + ' ' + (42 - hi * 52 - 0.4).toFixed(1));
+      bottom.unshift(c + ' ' + (42 - lo * 52 + 0.4).toFixed(1));
+    }
+    return 'M' + top.concat(bottom).join('L') + 'Z';
+  }
+
+  var ctx = null, playing = null;
+  function stop() {
+    if (playing) { playing.onended = null; try { playing.stop(); } catch (e) { /* 已經停了 */ } playing = null; }
+    $('play').textContent = '播放';
+  }
+  function play() {
+    if (playing) { stop(); return; }
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) { $('facts').textContent = '這個瀏覽器不能播聲音，看波形就好。'; return; }
+    ctx = ctx || new Ctx();
+    if (ctx.resume) ctx.resume();
+    var s = SENT[state.way], src = ctx.createBufferSource(), vol = ctx.createGain(), buf;
+    try { buf = ctx.createBuffer(1, s.data.length, s.rate); }                       // 第三個參數就是「每秒幾個」
+    catch (e) { buf = ctx.createBuffer(1, s.data.length, 44100); src.playbackRate.value = s.rate / 44100; } // 舊瀏覽器不收 8000
+    buf.getChannelData(0).set(s.data);
+    src.buffer = buf; vol.gain.value = 0.35;
+    src.connect(vol); vol.connect(ctx.destination);
+    src.onended = stop;
+    playing = src;
+    $('play').textContent = '停';
+    src.start();
+  }
+
+  /* ── 畫面 ──────────────────────────────────────── */
+  var state = { line: 0, way: 'as16', sus: [1, 1, 1] };
+
+  function draw() {
+    var l = LINES[state.line], hyp = l[state.way], r = compare(l.x1, hyp);
+    paint($('ref'), l.x1, r.lost, 'span', 'lost');
+    paint($('hyp'), hyp, r.wrong, 'mark');
+    var v = $('verdict'), small = document.createElement('small');
+    v.className = 'verdict ' + (state.way === 'as16' ? 'block' : 'pass');
+    v.textContent = state.way === 'x1' ? '這就是原速，拿它當基準。' : '這句 ' + l.x1.length + ' 個字，跟原速差 ' + r.edits + ' 個。';
+    small.textContent = state.way === 'as16' ? '11 句錄音合計 350 個字，差 ' + TOTAL.as16 + ' 個。'
+      : state.way === 'as8' ? '跟第一個按鈕送的是同一串數字。11 句合計 350 個字，差 ' + TOTAL.as8 + ' 個。'
+      : '現在的 bot 就是這樣送，一個數字都沒有動。';
+    v.appendChild(small);
+    var s = SENT[state.way];
+    $('wavePath').setAttribute('d', wave(s));
+    $('wave').setAttribute('aria-label', '五個母音的波形，長 ' + s.sec.toFixed(1) + ' 秒');
+    $('facts').textContent = s.data.length.toLocaleString('en-US') + ' 個數字，長 ' + s.sec.toFixed(1) + ' 秒，音高 ' + s.hz + ' Hz';
+    press('lines', String(state.line)); press('ways', state.way);
+  }
+  function press(id, v) { $(id).querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === v)); }); }
+
+  function drawSuspects() {
+    var key = state.sus.join(''), hit = CUBE[key], v = $('susSay'), small = document.createElement('small');
+    v.className = 'verdict ' + (hit[0] > 50 ? 'block' : 'pass');
+    v.textContent = '350 個字，跟原速差 ' + hit[0] + ' 個。';
+    var on = ['節奏', '音高', '高頻'].filter(function (_, i) { return state.sus[i]; });
+    small.textContent = on.length === 3 ? '三個都開，跟以前的 bot 差不多（149 個）。' : on.length ? '只開著：' + on.join('、') + '。' : '三個都關。';
+    v.appendChild(small);
+    $('susBar').style.width = hit[0] / 3.5 + '%';
+    paint($('susText'), hit[1], compare(LINES[0].x1, hit[1]).wrong, 'mark');
+    $('suspects').querySelectorAll('button').forEach(function (b, i) { b.setAttribute('aria-pressed', String(!!state.sus[i])); });
+    $('cube').querySelectorAll('tr').forEach(function (tr) { tr.className = tr.getAttribute('data-key') === key ? 'now' : ''; });
+  }
+
+  LINES.forEach(function (l, i) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = l.tag; b.setAttribute('data-v', String(i));
+    $('lines').appendChild(b);
+  });
+  Object.keys(CUBE).sort().forEach(function (key) {
+    var tr = document.createElement('tr');
+    tr.setAttribute('data-key', key);
+    key.split('').map(function (c) { return c === '1' ? '開' : '關'; }).concat(CUBE[key][0]).forEach(function (text, i) {
+      var td = document.createElement('td');
+      if (i === 3) td.className = 'num';
+      td.textContent = text; tr.appendChild(td);
+    });
+    $('cube').appendChild(tr);
+  });
+  $('lines').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { state.line = Number(b.getAttribute('data-v')); draw(); } });
+  $('ways').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { stop(); state.way = b.getAttribute('data-v'); draw(); } });
+  $('suspects').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { var k = Number(b.getAttribute('data-k')); state.sus = state.sus.map(function (x, i) { return i === k ? 1 - x : x; }); drawSuspects(); } });
+  $('play').addEventListener('click', play);
+
+  draw();
+  drawSuspects();
+})();
+</script>
+</body>
+</html>
