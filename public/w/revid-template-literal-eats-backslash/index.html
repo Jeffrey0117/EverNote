@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>手機上的字幕，每個 s 都不見了</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 17px; color: var(--muted); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.del { color: var(--bad); text-decoration: line-through; }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg label { padding: 7px 14px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + label { background: var(--accent); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--fg); outline-offset: -2px; }
+.btn { font: inherit; font-size: 15px; font-weight: 500; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.mono, th.mono { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+input[type="range"] { accent-color: var(--accent); }
+textarea, input[type="text"] { font-family: var(--font-mono); font-size: 14px; background: var(--code-bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; }
+
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>手機上的字幕，每個 s 都不見了</h1>
+    <p class="lead">ReVid 可以把電腦裡的影片分享給同一個網路裡的手機看，手機那頁是電腦現場產生的。有一天手機上的英文字幕少了所有的字母 s，電腦上卻完全正常。原因是一個反斜線，修正只改了 1 個字元，加了 2 個測試。這裡面有三個值得記的觀念：反引號字串會先吃掉反斜線、被吃掉之後的 regex 照樣合法、測試要測真正送出去的那一份。</p>
+  </header>
+
+  <section>
+    <h2>先玩一次：程式碼寫在反引號字串裡</h2>
+    <p>左邊是寫在一個大反引號字串（template literal）裡的一行程式。你一改那行程式或切換寫法，瀏覽器就真的跑一次反引號字串，讓你看手機實際收到什麼，再把它套到下面那句字幕上。</p>
+    <div class="controls">
+      <div class="seg" role="radiogroup" aria-label="寫法">
+        <input type="radio" name="mode" id="m-one" value="one" checked><label for="m-one">單反斜線（出事的版本）</label>
+        <input type="radio" name="mode" id="m-two" value="two"><label for="m-two">雙反斜線（當天的修正）</label>
+        <input type="radio" name="mode" id="m-inject" value="inject"><label for="m-inject">${} 塞進真的原始碼（三天後）</label>
+      </div>
+    </div>
+    <div class="box">
+      <label class="hint" for="code">你在 lan-page.cjs 反引號字串裡寫的那一行（可以改）</label>
+      <input type="text" id="code" spellcheck="false" autocomplete="off">
+      <label class="hint" for="line">一句字幕（可以改）</label>
+      <input type="text" id="line" spellcheck="false" autocomplete="off" value="she sells sea shells, this is the best season so far">
+    </div>
+    <div class="box" aria-live="polite">
+      <div class="hint">手機收到的程式碼</div>
+      <code id="shipped" class="mono"></code>
+      <div class="hint">手機上顯示的字幕</div>
+      <div id="phone" style="font-size:18px;line-height:1.6;background:#111;color:#fff;border-radius:8px;padding:10px 14px;"></div>
+      <div id="verdict" class="mono"></div>
+    </div>
+    <div class="controls">
+      <button class="btn primary" id="guard" type="button">跑一次守門測試</button>
+      <span id="guard-out" class="mono" aria-live="polite"></span>
+    </div>
+    <p class="hint">也可以把 <code>\s</code> 改成 <code>\d</code> 或 <code>\w</code>，字幕改成有 d、w 的句子（例如 <code>do 3 drills, wow</code>）試試看，一樣會掉。</p>
+  </section>
+
+  <section>
+    <h2>這頁是怎麼產生的</h2>
+    <p>手機那頁沒有建置流程。整份 HTML，包含裡面的 JavaScript，是 <code>electron/lan-page.cjs</code> 裡一個函式回傳的一個大反引號字串，電腦收到手機的請求時直接把它送出去：</p>
+<pre><code>exports.render = (token) => `&lt;!doctype html&gt;
+&lt;html&gt; ...
+&lt;script&gt;
+  function chunkText(text, maxChars) {
+    const clean = (text || '').replace(<span class="hl">/\s+/g</span>, ' ').trim();
+    ...
+  }
+&lt;/script&gt; ...`;</code></pre>
+    <p>11 月 8 日有一個改動要把太長的字幕切成幾段輪流顯示，新加的 <code>chunkText()</code> 用平常寫 JavaScript 的習慣寫了 <code>/\s+/g</code>：把連續的空白縮成一個空格。在一般的 .js 檔裡這完全正確。</p>
+  </section>
+
+  <section>
+    <h2>觀念一：反引號字串會先處理反斜線</h2>
+    <p>反引號字串跟一般字串一樣，會先把 <code>\</code> 開頭的東西當跳脫字元處理：<code>\n</code> 變成換行、<code>\\</code> 變成一個 <code>\</code>。<code>\s</code> 不是任何跳脫字元，JavaScript 的規則是這時候把反斜線丟掉，只留下 <code>s</code>。</p>
+<pre><code><span class="cmt">// 在 lan-page.cjs 裡寫的</span>
+.replace(/\s+/g, ' ')
+<span class="cmt">// 反引號字串處理完、送到手機的</span>
+.replace(<span class="hl">/s+/g</span>, ' ')</code></pre>
+    <p>這一步發生在電腦上、產生頁面的那一刻，跟手機的瀏覽器無關。所以要在反引號字串裡寫出一個 <code>\</code>，原始碼裡要打兩個：</p>
+<pre><code><span class="cmt">// Double backslash: this file is one big template literal, so a single
+// one is eaten before the page is written and /\s+/ ships as /s+/ ...</span>
+const clean = (text || '').replace(<span class="hl">/\\s+/g</span>, ' ').trim();</code></pre>
+    <p class="src">修正：commit a24200b，electron/lan-page.cjs。同一個檔案裡比較早寫的那幾個 regex（解析字幕檔用的）本來就是雙反斜線，只有新加的這行忘了。</p>
+  </section>
+
+  <section>
+    <h2>觀念二：壞掉的 regex 照樣合法，所以不會報錯</h2>
+    <p><code>/s+/g</code> 是一個完全合法的 regex，意思是「一個以上的字母 s」。程式不會丟錯誤，頁面不會白掉，主控台什麼都沒有。它只是安靜地把每個 s 換成空格。commit 訊息裡記的實例：一句字幕 <code>the best life sentence</code> 到了手機變成 <code>the be t life entence</code>。</p>
+    <p>電腦上的播放器不走這頁，所以在電腦上怎麼看都正常。這種錯只有拿起手機、而且剛好在看英文字幕時才看得到。</p>
+  </section>
+
+  <section>
+    <h2>觀念三：測試要測真正送出去的那一份</h2>
+    <p>同一個 commit 裡，切字幕的邏輯其實寫了兩份：一份是 <code>src/utils/cueChunks.js</code>，正常的 JavaScript 模組，單反斜線是對的，有測試而且會過；另一份是 lan-page.cjs 反引號字串裡的那段，送到手機的是這份。當時沒有任何 app 的程式碼 import <code>cueChunks.js</code>，只有它自己的測試在用。測試一直是綠的，因為它測的是一份沒有人在跑的副本。</p>
+    <p>修正時加的兩個測試，都去讀 <code>render()</code> 真的產生出來的整頁 HTML，不是讀原始碼：</p>
+<pre><code>const page = render('a-test-token');
+
+test('whitespace collapsing survives into the page intact', () => {
+    assert.match(page, /replace\(\/\\s\+\/g/);
+    assert.doesNotMatch(page, /replace\(\/s\+\/g/);
+});
+
+test('no regex in the page lost its backslash on the way out', () => {
+    const eaten = [...page.matchAll(/\/[^/\n]{0,40}\/[gimsuy]*/g)]
+        .map(m => m[0])
+        <span class="cmt">// 有 s d w S D W 這類簡寫、前面卻沒有反斜線的（\b 在反引號字串裡會變成退格字元，不會變成 b）</span>
+        .filter(re => /(?&lt;!\\)\b[sdwSDWbB]\+?[*+?]?\//.test(re) &amp;&amp; !/\\[sdwSDWbB]/.test(re))
+        <span class="cmt">// 只看前面是 replace / split / match / test 的</span>
+        .filter(re => /replace|split|match|test/.test(
+            page.slice(Math.max(0, page.indexOf(re) - 30), page.indexOf(re))));
+    assert.deepEqual(eaten, [], `these shipped without their backslash: ${eaten.join(', ')}`);
+});</code></pre>
+    <p class="src">src/utils/lanPage.test.mjs（節錄，中文註解是我加的）。commit 訊息寫兩個測試都確認過在有 bug 的版本上會失敗。第二個不只抓 <code>\s</code>：像 <code>/\d+/g</code>、<code>/\w+/g</code> 這種簡寫在結尾的 regex 掉了反斜線也會被抓到。它是粗略的掃描，不是每種寫法都抓得到，例如 <code>/(\d+):(\d+)/</code> 就抓不到。上面「跑一次守門測試」用的就是這個掃描。</p>
+  </section>
+
+  <section>
+    <h2>三天後：程式碼不再經過反引號字串</h2>
+    <p>雙反斜線能修好，但只要這個檔案還有人手寫 regex，就可能再發生。11 月 11 日的 commit 6f0e888 換了做法，它的主要目的是把字幕排版的邏輯做成可以共用的模組（瀏覽器擴充功能、使用者腳本也用得到），順便去掉兩份會各自走樣的副本。做法是邏輯放在一個獨立的模組檔裡，lan-page.cjs 在載入時把那個檔案的原始碼讀進來，切掉最後的匯出區塊，再用 <code>${}</code> 放進頁面：</p>
+<pre><code>const KIT_SOURCE = (() => {
+    const file = path.join(__dirname, 'vendor', 'subtitle-overlay-kit.js');
+    const src = fs.readFileSync(file, 'utf8');
+    const cut = src.indexOf('export {');
+    if (cut &lt; 0) throw new Error('vendored kit has no export block — did it change shape?');
+    return src.slice(0, cut).replace(/^'use strict';\s*$/m, '');
+})();
+...
+&lt;script&gt;
+${KIT_SOURCE}
+&lt;/script&gt;</code></pre>
+    <p class="src">electron/lan-page.cjs，現在的版本。6f0e888 當時讀的是 <code>subtitle-overlay-kit.cjs</code>、切在 <code>module.exports = {</code>；同一天的 9d8dad8 把它改成 ESM 的 <code>.js</code>，切點也改成 <code>export {</code>。</p>
+    <p><code>${}</code> 放進去的是一個字串的「值」，反引號字串不會再對它做跳脫處理。所以那個模組檔裡照平常寫的 <code>/\s+/g</code> 會原封不動到手機上，commit 訊息寫這點有實際跑過確認。順便，切字幕的程式從兩份變一份，電腦和手機用的是同一份，測試測的也是同一份。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>檢查</th><th>修正前</th><th>修正後</th></tr></thead>
+        <tbody>
+          <tr><td><code>render()</code> 產生的頁面裡</td><td class="mono bad">replace(/s+/g, ' ')</td><td class="mono good">replace(/\s+/g, ' ')</td></tr>
+          <tr><td>手機上的 <code>the best life sentence</code></td><td class="mono bad">the be t life entence</td><td class="mono good">the best life sentence</td></tr>
+          <tr><td>守門測試「no regex in the page lost its backslash on the way out」</td><td class="bad">失敗（commit 訊息記載）</td><td class="good">通過，<code>eaten</code> 是空陣列</td></tr>
+          <tr><td>lanPage.test.mjs 整份</td><td>—</td><td class="mono good">20 個測試，20 個通過（2026-12-23 重跑）</td></tr>
+          <tr><td>切字幕的實作有幾份</td><td class="mono">2 份（一份沒人在跑）</td><td class="mono">1 份（6f0e888 之後）</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>時間線：出事的 commit 9a74af4 在 11 月 8 日 13:55，中間 fb614b5 改手機字幕框寬度時也帶著它出去，修正 a24200b 在 14:04，前後大約 8 分鐘。</p>
+  </section>
+
+  <section>
+    <h2>可以帶走的</h2>
+    <ul>
+      <li>在反引號字串裡寫程式碼（產生 HTML、注入網頁的 script），每個 <code>\</code> 都要打兩個。</li>
+      <li>更好的做法是程式碼放在真的 .js 檔，用 <code>${}</code> 把內容放進去，就不用記這件事。</li>
+      <li>產生出來的東西要測產生出來的結果。測原始碼的另一份副本，綠燈不代表任何事。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  var codeEl = document.getElementById('code');
+  var lineEl = document.getElementById('line');
+  var shippedEl = document.getElementById('shipped');
+  var phoneEl = document.getElementById('phone');
+  var verdictEl = document.getElementById('verdict');
+  var guardOut = document.getElementById('guard-out');
+  var BS = String.fromCharCode(92);
+  var presets = {
+    one: "(text || '').replace(/" + BS + "s+/g, ' ')",
+    two: "(text || '').replace(/" + BS + BS + "s+/g, ' ')",
+    inject: "(text || '').replace(/" + BS + "s+/g, ' ')"
+  };
+  function mode() { return document.querySelector('input[name="mode"]:checked').value; }
+
+  // Run the text through a real template literal, the way lan-page.cjs does.
+  function cook(src) {
+    if (mode() === 'inject') return { out: src };
+    var safe = src.replace(/`/g, BS + '`').replace(/\$\{/g, BS + '${');
+    try { return { out: new Function('return `' + safe + '`')() }; }
+    catch (e) { return { err: '反引號字串本身就壞了：' + e.message }; }
+  }
+
+  function render() {
+    var r = cook(codeEl.value);
+    guardOut.textContent = '';
+    if (r.err) { shippedEl.textContent = r.err; phoneEl.textContent = ''; verdictEl.textContent = ''; return; }
+    shippedEl.textContent = r.out.replace(/\x08/g, '␈');
+    var m = r.out.match(/\/((?:\\.|[^\/\n])+)\/([gimsuy]*)/);
+    if (!m) { phoneEl.textContent = lineEl.value; verdictEl.textContent = '這行裡找不到 regex'; verdictEl.className = 'mono'; return; }
+    var re;
+    try { re = new RegExp(m[1], m[2]); } catch (e) { phoneEl.textContent = ''; verdictEl.textContent = 'regex 壞了：' + e.message; return; }
+    var src = lineEl.value;
+    var out = src.replace(re, ' ').trim();
+    phoneEl.textContent = out;
+    // What the author meant: in the double-backslash mode, \\ stands for one \.
+    var meant = mode() === 'two' ? codeEl.value.split(BS + BS).join(BS) : codeEl.value;
+    var mm = meant.match(/\/((?:\\.|[^\/\n])+)\/([gimsuy]*)/);
+    var shippedRe = ('/' + m[1] + '/' + m[2]).replace(/\x08/g, '␈（退格字元）');
+    var meantRe = mm ? '/' + mm[1] + '/' + mm[2] : '?';
+    var ate = src.replace(/\s/g, '').length - out.replace(/\s/g, '').length;
+    if (meantRe !== shippedRe) {
+      verdictEl.textContent = '送出去的 regex 跟你寫的不一樣：你要的是 ' + meantRe + '，手機拿到 ' + shippedRe + (ate > 0 ? '，這句少了 ' + ate + ' 個字' : '（這句剛好沒受影響）');
+      verdictEl.className = 'mono bad';
+    } else {
+      verdictEl.textContent = '手機拿到的就是你寫的 ' + shippedRe;
+      verdictEl.className = 'mono good';
+    }
+  }
+
+  // The same scan as lanPage.test.mjs, run on what the phone got.
+  document.getElementById('guard').addEventListener('click', function () {
+    var r = cook(codeEl.value);
+    if (r.err) { guardOut.textContent = '頁面產生不出來'; guardOut.className = 'mono bad'; return; }
+    var page = r.out;
+    var eaten = Array.from(page.matchAll(/\/[^/\n]{0,40}\/[gimsuy]*/g))
+      .map(function (x) { return x[0]; })
+      .filter(function (re) { return /(?<!\\)\b[sdwSDWbB]\+?[*+?]?\//.test(re) && !/\\[sdwSDWbB]/.test(re); })
+      .filter(function (re) { return /replace|split|match|test/.test(page.slice(Math.max(0, page.indexOf(re) - 30), page.indexOf(re))); });
+    guardOut.textContent = eaten.length ? '失敗：these shipped without their backslash: ' + eaten.join(', ') : '通過：eaten = []';
+    guardOut.className = eaten.length ? 'mono bad' : 'mono good';
+  });
+
+  document.querySelectorAll('input[name="mode"]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      codeEl.value = presets[mode()];
+      document.querySelector('label[for="code"]').textContent = mode() === 'inject'
+        ? '你在獨立的模組檔裡寫的那一行（用 ${} 放進頁面，可以改）'
+        : '你在 lan-page.cjs 反引號字串裡寫的那一行（可以改）';
+      render();
+    });
+  });
+  codeEl.addEventListener('input', render);
+  lineEl.addEventListener('input', render);
+  codeEl.value = presets.one;
+  render();
+})();
+</script>
+</body>
+</html>
