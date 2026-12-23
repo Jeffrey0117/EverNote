@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>每剪一刀多半格，一小時的片字幕差了 14 秒</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 17px; color: var(--muted); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.controls label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg label { padding: 7px 14px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + label { background: var(--accent); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--fg); outline-offset: -2px; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.mono, th.mono { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+input[type="range"] { accent-color: var(--accent); width: min(260px, 100%); }
+.out { font-family: var(--font-body); font-size: 15px; line-height: 1.7; }
+.swipe { display: none; font-size: 13px; color: var(--muted); }
+@media (max-width: 600px) { .swipe { display: block; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>每剪一刀多半格，一小時的片字幕差了 14 秒</h1>
+    <p class="lead">拍吧的「剪掉空白」會把沒講話的地方剪掉，字幕跟著往前挪。短片的停頓少，每刀多出來的半格累積得也少。要處理一小時的片之前，先拿一支一小時、有 1125 個停頓的假片去剪，結果冒出三個問題：剪不出來（程式註解記的是 ffmpeg 回「記憶體不足」）、字幕到片尾差 14 秒、ffmpeg 最多只等 10 分鐘（程式註解寫，一小時的片光重壓就超過）。修正是 commit 936633d，主要改 <code>src/services/silence.ts</code>。這篇拆三件事：一刀差半格怎麼累積成十幾秒、為什麼剪刀和字幕要用同一組數字、一個寫著「記憶體不足」其實是運算式上限的錯誤。後面還有兩個意外：守這個修正的測試有個漏洞，把對不準的修正整個退回去、只留分塊，它照樣通過；我做了一支有記號的測試片重量一次，發現長片分塊剪完接起來，每個接縫聲音晚 21 到 41 毫秒，量長度看不出來，到現在還沒修。</p>
+  </header>
+
+  <section>
+    <h2>先玩一次：一刀多半格</h2>
+    <p>找空白的程式每 0.05 秒量一次音量，所以自動剪空白的剪點大多落在 0.05 秒的格線上（片尾那一刀可能直接用影片長度）。30fps 的影片每 1/30 秒一格畫面。拉動要留下的那一段的開頭和結尾，看舊寫法和新寫法各留下幾格。</p>
+    <div class="box">
+      <div class="controls">
+        <label for="a">開頭 <input type="range" id="a" min="0" max="8" step="1" value="2"> <b id="aOut" class="mono"></b></label>
+        <label for="b">結尾 <input type="range" id="b" min="3" max="13" step="1" value="8"> <b id="bOut" class="mono"></b></label>
+      </div>
+      <div style="overflow-x:auto;"><svg id="strip" viewBox="0 0 700 150" style="width:100%;min-width:560px;display:block;" role="img" aria-label="一段要留下的時間與它選到的畫面格"></svg></div>
+      <p class="swipe">圖比螢幕寬，可以左右滑。</p>
+      <p id="stripOut" class="out" aria-live="polite"></p>
+    </div>
+
+    <p>一刀多半格看起來沒什麼，把它乘上剪的段數再看一次：</p>
+    <div class="box">
+      <div class="seg" role="radiogroup" aria-label="哪一版">
+        <input type="radio" name="mode" id="m-before" value="before" checked><label for="m-before">修正前</label>
+        <input type="radio" name="mode" id="m-chunk" value="chunk"><label for="m-chunk">假設沒有上限</label>
+        <input type="radio" name="mode" id="m-fixed" value="fixed"><label for="m-fixed">修正後</label>
+      </div>
+      <div class="controls">
+        <label for="n">留下幾段 <input type="range" id="n" min="10" max="1200" step="1" value="90"> <b id="nOut" class="mono"></b></label>
+        <div class="seg" role="radiogroup" aria-label="格率">
+          <input type="radio" name="fps" id="f24" value="24"><label for="f24">24</label>
+          <input type="radio" name="fps" id="f25" value="25"><label for="f25">25</label>
+          <input type="radio" name="fps" id="f30" value="30" checked><label for="f30">30</label>
+          <input type="radio" name="fps" id="f60" value="60"><label for="f60">60 fps</label>
+        </div>
+      </div>
+      <div style="overflow-x:auto;"><svg id="drift" viewBox="0 0 700 110" style="width:100%;min-width:560px;display:block;" role="img" aria-label="字幕照計畫走，畫面實際剪出來的長度"></svg></div>
+      <p class="swipe">圖比螢幕寬，可以左右滑。</p>
+      <div id="driftOut" class="out" aria-live="polite"></div>
+    </div>
+    <p class="hint">「假設沒有上限」假裝兩道上限都不存在（ffmpeg 收得下任意多個 between、Windows 也收得下任意長的指令），照舊寫法的規則一路算下去，用來看對不準會累積多少。模型用整數照 ffmpeg 選格的規則算：剪點是 0.05 秒的倍數，第 k 格在 k/fps 秒，舊寫法頭尾兩格都算；新寫法跟拍吧的 <code>snapKeeps</code> 一樣，先算秒數再乘格率、四捨五入到最近一格。ffmpeg 自己是用浮點數比時間，剛好壓在剪點上的格偶爾會被判在外面，所以舊寫法的格數，模型算的是上限（下面量過：30fps 一格不差，60fps 少 3 格）。段落長度是固定種子亂數做的假資料：講話 1 到 4.7 秒、停頓 0.2 到 0.55 秒，平均 3.2 秒一個停頓，跟一小時 1125 個停頓一樣密。「修正後」畫面和字幕都照對齊後的同一份段落算，所以差 0 秒是照定義，不是量出來的；真的 ffmpeg 剪出來的格數在下面對過。聲音沒有放進模型，分塊之後的聲音在最後一節。</p>
+  </section>
+
+  <section>
+    <h2>觀念一：一刀差半格，乘上一千刀</h2>
+    <p>舊的剪法把每一段要留的時間寫成一個 <code>between</code>，全部加起來交給 ffmpeg 的 select，畫面和聲音用同一串：</p>
+<pre><code>export function selectFilter(keeps: Span[]): string {
+  const expr = keeps.map((k) =&gt; `<span class="hl">between(t\\,${k.start}\\,${k.end})</span>`).join('+')
+  return `[0:v]select='${expr}',<span class="hl">setpts=N/FRAME_RATE/TB</span>[v];[0:a]aselect='${expr}',asetpts=N/SR/TB[a]`
+}</code></pre>
+    <p class="src">src/services/silence.ts，936633d 之前的版本。</p>
+    <p><code>between(t, a, b)</code> 頭尾都算：時間剛好等於 a 或 b 的那一格也會留下。剪點在 0.05 秒的格線上，30fps 時偶數條格線剛好壓在某一格上（0.1 秒就是第 3 格），奇數條落在兩格正中間。頭尾都壓到格子，這段多留一格；只壓到一頭，多半格；都沒壓到，剛好。如果這四種情況出現的機會差不多，平均每刀多半格，大約 0.017 秒。</p>
+    <p>半格是 30fps 的答案。60fps 每條格線都壓在某一格上，每刀多一整格。24fps、25fps 壓到的機會比較少，每刀多不到半格。29.97fps 的格子幾乎不會剛好壓在 0.05 秒的格線上，在我的測試裡沒有累積。所以同一個 bug，換一支手機拍的片，嚴重程度就不一樣。</p>
+    <p>多留的格不會消失。<code>setpts=N/FRAME_RATE/TB</code> 把留下的格從頭重新編號，多一格，後面的畫面就全部往後推 1/30 秒。</p>
+    <p>字幕是另一套算法。剪完以後每句字幕的新時間由 <code>mapTime</code> 算：前面留下的段落加起來多長，再加上這句在這一段裡的位置。</p>
+<pre><code>export function mapTime(t: number, keeps: Span[], preferNext: boolean): number {
+  let acc = 0
+  for (let i = 0; i &lt; keeps.length; i++) {
+    const k = keeps[i]
+    if (t &lt; k.start) return round3(preferNext ? acc : (i === 0 ? 0 : acc))
+    if (t &lt;= k.end) return round3(acc + (t - k.start))
+    <span class="hl">acc += k.end - k.start</span>
+  }
+  return round3(acc)
+}</code></pre>
+    <p class="src">src/services/silence.ts</p>
+    <p>關鍵是標出來的那行：它用計畫的長度 <code>k.end - k.start</code> 往後加，不知道畫面多留了格。所以字幕照計畫走，畫面一刀比一刀晚，越後面差越多。一小時、1125 個停頓那次，commit 記的是計畫留 3192 秒、剪出 3206 秒，片尾的字幕差 14 秒。</p>
+    <p>聲音用 <code>aselect</code> 選。新版的註解寫它是一包約 21ms 一起選，每刀的誤差跟畫面不一樣，所以除了字幕對不上，聲音和畫面之間也會慢慢分開。我用拍吧現在的 <code>selectFilter</code> 不給格率（產生的濾鏡字串跟上面這段舊寫法一樣）剪一支 60 秒的測試片 90 段：畫面多了 1.517 秒，聲音只多 0.164 秒。</p>
+  </section>
+
+  <section>
+    <h2>觀念二：剪刀和字幕要用同一組數字</h2>
+    <p>修法不是把字幕算得更聰明，是讓剪出來的長度剛好等於算式裡的長度：</p>
+    <ul>
+      <li><b>剪點先對齊格子。</b>畫面只能在格和格之間切，所以每個剪點先四捨五入到最近的一格。</li>
+      <li><b>畫面只選 [開頭, 結尾) 的格。</b>開頭往前退四分之一格、結尾往前退半格再交給 between，剛好選到開頭那一格、不選結尾那一格，一段就是 (結尾 − 開頭) × fps 格。剪點不會剛好壓在格子上，浮點數的誤差也就沒機會決定那一格要不要。</li>
+      <li><b>聲音照樣本切。</b>每段用 <code>atrim</code> 切，再用 <code>concat</code> 接起來，長度跟畫面一樣。</li>
+    </ul>
+<pre><code>export function snapKeeps(keeps: Span[], fps: number): Span[] {
+  const snap = (x: number) =&gt; <span class="hl">Math.round(x * fps) / fps</span>
+  return keeps.map((k) =&gt; ({ start: snap(k.start), end: snap(k.end) })).filter((k) =&gt; k.end - k.start &gt; 0.5 / fps)
+}</code></pre>
+    <p class="src">src/services/silence.ts</p>
+    <p><code>selectFilter</code> 給了格率的那條路：</p>
+<pre><code>  const half = 0.5 / fps
+  const expr = keeps.map((k) =&gt; `between(t\\,${n6(<span class="hl">k.start - half / 2</span>)}\\,${n6(<span class="hl">k.end - half</span>)})`).join('+')
+  const video = `[0:v]select='${expr}',setpts=N/FRAME_RATE/TB[v]`
+  ...
+  const trims = keeps.map((k, i) =&gt; `[s${i}]<span class="hl">atrim=start=${n6(k.start)}:end=${n6(k.end)}</span>,asetpts=PTS-STARTPTS[a${i}]`).join(';')</code></pre>
+    <p class="src">src/services/silence.ts（節錄）。</p>
+    <p>最後一步最容易漏：<code>cutToKeeps</code> 回傳的是對齊格子之後真的剪下去的段落，路由拿這一份去挪字幕、插圖和圖解，不是拿原本算出來的那份。</p>
+<pre><code>export async function cutToKeeps(input: string, rawKeeps: Span[], output: string): Promise&lt;Span[]&gt; {
+  const fps = await probeFps(input)
+  const keeps = <span class="hl">snapKeeps(rawKeeps, fps)</span>
+  ...
+    <span class="hl">return keeps</span>
+  ...
+}</code></pre>
+    <p class="src">src/services/silence.ts（節錄）。</p>
+<pre><code>        const keeps = await cutToKeeps(o.rawPath, await plan(duration), tmpPath)
+        ...
+          const segs = <span class="hl">remapSegments(source, keeps)</span></code></pre>
+    <p class="src">src/routes/silence.ts（節錄）。</p>
+    <p>如果剪刀照對齊後的時間剪、字幕照對齊前的時間算，每刀又會差一點點，問題換個樣子回來。兩邊吃同一份，畫面和字幕剪再多刀都不會越後面差越多。聲音在一次剪完的時候也一樣；分塊之後的聲音另外說，在最後一節。</p>
+  </section>
+
+  <section>
+    <h2>觀念三：寫著「記憶體不足」的運算式上限</h2>
+    <p>一小時的片先撞到的其實不是對不準，是根本剪不出來。我用 ffmpeg 8.1.2 對一支 60 秒、160×90 的測試片試：100 個 between 用加號串起來可以剪，101 個就失敗。</p>
+<pre><code>[Parsed_select_0 @ ...] Error while parsing expression 'between(t,0.0,0.4)+between(t,0.6,1.0)+between(t,1.2,1.6)+...
+[AVFilterGraph @ ...] Error initializing filters
+Error : Cannot allocate memory</code></pre>
+    <p class="src">ffmpeg 印出的三行。第一行後面接著整串運算式，省略。</p>
+    <p>片子這麼小，多一個 between 就從成功變失敗，不會是記憶體真的不夠。再換幾種寫法試，上限也不是 between 的個數：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>寫法</th><th class="mono">結果</th></tr></thead>
+        <tbody>
+          <tr><td>100 個用加號串成一串</td><td class="mono good">可以</td></tr>
+          <tr><td>101 個用加號串成一串</td><td class="mono bad">Cannot allocate memory</td></tr>
+          <tr><td>1125 個，每 80 個一組、組內加起來用括號包住，再把 15 組加起來</td><td class="mono good">可以</td></tr>
+          <tr><td>1130 個，每 10 個一組，113 組串成一串</td><td class="mono bad">Cannot allocate memory</td></tr>
+          <tr><td>110 個，先放一組 90 個（括號包住），後面再串 20 個</td><td class="mono bad">Cannot allocate memory</td></tr>
+          <tr><td>110 個，先串 20 個，後面再接一組 90 個</td><td class="mono good">可以</td></tr>
+          <tr><td>1 個 between 外面套 101 層括號</td><td class="mono bad">Invalid argument</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>擋住的是整個運算式疊了幾層。ffmpeg 把 a+b+c+… 解成一層包一層，每多一個加號，前面的部分就往下多壓一層；括號包住的一組放在最前面，它自己的層數也會疊上去。總共超過 100 層就拒絕，訊息卻寫成記憶體不足。所以同樣 110 個 between，先放一組 90 個、後面再串 20 個會失敗，把那組 90 個放到最後就可以。括號套太深是另一道檢查，錯誤也不一樣。在這個版本、這種寫法下，留下超過 100 段就剪不出來；照 commit 的估計，大約是 5 分鐘以上的片。新寫法每段也是一個 between、一樣用加號串，所以一樣要守這個上限。</p>
+    <p>段數再多，還有第二道牆。舊寫法把所有段落寫進同一條指令，照拍吧排剪點的格式（0.05 秒的格線，最多三位小數），1125 段光濾鏡字串就有六萬一千多字。Windows 一行指令最多 32,767 字，大約六百段就超過，Node 連 ffmpeg 都叫不起來，直接丟 <code>spawn ENAMETOOLONG</code>。程式註解寫一小時的片是「記憶體不足」；我拿 936633d 之前的 <code>cutToKeeps</code> 在 Windows 上實際剪這 1125 段，丟的是 <code>spawn ENAMETOOLONG</code>，先撞到的是這道牆。兩道牆都是看不見的上限，量少的時候都碰不到。</p>
+    <p>拍吧的修法是分塊：每 80 段剪成一塊，最後原封不動接起來。</p>
+<pre><code><span class="cmt">// ffmpeg 8 的運算式最多 100 個 between() (實測 100 ok / 101「記憶體不足」) → 以前停頓超過 100 次的片 (約 5 分鐘以上) 剪空白一定失敗</span>
+export const <span class="hl">CHUNK_KEEPS = 80</span>
+
+export function cutTimeoutMs(durationSec: number): number {
+  return <span class="hl">Math.max(10 * 60_000, Math.ceil((Number(durationSec) || 0) * 1.5) * 1000)</span>
+}</code></pre>
+    <p class="src">src/services/silence.ts</p>
+    <p>每一塊剪好以後，接起來的那一行：</p>
+<pre><code>      return run1(['-y', '-hide_banner', <span class="hl">'-loglevel', 'error'</span>, '-f', 'concat', '-safe', '0', '-i', list, <span class="hl">'-c', 'copy'</span>, '-movflags', '+faststart', output], 600)</code></pre>
+    <p class="src">src/services/silence.ts 的 cutToKeeps。</p>
+    <ul>
+      <li>每塊把 <code>-ss</code> 放在 <code>-i</code> 前面，只讀原片那一段，時間從 0 算；那一塊的段落也換成從塊的開頭算。</li>
+      <li>每一塊都用同一種壓法，所以接起來用 <code>-c copy</code>，不用再壓一次。最後一節的問題就出在這裡。</li>
+      <li>一塊只有 80 段，指令也不會超過 Windows 一行指令的長度上限（約 3 萬 2 千字）。</li>
+      <li>每次叫 ffmpeg 各自算逾時，至少 10 分鐘：不分塊時照最後一段的結尾、分塊時照那一塊在原片的長度，乘 1.5；最後接起來那一步給 15 分鐘。以前固定 10 分鐘。</li>
+    </ul>
+    <p>分塊不是唯一的路。照上面的實驗，分組加括號繞得過運算式上限，只要最前面那組的個數加上後面的組數不超過 100（15 組、每組 80 個可以）；ffmpeg 也可以從檔案讀濾鏡，就不受指令長度限制。這樣一次剪完，沒有接縫。這條我只試到 ffmpeg 解析得過，沒有拿它實際剪完一整支。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>下面是我自己量的。測試片用 ffmpeg 產生（60 秒、160×90、30fps、48kHz 的正弦波），剪點全部落在 0.05 秒的格線上，四種頭尾組合輪流出現。「修正前」用拍吧現在的 <code>selectFilter</code> 但不給格率，產生的濾鏡字串跟 936633d 之前一樣；「修正後」先 <code>snapKeeps</code> 再給格率。長度用 ffprobe 讀，畫面另外一格一格數過。表裡都是一次剪完，沒有分塊。</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>項目</th><th class="mono">修正前</th><th class="mono">修正後</th></tr></thead>
+        <tbody>
+          <tr><td>90 段：畫面</td><td class="mono bad">28.467 秒（854 格）<br>計畫 26.95 秒（808.5 格）</td><td class="mono good">27.000 秒（810 格）<br>對齊後計畫 27.00 秒</td></tr>
+          <tr><td>90 段：聲音</td><td class="mono bad">27.114 秒</td><td class="mono good">27.000 秒</td></tr>
+          <tr><td>100 段：畫面</td><td class="mono bad">31.667 秒（950 格）<br>計畫 30.00 秒</td><td class="mono good">30.067 秒（902 格）<br>對齊後計畫 30.067 秒</td></tr>
+          <tr><td>100 段：聲音</td><td class="mono bad">30.165 秒</td><td class="mono good">30.066 秒</td></tr>
+          <tr><td>101 段</td><td class="mono bad">Cannot allocate memory</td><td class="mono">一樣失敗，所以每塊只放 80 段</td></tr>
+          <tr><td>用上面模型的整數規則算同一組剪點（30fps）</td><td class="mono">854 格、950 格</td><td class="mono good">跟 ffmpeg 數到的一樣</td></tr>
+          <tr><td>60fps、90 段：畫面</td><td class="mono bad">1704 格<br>計畫 1617 格</td><td class="mono good">1617 格</td></tr>
+          <tr><td>29.97fps、90 段：畫面</td><td class="mono">807 格<br>計畫 807.7 格</td><td class="mono good">809 格<br>對齊後計畫 809 格</td></tr>
+          <tr><td>1125 段的指令長度（用拍吧的函式組出來算）</td><td class="mono bad">一條，濾鏡字串 61,221 字<br>超過 32,767：spawn ENAMETOOLONG</td><td class="mono good">15 塊，最長一塊的濾鏡字串 8,547 字</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>30fps 時 90 段多 45.5 格、100 段多 50 格，接近每段半格（45.5 ÷ 90 約 0.51）。100 段的畫面多出 1.667 秒，就是 100 × 0.5 ÷ 30。60fps 每段多 0.97 格，接近一整格。29.97fps 幾乎沒有多，修正後反而多 2 格，那是剪點對齊到最近一格造成的，字幕照對齊後的段落算，所以還是對得上。</p>
+    <p>一小時那次 commit 記的是 14 秒。commit 寫 1125 個停頓，程式註解寫「一小時 1125 刀差 14 秒」，可是沒留下那支假片的格率和完整剪點，沒辦法精確重算那一次。如果它是 30fps、每刀平均半格，算出來是 18.75 秒，跟 14 秒對不上，所以我不拿它跟模型比。能確定的是 30fps 那兩組：模型和 ffmpeg 一格不差。60fps 那組 ffmpeg 少選了 3 格（1704 格，模型算 1707 格）：ffmpeg 用浮點數算每一格的時間，剛好壓在剪點上的格偶爾會被判在外面，所以模型算的是上限。</p>
+    <p>防止退回去的是 <code>tests/silence-long.test.ts</code>。它用 ffmpeg 做一支 60 秒的測試片，剪 120 段，然後斷言剪出來的畫面長度跟回傳的段落總長差不到 0.1 秒、聲音跟畫面也差不到 0.1 秒。120 段超過一塊，所以分塊那條路也一起跑到。同一個檔還檢查：一塊不超過 100 段、1125 段切塊後總長不變、一塊的指令短於 3 萬字、一小時的片至少等一小時。</p>
+    <p>commit 說這條長度測試「對舊程式是紅的」。是紅的，但紅的原因跟對不準無關：照原樣拿這個測試檔對 936633d 之前的 silence.ts 跑，整個檔在 import 那步就失敗（舊檔沒有 <code>CHUNK_KEEPS</code>、<code>cutArgs</code> 這些名字），一條測試都沒跑到；就算把測試內容搬到舊程式上，120 段超過 100 個 between，也根本剪不出來。測試的剪點故意不在格子上：</p>
+<pre><code><span class="cmt">    // 120 刀 (超過一塊), 每段 0.31 秒, 段頭段尾故意不在格子上</span>
+    const keeps = Array.from({ length: 120 }, (_, i) =&gt; ({ start: i * 0.49 + <span class="hl">0.013</span>, end: i * 0.49 + <span class="hl">0.323</span> }))</code></pre>
+    <p class="src">tests/silence-long.test.ts</p>
+    <p>剪點不壓在格子上，舊寫法就不會多選那一格。我拿這組剪點的前 90 段用舊寫法剪：畫面 837 格，計畫也是 837 格，一格不差。</p>
+    <p>再直接試一次：把現在的 <code>silence.ts</code> 複製一份，拿掉對齊格子，選格也改回舊的頭尾都算（<code>selectFilter</code> 不給格率），只留分塊，也就是假裝有人哪天把對不準的修正整個退回去。</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>改壞的版本剪 120 段</th><th class="mono">畫面</th><th class="mono">計畫</th><th>測試</th></tr></thead>
+        <tbody>
+          <tr><td>測試用的剪點（不在格子上）</td><td class="mono">37.200 秒</td><td class="mono">37.200 秒</td><td class="bad">照樣通過</td></tr>
+          <tr><td>格線上的剪點</td><td class="mono bad">31.433 秒</td><td class="mono">30.000 秒</td><td class="good">會紅</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>只拿掉其中一樣，測試剪點也抓得到：只拿掉對齊格子，畫面 36.8 秒、計畫 37.2 秒；只把選格改回舊的，畫面 39.7 秒、計畫 37.2 秒，兩種都會紅。所以它有漏洞，不是什麼都擋不住。真正會出事的是格線上的剪點，也就是找空白的程式真的會產生的那種。這條測試要把整個修正都守住，剪點得放在 0.05 秒的格線上。它還有一個看不到的地方：它只比長度。下一節就是長度對、內容卻沒對齊的例子。</p>
+  </section>
+
+  <section>
+    <h2>還沒修的：分塊接起來，聲音一塊晚一點</h2>
+    <p>上面的表都是一次剪完的。超過 80 段會分塊，分塊接起來到底對不對，量長度看不出來，所以我做了一支有記號的測試片：每 0.6 秒畫面閃一格白，同一刻嗶一聲 20 毫秒。剪 1125 段，每段都從一個記號開始，剪完以後每段開頭都應該同時看到閃光、聽到嗶聲。段落長度 0.4、0.45、0.55 秒輪流，用拍吧現在的 <code>cutToKeeps</code> 剪，切成 15 塊。</p>
+    <div class="box">
+      <div class="seg" role="radiogroup" aria-label="怎麼量">
+        <input type="radio" name="av" id="av-seq" value="seq" checked><label for="av-seq">照順序播</label>
+        <input type="radio" name="av" id="av-chrome" value="chrome"><label for="av-chrome">Chrome 實際播</label>
+        <input type="radio" name="av" id="av-pts" value="pts"><label for="av-pts">照時間戳量</label>
+        <input type="radio" name="av" id="av-pcm" value="pcm"><label for="av-pcm">改法：聲音最後才壓</label>
+      </div>
+      <div style="overflow-x:auto;"><svg id="seam" viewBox="0 0 700 220" style="width:100%;min-width:560px;display:block;" role="img" aria-label="每一塊的聲音比畫面晚多少"></svg></div>
+      <p class="swipe">圖比螢幕寬，可以左右滑。</p>
+      <p id="seamOut" class="out" aria-live="polite"></p>
+    </div>
+    <p class="hint">每一條是一塊（每塊 80 段，最後一塊 5 段），高度是那一塊裡嗶聲比閃光晚多少，以第一塊為 0。四種都是真的量出來的：「照順序播」是把聲音整條解出來，一個樣本接一個樣本數，算每一聲嗶在第幾個樣本；「Chrome 實際播」是用 Chrome 播剪好的這支，邊播邊記每一聲嗶和每一閃的時間，每塊取中位數；「照時間戳量」是 ffmpeg 照檔案裡記的時間找嗶聲；「改法」是我把一份 silence.ts 複製出來，改了接檔的方式再剪同一支片。照順序量，同一塊裡的每個記號差得一樣多，差別全在接縫。</p>
+    <p><b>為什麼每個接縫會多一點。</b>拍吧剪的時候用 ffmpeg 內建的 AAC 編碼器，它每個檔開頭會先放 1024 個「暖機」樣本，結尾也會補到湊滿一框。單獨一塊存成 mp4 時，檔案裡的剪輯表記著播放時要跳過開頭那些樣本。拍吧每塊各自壓成 AAC，再用 <code>concat -c copy</code> 原封不動接起來：整支片的開頭還對得上（接好的檔是把畫面整個往後挪 21 毫秒來對齊），但中間不會再一塊一塊跳過，後面每一塊的暖機樣本和前一塊補上的尾巴，都變成真的聲音。48kHz 的 1024 個樣本就是 21.3 毫秒。我另外剪了一版每段都一樣長、每塊剛好湊滿整框的，每個接縫正好多 21.3 毫秒，到最後一塊 298.7 毫秒。長短不一的這一版，每個接縫多 22.7 到 41.4 毫秒，平均 34 毫秒，最後一塊 476 毫秒。</p>
+    <p><b>為什麼看不出來。</b>接的時候 ffmpeg 發現時間戳往回走，會把那一包硬擠進去。接縫那裡有一包聲音的長度被記成 1/48000 秒，裡面其實還是 1024 個樣本：</p>
+<pre><code>時間（秒）   這包的長度（秒）
+31.978667   0.021333
+32.000000   <span class="hl">0.000021</span>
+32.000021   0.021312
+32.021333   0.021333</code></pre>
+    <p class="src">ffprobe 列出第一個接縫附近每一包聲音，每段一樣長的那一版。</p>
+    <p>所以照檔案裡記的時間看，一切都對：ffprobe 說畫面 450.000 秒、聲音 450.021 秒，照時間戳找嗶聲也一個都沒偏。ffmpeg 接的時候其實會警告（<code>Non-monotonic DTS</code>，我拿兩塊另外接一次看到的），但拍吧接檔那一步加了 <code>-loglevel error</code>，警告不會印出來。長度測試比的正是 ffprobe 的長度，容許 0.1 秒，120 段又只有一個接縫，所以它不會紅。</p>
+    <p>「照順序播」是我的算法。真的播放器是不是這樣播，我用 Chrome（不開視窗的模式）實際播了一次剪好的這支，用網頁的聲音處理記下每一聲嗶什麼時候出來，用每一格畫面的回呼記下每一閃什麼時候顯示，記到 1125 聲嗶、1124 次閃光。時間都是瀏覽器回報的，沒有量到真的喇叭和螢幕。拿每個接縫前最後一聲和接縫後第一聲來比，14 個接縫各自多出來的量，跟「照順序播」算的都差不到 1.5 毫秒；第 15 塊比第一塊多晚了 499 毫秒，就是上面「Chrome 實際播」那個選項。圖上畫的是每塊的中位數，另外有 4 塊在中間也跳了一下，照順序解碼沒有這個現象，可能跟這次播放或量法有關，原因沒有另外查。</p>
+    <p id="whoHears">出片時聲音會重壓一次。我照出片的參數重壓這支（聲音 <code>-c:a aac -b:a 128k</code>，<code>-t</code> 照畫面長度），照順序量還是一樣，到最後一塊晚 476 毫秒，ffprobe 的長度也一樣對得上。</p>
+    <p>只有超過 80 段才會分塊。照 commit 的停頓密度（一小時 1125 個），原片 4 分多鐘就超過 80 段。廣播標準 ITU-R BT.1359-1 整理的主觀測試裡，聲音落後畫面的平均可察覺門檻大約 125 毫秒。照順序量的兩版，分別從第 6、7 塊開始超過；假設停頓照 commit 那支一小時假片的密度平均分布，換算成原片大約 21 到 26 分鐘之後。</p>
+    <p>我試了一個改法：每塊的聲音先不壓縮（存成 PCM），接起來時畫面照樣原封不動，聲音只壓一次 AAC。同一支測試片，15 塊每一塊都是 0 毫秒，就是上面「改法」那個選項。另一條路是上一節的實驗：分組加括號、濾鏡寫進檔案，一次剪完就沒有接縫。這篇沒有改拍吧的程式，這個問題目前還在。</p>
+  </section>
+
+  <section>
+    <h2>可以帶走的</h2>
+    <ul>
+      <li><b>一個動作要做 N 次，就算一次只差半格，也要算乘上 N 是多少。</b>0.017 秒乘上一千刀就是十幾秒。</li>
+      <li><b>兩個地方算同一件事，就讓它們吃同一份數字。</b>這裡是剪刀回傳它實際剪的段落，字幕照那一份挪。</li>
+      <li><b>錯誤訊息講的原因不一定是真的。</b>多一個就從成功變失敗，先懷疑上限，再換幾種寫法找出它到底限制什麼。</li>
+      <li><b>只在量大時才出現的問題，用一份誇張的假資料逼出來。</b>一小時、上千個停頓。</li>
+      <li><b>測試要因為對的原因變紅。</b>修好以後，把修正拿掉再跑一次，看測試會不會紅、紅的是不是你修的那件事。修正有好幾塊，就一塊一塊拿掉、也整個拿掉，各跑一次。</li>
+      <li><b>長度對，不代表內容對齊。</b>要證明同步，在內容裡放記號：同一刻閃一格畫面、嗶一聲，剪完再對，最後用真的播放器播一次。</li>
+      <li><b>壓縮過的聲音別原封不動接。</b>AAC 每個檔頭尾都有多出來的樣本，接一次多一點。不壓縮的先接好，最後只壓一次。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var GRID = 20;   // 剪點格線: 每 1/20 秒 (0.05 秒) 一條
+  function el(name, attrs, text) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function sec(x, d) { return x.toFixed(d == null ? 2 : d); }
+  function frames(x) { return Number.isInteger(x) ? String(x) : x.toFixed(1); }
+  function pick(name) { return document.querySelector('input[name="' + name + '"]:checked').value; }
+
+  // 一段: 舊寫法 a <= k/fps <= b (頭尾都算, a = i/20、b = j/20, 用整數比大小);
+  // 新寫法跟 snapKeeps 一樣: 先算秒數再乘 fps, 四捨五入到最近一格, 留 [頭, 尾) 的格
+  function snapFrame(i, fps) { return Math.round((i / GRID) * fps); }
+  function oldCount(i, j, fps) { return Math.floor(j * fps / GRID) - Math.ceil(i * fps / GRID) + 1; }
+  function newCount(i, j, fps) { return snapFrame(j, fps) - snapFrame(i, fps); }
+  function onFrame(i, fps) { return (i * fps) % GRID === 0; }
+
+  // ---- 一刀 ----
+  var aIn = document.getElementById('a'), bIn = document.getElementById('b');
+  var strip = document.getElementById('strip'), stripOut = document.getElementById('stripOut');
+  function drawStrip(changed) {
+    var FPS = 30, i = Number(aIn.value), j = Number(bIn.value);
+    if (j <= i) { if (changed === 'a') { j = i + 1; bIn.value = j; } else { i = j - 1; aIn.value = i; } }
+    document.getElementById('aOut').textContent = sec(i / GRID) + ' 秒';
+    document.getElementById('bOut').textContent = sec(j / GRID) + ' 秒';
+    var T = 0.7, X0 = 70, W = 610;
+    function x(t) { return X0 + t / T * W; }
+    clear(strip);
+    for (var g = 0; g <= T * GRID; g++) {
+      strip.appendChild(el('line', { x1: x(g / GRID), x2: x(g / GRID), y1: 18, y2: 128, style: 'stroke:var(--line)' }));
+      if (g % 2 === 0) strip.appendChild(el('text', { x: x(g / GRID), y: 146, 'font-size': 11, 'text-anchor': 'middle', style: 'fill:var(--muted)' }, sec(g / GRID, 1)));
+    }
+    strip.appendChild(el('text', { x: 0, y: 34, 'font-size': 12, style: 'fill:var(--fg)' }, '要留的'));
+    strip.appendChild(el('rect', { x: x(i / GRID), y: 22, width: x(j / GRID) - x(i / GRID), height: 16, rx: 3, style: 'fill:var(--accent-soft);stroke:var(--accent)' }));
+    strip.appendChild(el('text', { x: 0, y: 70, 'font-size': 12, style: 'fill:var(--fg)' }, '舊寫法'));
+    strip.appendChild(el('text', { x: 0, y: 110, 'font-size': 12, style: 'fill:var(--fg)' }, '新寫法'));
+    var kA = snapFrame(i, FPS), kB = snapFrame(j, FPS);
+    for (var k = 0; k / FPS <= T + 1e-9; k++) {
+      var inOld = i * FPS <= GRID * k && GRID * k <= j * FPS;
+      var inNew = k >= kA && k < kB;
+      strip.appendChild(el('rect', { x: x(k / FPS) - 6, y: 56, width: 12, height: 20, rx: 2, style: inOld ? 'fill:var(--bad)' : 'fill:none;stroke:var(--muted)' }));
+      strip.appendChild(el('rect', { x: x(k / FPS) - 6, y: 96, width: 12, height: 20, rx: 2, style: inNew ? 'fill:var(--good)' : 'fill:none;stroke:var(--muted)' }));
+    }
+    var planned = (j - i) * FPS / GRID, o = oldCount(i, j, FPS), n = newCount(i, j, FPS);
+    var ends = (onFrame(i, FPS) ? 1 : 0) + (onFrame(j, FPS) ? 1 : 0);
+    var why = ends === 2 ? '開頭和結尾都剛好壓在某一格上，兩格都算進去。'
+      : ends === 1 ? '只有一頭剛好壓在某一格上，那一格算進去。'
+      : '頭尾都落在兩格正中間，沒有壓到任何一格。';
+    var extra = o - planned;
+    stripOut.innerHTML = '計畫留 ' + sec((j - i) / GRID) + ' 秒，等於 ' + frames(planned) + ' 格。'
+      + '舊寫法選到 <b class="' + (extra > 0 ? 'bad' : '') + '">' + o + ' 格</b>'
+      + (extra > 0 ? '，多 ' + frames(extra) + ' 格。' : '，剛好。') + why
+      + ' 新寫法先把頭尾對齊到最近的一格（' + sec(kA / FPS, 3) + ' 秒、' + sec(kB / FPS, 3) + ' 秒），選 <b class="good">' + n + ' 格</b>，字幕也照這兩個時間算。';
+  }
+  aIn.addEventListener('input', function () { drawStrip('a'); });
+  bIn.addEventListener('input', function () { drawStrip('b'); });
+  drawStrip('a');
+
+  // ---- 一千刀 ----
+  function rng(seed) {
+    return function () {
+      seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  var KEEPS = (function () {
+    var r = rng(20261205), out = [], t = 4;
+    for (var c = 0; c < 1200; c++) {
+      var len = 20 + Math.floor(r() * 75);   // 20~94 條格線 = 1.00~4.70 秒
+      var gap = 4 + Math.floor(r() * 8);     // 4~11 條格線 = 0.20~0.55 秒
+      out.push([t, t + len]); t += len + gap;
+    }
+    return out;
+  })();
+  // 舊寫法的指令有多長: 濾鏡字串照舊的 selectFilter 組 (畫面、聲音各一串), 其他參數和檔案路徑抓 300 字
+  function oldCommandLength(ks) {
+    var expr = ks.map(function (k) { return 'between(t\\,' + (k[0] / GRID) + '\\,' + (k[1] / GRID) + ')'; }).join('+');
+    var filter = "[0:v]select='" + expr + "',setpts=N/FRAME_RATE/TB[v];[0:a]aselect='" + expr + "',asetpts=N/SR/TB[a]";
+    return filter.length + 300;
+  }
+  var nIn = document.getElementById('n'), driftSvg = document.getElementById('drift'), driftOut = document.getElementById('driftOut');
+
+  function drawDrift() {
+    var n = Number(nIn.value), fps = Number(pick('fps')), mode = pick('mode');
+    document.getElementById('nOut').textContent = n + ' 段';
+    clear(driftSvg);
+    var ks = KEEPS.slice(0, n);
+    if (mode === 'before' && n > 100) {
+      var cmd = oldCommandLength(ks), tooLong = cmd > 32767;
+      var lines = tooLong ? ['Error: spawn ENAMETOOLONG'] : ['Error initializing filters', 'Error : Cannot allocate memory'];
+      driftSvg.appendChild(el('rect', { x: 0, y: 14, width: 700, height: 70, rx: 8, style: 'fill:var(--bad-soft)' }));
+      lines.forEach(function (s, li) {
+        driftSvg.appendChild(el('text', { x: 16, y: 44 + li * 22, 'font-size': 13, style: 'fill:var(--bad);font-family:var(--font-mono)' }, s));
+      });
+      driftOut.innerHTML = (tooLong
+        ? '<b class="bad">ffmpeg 根本沒有啟動。</b>' + n + ' 段寫成一條指令大約 ' + cmd.toLocaleString('en-US') + ' 字，超過 Windows 一行指令的上限 32,767 字。'
+        : '<b class="bad">剪不出來。</b>' + n + ' 段就是 ' + n + ' 個 between 用加號串成一串，串超過 100 個 ffmpeg 就失敗。指令大約 ' + cmd.toLocaleString('en-US') + ' 字，還沒超過 Windows 的上限。')
+        + ' 拉回 100 段以下看對不準的問題，或換到「假設沒有上限」。';
+      return;
+    }
+    var planned = 0, video = 0, snapped = 0;
+    ks.forEach(function (k) {
+      planned += (k[1] - k[0]) * fps / GRID;
+      video += oldCount(k[0], k[1], fps);
+      snapped += newCount(k[0], k[1], fps);
+    });
+    var subT, vidT;
+    if (mode === 'fixed') { subT = snapped / fps; vidT = snapped / fps; }
+    else { subT = planned / fps; vidT = video / fps; }
+    var drift = vidT - subT;
+    var X0 = 90, W = 560, max = Math.max(subT, vidT);
+    function x(t) { return X0 + t / max * W; }
+    driftSvg.appendChild(el('text', { x: 0, y: 32, 'font-size': 12, style: 'fill:var(--fg)' }, '字幕照計畫'));
+    driftSvg.appendChild(el('rect', { x: X0, y: 20, width: x(subT) - X0, height: 18, rx: 3, style: 'fill:var(--muted)' }));
+    driftSvg.appendChild(el('text', { x: 0, y: 72, 'font-size': 12, style: 'fill:var(--fg)' }, '畫面剪出'));
+    driftSvg.appendChild(el('rect', { x: X0, y: 60, width: x(Math.min(subT, vidT)) - X0, height: 18, rx: 3, style: 'fill:var(--good)' }));
+    if (drift > 1e-9) driftSvg.appendChild(el('rect', { x: x(subT), y: 60, width: Math.max(2, x(vidT) - x(subT)), height: 18, rx: 3, style: 'fill:var(--bad)' }));
+    driftSvg.appendChild(el('line', { x1: x(subT), x2: x(subT), y1: 12, y2: 92, style: 'stroke:var(--fg)', 'stroke-dasharray': '4 3' }));
+    driftSvg.appendChild(el('text', { x: Math.min(x(subT) + 4, 640), y: 104, 'font-size': 12, style: 'fill:var(--fg)' }, sec(subT, 1) + ' 秒'));
+    if (mode === 'fixed') {
+      driftOut.innerHTML = '剪點對齊格子後，留下 ' + sec(subT, 2) + ' 秒。這個模型裡畫面和字幕都照對齊後的同一份段落算，所以<b class="good">差 0 秒</b>是照定義；真的剪出來的格數在下面的表裡對過。'
+        + (ks.every(function (k) { return onFrame(k[0], fps) && onFrame(k[1], fps); }) ? '這個格率的每一條 0.05 秒格線都剛好壓在某一格上，對齊沒有改變任何剪點。' : '總長比原本的計畫差 ' + sec(Math.abs(subT - planned / fps), 2) + ' 秒，這是剪點移到最近一格造成的，字幕跟著一起移，所以對得上。')
+        + (n > 80 ? ' 超過 80 段會分塊，分塊之後聲音的問題在最後一節。' : '');
+    } else {
+      driftOut.innerHTML = '計畫留 ' + sec(subT, 2) + ' 秒。畫面剪出 ' + sec(vidT, 2) + ' 秒，<b class="bad">多 ' + sec(drift, 2) + ' 秒</b>，'
+        + '平均每段多 ' + sec((video - planned) / n, 2) + ' 格。字幕照計畫算，片尾的字幕會比畫面早 ' + sec(drift, 1) + ' 秒出現。'
+        + (fps === 30 ? '' : ' 換格率，壓到格子上的機會跟著變，每段多的格數也跟著變。');
+    }
+  }
+  nIn.addEventListener('input', drawDrift);
+  document.querySelectorAll('input[name="mode"], input[name="fps"]').forEach(function (r) { r.addEventListener('change', drawDrift); });
+  drawDrift();
+
+  // ---- 分塊接縫: 真的量出來的 (1125 段, 15 塊, 以第一塊為 0, 毫秒) ----
+  var SEAM = {
+    seq: [0, 22.7, 52, 90.7, 122.7, 161.3, 202.7, 234.7, 273.3, 309.3, 341.3, 364, 405.3, 437.3, 476],
+    chrome: [0, 14.1, 77, 116.2, 148.7, 187.8, 229.8, 238.9, 277.8, 324.1, 363.3, 386.4, 428.1, 460.5, 499.4],
+    pts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    pcm: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  };
+  var SEAM_TEXT = {
+    seq: '把聲音整條解出來、一個樣本接一個樣本數：第 1 塊對得剛好，之後每接一次晚一點，第 15 塊晚了 <b class="bad">476 毫秒</b>。',
+    chrome: '用 Chrome 實際播，時間是瀏覽器回報的：拿接縫前後兩聲比，每個接縫多的量跟「照順序播」差不到 1.5 毫秒，第 15 塊比第一塊多晚了 <b class="bad">499 毫秒</b>。這裡畫的是每塊的中位數，有 4 塊在中間也跳了一下（原因沒查），所以每一塊的高度跟「照順序播」不完全一樣。',
+    pts: '照檔案裡記的時間戳量，每一塊都是 <b class="good">0 毫秒</b>。ffprobe 量長度、測試比長度，看到的都是這一種。',
+    pcm: '每塊的聲音先不壓縮，接起來時畫面原封不動、聲音只壓一次。同一支測試片，<b class="good">15 塊都是 0 毫秒</b>。'
+  };
+  var seamSvg = document.getElementById('seam'), seamOut = document.getElementById('seamOut');
+  function drawSeam() {
+    var mode = pick('av'), d = SEAM[mode];
+    clear(seamSvg);
+    var X0 = 50, W = 630, Y0 = 180, H = 150, MAX = 500;
+    function y(ms) { return Y0 - ms / MAX * H; }
+    [0, 100, 200, 300, 400, 500].forEach(function (v) {
+      seamSvg.appendChild(el('line', { x1: X0, x2: X0 + W, y1: y(v), y2: y(v), style: 'stroke:var(--line)' }));
+      seamSvg.appendChild(el('text', { x: X0 - 6, y: y(v) + 4, 'font-size': 11, 'text-anchor': 'end', style: 'fill:var(--muted)' }, String(v)));
+    });
+    seamSvg.appendChild(el('text', { x: 0, y: 14, 'font-size': 11, style: 'fill:var(--muted)' }, '聲音比畫面晚（毫秒）'));
+    var bw = W / d.length;
+    d.forEach(function (ms, i) {
+      var h = Math.max(1.5, ms / MAX * H);
+      seamSvg.appendChild(el('rect', { x: X0 + i * bw + 4, y: Y0 - h, width: bw - 8, height: h, rx: 2, style: 'fill:' + (ms > 125 ? 'var(--bad)' : ms > 0 ? 'var(--accent)' : 'var(--good)') }));
+      seamSvg.appendChild(el('text', { x: X0 + i * bw + bw / 2, y: Y0 + 16, 'font-size': 11, 'text-anchor': 'middle', style: 'fill:var(--muted)' }, String(i + 1)));
+    });
+    seamSvg.appendChild(el('line', { x1: X0, x2: X0 + W, y1: y(125), y2: y(125), style: 'stroke:var(--bad)', 'stroke-dasharray': '5 4' }));
+    seamSvg.appendChild(el('text', { x: X0 + 6, y: y(125) - 6, 'font-size': 11, style: 'fill:var(--bad)' }, '約 125 毫秒：平均可察覺門檻'));
+    seamSvg.appendChild(el('text', { x: X0 + W / 2, y: Y0 + 34, 'font-size': 11, 'text-anchor': 'middle', style: 'fill:var(--muted)' }, '第幾塊（每塊 80 段，最後一塊 5 段）'));
+    seamOut.innerHTML = SEAM_TEXT[mode];
+  }
+  document.querySelectorAll('input[name="av"]').forEach(function (r) { r.addEventListener('change', drawSeam); });
+  drawSeam();
+})();
+</script>
+</body>
+</html>
