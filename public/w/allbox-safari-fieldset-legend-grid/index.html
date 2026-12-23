@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>iPhone 上的題目一行只剩一個字：Safari 把浮動的 legend 拿出了 grid</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6; --ink: #14110e; --soft: #5d5348; --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5); --code-bg: #14110e; --code-fg: #efe4d6; --code-dim: #a3978a;
+  --pass: #1f6b3a; --block: #a32a1c; --mark: #f2c14e;
+  --code-hl: rgba(242, 193, 78, 0.16); --code-del: #f08a7a;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --pass: #6fcf8f; --block: #f08a7a; --mark: #d4a72c; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --pass: #6fcf8f; --block: #f08a7a; --mark: #d4a72c; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+  padding-top: calc(16px + 1.6em);
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+h3 { font-size: 18px; font-weight: 900; margin: 8px 0 0; }
+p { margin: 0; }
+a { color: inherit; text-underline-offset: 3px; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: normal; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; overflow-wrap: normal; }
+pre .dim { color: var(--code-dim); }
+pre mark { background: var(--mark); color: #14110e; border-radius: 3px; padding: 0 2px; }
+/* 整行標記：換行寫在 span 裡面，結束標籤放在下一行開頭，不然每個標記行後面會多一行空白 */
+pre .hl { display: block; margin: 0 -20px; padding: 0 20px; background: var(--code-hl); }
+pre .del { display: block; color: var(--code-del); text-decoration: line-through; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 主題：自動／淺／深 */
+.theme { position: absolute; top: 8px; right: max(8px, env(safe-area-inset-right, 0px)); display: flex; gap: 4px; }
+.theme button { font: inherit; font-size: 13px; font-weight: 700; line-height: 1.4; padding: 3px 10px; border-radius: 999px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; }
+.theme button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.theme button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+
+/* 開頭的數字條 */
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar { display: grid; grid-template-columns: 9em 1fr; gap: 12px; align-items: center; font-size: 14px; }
+.bar span { display: block; min-width: max-content; height: 26px; background: var(--ink); border-radius: 6px; color: var(--paper); font-family: var(--font-code); font-size: 12.5px; line-height: 26px; padding-left: 8px; white-space: nowrap; overflow: hidden; }
+@media (max-width: 480px) { .bar { grid-template-columns: 1fr; gap: 2px; } }
+
+/* 小實驗：幾組選項按鈕，一條由上往下的步驟，最後一格結果 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button { font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.opts button:disabled { opacity: 0.45; cursor: default; }
+.flow { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.flow li { display: grid; grid-template-columns: 5.5em 1fr; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 15px; line-height: 1.6; }
+.flow li b { font-weight: 900; }
+.flow li.stop { border-color: var(--block); }
+@media (max-width: 480px) { .flow li { grid-template-columns: 1fr; gap: 0; } }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); }
+
+/* 重點框、錯對對照 */
+.goal { border: 2px solid var(--ink); border-radius: 14px; padding: 14px 16px; font-weight: 700; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair > div { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; font-size: 15px; line-height: 1.7; }
+.pair h3 { margin: 0 0 4px; font-size: 16px; }
+.pair .bad h3 { color: var(--block); }
+.pair .good h3 { color: var(--pass); }
+@media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono, span.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+
+/* 即時讀數：左邊名稱、右邊值 */
+.readout { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--panel); }
+.readout dt { color: var(--soft); }
+.readout dd { margin: 0; font-family: var(--font-code); font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.readout .pass { color: var(--pass); font-weight: 700; }
+.readout .block { color: var(--block); font-weight: 700; }
+.btn { font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; border-radius: 999px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.src { font-size: 13px; color: var(--soft); }
+
+/* 試卷上的一題：跟 allbox 的 exam-read.css 同樣的規則 */
+.stage { border: 1px dashed var(--soft); border-radius: 10px; padding: 6px 10px; background: var(--panel); font-size: 16.48px; line-height: 1.65; overflow-wrap: anywhere; }
+.stage fieldset { margin: 0; padding: 12px 8px 10px 0; border: 0; border-radius: 10px; }
+.stage legend { padding: 0 0 0 4px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stage p { margin: 0 0 0.45em; }
+.stage ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; }
+.stage.before fieldset { display: grid; grid-template-columns: 2.3em minmax(0, 1fr); align-items: start; }
+.stage.before legend { float: left; }
+.stage.before.webkit legend { float: none; }
+.stage.after fieldset { display: block; min-width: 0; }
+.stage.after legend { float: left; width: 2.3em; }
+.stage.after fieldset > div { margin-left: 2.3em; }
+.rules { font-size: 12.5px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="theme" role="group" aria-label="主題">
+  <button type="button" data-t="auto" aria-pressed="true">自動</button>
+  <button type="button" data-t="light" aria-pressed="false">淺</button>
+  <button type="button" data-t="dark" aria-pressed="false">深</button>
+</div>
+<main>
+  <section>
+    <h1>iPhone 上的題目一行只剩一個字：Safari 把浮動的 legend 拿出了 grid</h1>
+    <p class="lead">allbox 的考古題網頁版，每一題排成兩欄：左邊題號、右邊題目。選擇題用 <code>&lt;fieldset&gt;</code> 包起來，題號放在 <code>&lt;legend&gt;</code>。Chrome 上都對，iPhone 上題目卻掉進 2.3em 寬的題號欄，一行只剩一個字，長的字還被切成兩半。修正只動了 3 行 CSS。</p>
+    <p class="soft">拆三件事：fieldset 的標題 legend 為什麼不在 grid 裡；加了 float 的 legend，Chrome 放進 grid，WebKit 為什麼又拿出來；要兩邊一樣，CSS 怎麼改。</p>
+    <div class="bars" role="group" aria-label="WebKit 27.2 裡第 1 題的高度">
+      <div class="bar"><b>修正前（WebKit）</b><span style="width:100%">1,004.7 px</span></div>
+      <div class="bar"><b>修正後（WebKit）</b><span style="width:20%">200.9 px</span></div>
+    </div>
+    <p class="soft">第 1 題整題的高度。115 年學測英文第 1 題，390 px 寬的畫面，用 Playwright 的 WebKit 27.2 量的。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次：換 CSS，也換引擎的做法</h2>
+    <p>選修正前或修正後的 CSS，再選引擎的做法，看題目排到哪裡。底下的數字是你的瀏覽器排好之後當場量的。</p>
+    <div class="lab">
+      <div class="ctl"><b>CSS</b>
+        <div class="opts" data-group="css" role="group" aria-label="CSS">
+          <button type="button" data-v="before" aria-pressed="true">修正前：fieldset 是 grid</button>
+          <button type="button" data-v="after" aria-pressed="false">修正後：fieldset 不用 grid</button>
+        </div>
+      </div>
+      <div class="ctl"><b>排版</b>
+        <div class="opts" data-group="engine" role="group" aria-label="排版">
+          <button type="button" data-v="spec" aria-pressed="true">你的瀏覽器自己排</button>
+          <button type="button" data-v="webkit" aria-pressed="false">模擬 WebKit：grid 裡的 float 改成 none</button>
+        </div>
+      </div>
+      <pre class="rules"><code id="rules"></code></pre>
+      <div class="stage before" id="stage">
+        <fieldset>
+          <legend>1</legend>
+          <div>
+            <p id="stem">The mayor has such a ___ schedule that it takes weeks to arrange an interview with her.</p>
+            <ol><li>(A) hasty</li><li>(B) tight</li><li>(C) diligent</li><li>(D) routine</li></ol>
+          </div>
+        </fieldset>
+      </div>
+      <dl class="readout" id="readout"></dl>
+      <div class="verdict" id="verdict" role="status"></div>
+    </div>
+    <p class="soft">這是在你的瀏覽器裡實際排版、實際量的。「模擬 WebKit」是多加一行 CSS，在 grid 裡把 legend 的 float 改成 none，重現 WebKit 算完樣式的結果；iPhone 的 Safari 不用選，它自己就會這樣做。所以用 Chrome 看的人選它，看到的就是 iPhone 上的樣子；用 Safari 看的人，選「你的瀏覽器自己排」就已經壞了。這一題放在實驗框裡，比 allbox 的頁面窄，字型也可能不同，所以題目的寬度和行數會跟下面表裡的不一樣。題目掉進窄欄這件事不會變。</p>
+  </section>
+
+  <section>
+    <h2>一、fieldset 的標題 legend，本來就不在 grid 裡</h2>
+    <p>HTML 規格規定，fieldset 的框裡有兩樣東西：一個當標題的 legend（規格叫它 rendered legend），和一個裝其他所有內容的匿名框。fieldset 設成 <code>display: grid</code>，grid 是套在那個匿名框上，所以當標題的 legend 永遠不是 grid 的一格，它會跑到上面去當標題。</p>
+    <p>哪一個 legend 算標題，規格列了三個條件。fieldset 的孩子裡，第一個三條都符合的 legend 才算標題：</p>
+    <ul>
+      <li>它是 <code>legend</code> 元素。</li>
+      <li>它的 <mark>float 最後實際用上的值是 none</mark>（規格寫 used value）。</li>
+      <li>它的 position 不是 absolute 或 fixed。</li>
+    </ul>
+    <p>反過來說，有 float 的 legend 就不是標題，只是一般的內容，會進到匿名框裡，變成 grid 的一格。web-platform-tests（各家瀏覽器共用的相容性測試）裡，測 fieldset 加 grid 的那份測試，用的就是這招，註解寫得很直接：</p>
+<pre><code>legend {
+  float: left; <span class="dim">/* Makes it not the "rendered legend" */</span>
+  padding: 0;
+}</code></pre>
+    <p>allbox 最早的 CSS 也是這樣寫的：fieldset 是兩欄的 grid，legend 加 <code>float: left</code>，讓題號當第一格、題目當第二格。</p>
+<pre><code><span class="dim">/* src/client/exam-read.css，修正前 */</span>
+.ask, .read .q.ask { display: grid; grid-template-columns: <mark>2.3em</mark> minmax(0, 1fr); … }
+.read .q.ask &gt; legend { <mark>float: left;</mark> }</code></pre>
+  </section>
+
+  <section>
+    <h2>二、Chrome 照規格：浮動的 legend 變成 grid 的第一格</h2>
+    <p>Chromium 照規格走：legend 有 float，不算標題，就進 grid。量出來題號被撐到第一欄的寬度 37.9 px（2.3em），題目從第二欄開始，寬 316.1 px。這是想要的樣子。</p>
+    <p>Chromium 也不是一開始就對。2020 年的一個 commit 修了一樣的問題，訊息寫得很清楚：flex 和 grid 的孩子，float 被錯算成 none，legend 因此被當成標題。它在 2020 年 4 月合進去，6 月撤回過一次，7 月重新合進去。</p>
+  </section>
+
+  <section>
+    <h2>三、WebKit 先把 float 清掉，legend 又變回標題</h2>
+    <p>CSS 有一條規則：grid 或 flex 的孩子，float 不起作用。WebKit 的做法是乾脆在算樣式時就把 float 改成 none：</p>
+<pre><code><span class="dim">// WebKit: Source/WebCore/style/StyleAdjuster.cpp</span>
+if (m_parentBoxStyle-&gt;display().isFlexibleOrGridFormattingContextBox()) {
+<span class="hl">    style.setFloating(Float::None);
+</span>    style.setDisplayMaintainingOriginalDisplay(style.display().blockified());
+}</code></pre>
+    <p>WebKit 找 fieldset 標題的程式碼確實會跳過有 float 的 legend，可是到那個時候 float 已經被清成 none 了。於是 legend 又被當成標題，放到 grid 上面；grid 的第一格換成題目，題目就被塞進 2.3em 的窄欄。allbox 全站設了 <code>overflow-wrap: anywhere</code>，長單字也會被切開，變成一行一個字、甚至半個字往下掉。</p>
+    <p>這條路還有一個我們沒查到底的分岔：同一份 CSS，只要給 fieldset 加上 <code>min-width: 0</code>，WebKit 27.2 又會把 legend 排進 grid。原因我們沒查到，所以別把它記成「float 是 none 就一定被拿出來」。</p>
+    <p>這不是 allbox 才有的事。WebKit 的 bug 220793 從 2021 年 1 月開到現在還沒關；web-platform-tests 的同一份測試，在公布這些測試成績的 wpt.fyi 上，Safari 27.3 和 Safari Technology Preview 259（Safari 的搶先試用版）是 0/2，Chrome 和 Firefox 全過。</p>
+    <p>修法是不讓 fieldset 當 grid。fieldset 是一般的區塊，沒有人會去清 float，兩個引擎都把題號當成普通的浮動元素：</p>
+<pre><code><span class="dim">/* src/client/exam-read.css，修正後 */</span>
+<span class="hl">.read fieldset.q.ask { display: block; min-width: 0; }
+</span>.read .q.ask &gt; legend { float: left; <span class="hl">width: 2.3em;</span> }
+<span class="hl">.read fieldset.q.ask &gt; div { margin-left: 2.3em; }
+</span></code></pre>
+    <p>修正裡也有 <code>min-width: 0</code>。這時 fieldset 已經不是 grid，跟上面的分岔無關。瀏覽器給 fieldset 的預設是 <code>min-inline-size: min-content</code>，寬度不能小於裡面斷不開的最長內容；<code>min-width: 0</code> 把這個下限拿掉。</p>
+    <div class="goal">加了 float 的 legend，放在 grid 或 flex 的 fieldset 裡，Chrome 和 Safari 會排出兩種樣子。要兩邊一樣，就別讓 fieldset 當 grid 或 flex。</div>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>把兩個 commit 的 CSS 原樣拿出來，套在同一題上，用 Playwright 的 WebKit 27.2 和 Chromium 145、161，在 390 px 寬的畫面量。比用眼睛看可靠，也不用拿手機。</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>檢查</th><th>修正前</th><th>修正後</th></tr></thead>
+      <tbody>
+        <tr><td>WebKit：題目的寬度</td><td class="mono"><span class="block">37.9 px</span></td><td class="mono"><span class="pass">316.1 px</span></td></tr>
+        <tr><td>WebKit：題幹幾行、整題多高</td><td class="mono"><span class="block">21 行、1,004.7 px</span></td><td class="mono"><span class="pass">3 行、200.9 px</span></td></tr>
+        <tr><td>WebKit：legend 的 float 算出來是</td><td class="mono"><span class="block">none</span></td><td class="mono"><span class="pass">left</span></td></tr>
+        <tr><td>Chromium：題目的位置和寬度</td><td class="mono">x 51.9、寬 316.1 px</td><td class="mono">x 51.9、寬 316.1 px（完全一樣）</td></tr>
+        <tr><td><code>node --test</code> 那條回歸測試</td><td class="mono"><span class="block">拿掉修正：fail</span></td><td class="mono"><span class="pass">pass</span></td></tr>
+      </tbody>
+    </table></div>
+    <p class="soft">WebKit 的數字來自 Playwright 在 Windows 上的 WebKit，不是 iPhone 實機；字型不同，行數會有一點差，2.3em 欄寬不會變。wpt.fyi 上 macOS 正式版的 Safari 也是一樣的結果，所以這個行為不是 Playwright 才有。</p>
+  </section>
+
+  <section>
+    <h2>那條測試只看字串</h2>
+    <p>修正同時加了一條測試，用正規表示式檢查 CSS 裡有沒有那兩行：</p>
+<pre><code>assert.match(css, /\.read fieldset\.q\.ask \{ display: block;/);
+assert.match(css, /\.read fieldset\.q\.ask &gt; div \{ margin-left: 2\.3em; \}/);</code></pre>
+    <p>拿掉修正，它確實會紅。可是它看的是字，不是排版：有人把 legend 那一行刪掉，測試照樣通過，題號卻跑到題目上面；把 <code>display: block</code> 換成效果一樣的 <code>flow-root</code>，畫面沒事，測試反而紅。真的要守住，要在 WebKit 裡把頁面排出來，量題目的寬度。</p>
+  </section>
+
+  <section>
+    <h2>為什麼不用別的寫法</h2>
+    <ul>
+      <li><b>讓題目指定放第二欄（<code>grid-column: 2</code>）。</b> Chrome 沒事；WebKit 的 legend 還是在上面，第一欄空著，整題 250 px 高。</li>
+      <li><b>legend 設 <code>display: contents</code>。</b> legend 裡有題號和一顆星號按鈕，會拆成兩格，題目照樣掉進窄欄，這次兩個引擎都壞。</li>
+      <li><b>只給 grid 的 fieldset 加 <code>min-width: 0</code>。</b> 在 WebKit 27.2 剛好會排對，但換成 flex 或 inline-grid 就不行，靠的是說不清楚的引擎細節。</li>
+    </ul>
+    <p>記一句話就好：<b>用 Chrome 驗過的版面，不代表 iPhone 也對；fieldset、legend 這種有特別規矩的元素，更要在 WebKit 裡看一次。</b></p>
+  </section>
+
+  <section>
+    <h2>資料來源</h2>
+    <ul class="src">
+      <li><a href="https://html.spec.whatwg.org/multipage/rendering.html#the-fieldset-and-legend-elements" rel="noopener">HTML 規格：The fieldset and legend elements</a></li>
+      <li><a href="https://bugs.webkit.org/show_bug.cgi?id=220793" rel="noopener">WebKit bug 220793</a></li>
+      <li><a href="https://wpt.fyi/results/html/rendering/non-replaced-elements/the-fieldset-and-legend-elements/fieldset-grid.html" rel="noopener">wpt.fyi：fieldset-grid.html</a></li>
+      <li><a href="https://github.com/WebKit/WebKit/blob/main/Source/WebCore/style/StyleAdjuster.cpp" rel="noopener">WebKit 原始碼：StyleAdjuster.cpp</a>、<a href="https://github.com/WebKit/WebKit/blob/main/Source/WebCore/rendering/RenderBlock.cpp" rel="noopener">RenderBlock.cpp 的 findFieldsetLegend</a></li>
+      <li><a href="https://chromium-review.googlesource.com/c/chromium/src/+/2157889" rel="noopener">Chromium 2020 年的修正：Don't reset computed 'float' for flex and grid items</a>、<a href="https://chromium-review.googlesource.com/c/chromium/src/+/2256772" rel="noopener">撤回</a>、<a href="https://chromium-review.googlesource.com/c/chromium/src/+/2261412" rel="noopener">重新合進去</a></li>
+    </ul>
+  </section>
+</main>
+<script>
+(() => {
+  const root = document.documentElement;
+  const themeButtons = document.querySelectorAll('.theme button');
+  themeButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.t === 'auto') root.removeAttribute('data-theme');
+      else root.setAttribute('data-theme', button.dataset.t);
+      themeButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+    });
+  });
+
+  const RULES = {
+    before: 'fieldset { display: grid; grid-template-columns: 2.3em minmax(0, 1fr); }\nlegend { float: left; }',
+    after: 'fieldset { display: block; min-width: 0; }\nlegend { float: left; width: 2.3em; }\nfieldset > div { margin-left: 2.3em; }',
+  };
+  let state = { css: 'before', engine: 'spec' };
+  const stage = document.getElementById('stage');
+  const fieldset = stage.querySelector('fieldset');
+  const legend = fieldset.querySelector('legend');
+  const body = fieldset.querySelector('div');
+  const stem = document.getElementById('stem');
+  const readout = document.getElementById('readout');
+  const verdict = document.getElementById('verdict');
+  const rules = document.getElementById('rules');
+  const px = (n) => `${n.toFixed(1)} px`;
+
+  const pair = (dt, dd, cls) => {
+    const a = document.createElement('dt');
+    a.textContent = dt;
+    const b = document.createElement('dd');
+    b.textContent = dd;
+    if (cls) b.className = cls;
+    return [a, b];
+  };
+
+  const render = () => {
+    stage.className = `stage ${state.css}${state.engine === 'webkit' ? ' webkit' : ''}`;
+    const simulated = state.css === 'before' && state.engine === 'webkit';
+    rules.textContent = RULES[state.css] + (simulated ? '\n/* 模擬 WebKit：grid 的孩子 */\nlegend { float: none; }' : '');
+
+    const col = 2.3 * parseFloat(getComputedStyle(fieldset).fontSize);
+    const f = fieldset.getBoundingClientRect();
+    const l = legend.getBoundingClientRect();
+    const b = body.getBoundingClientRect();
+    const lines = Math.round(stem.getBoundingClientRect().height / parseFloat(getComputedStyle(stem).lineHeight));
+    const float = getComputedStyle(legend).float;
+    const beside = Math.abs(l.top - b.top) < 4 && b.left - f.left >= col - 1;
+    const squeezed = b.left - f.left < col / 2 && b.width <= col + 1;
+
+    readout.replaceChildren(
+      ...pair('legend 的 float', float, float === 'none' && state.css === 'before' ? 'block' : ''),
+      ...pair('題號', `${l.top < b.top - 4 ? '在題目上面' : '在題目左邊'}，寬 ${px(l.width)}`),
+      ...pair('題目', `從左邊 ${px(b.left - f.left)} 開始，寬 ${px(b.width)}`, squeezed ? 'block' : 'pass'),
+      ...pair('題幹', `${lines} 行，整題 ${px(f.height)} 高`, lines > 6 ? 'block' : ''),
+    );
+
+    const note = document.createElement('small');
+    if (beside && !squeezed) {
+      verdict.className = 'verdict pass';
+      note.textContent = state.css === 'before'
+        ? 'legend 有 float，不算標題，進了 grid 當第一格。'
+        : 'fieldset 不是 grid，沒有人去清 float，題號就是普通的浮動元素。';
+      verdict.replaceChildren(document.createTextNode('題號在左欄，題目照正常寬度'), note);
+    } else if (squeezed) {
+      verdict.className = 'verdict block';
+      const above = l.top < b.top - 4;
+      if (simulated) note.textContent = 'float 被改成 none，legend 又算標題，被拿到 grid 上面；grid 的第一格換成題目。';
+      else if (state.css === 'before' && float === 'none' && above) note.textContent = '你的瀏覽器自己把 grid 裡 legend 的 float 算成 none，legend 被當成標題放到上面，這就是 WebKit 的做法。';
+      else note.textContent = `題目只剩 ${px(b.width)} 寬。`;
+      verdict.replaceChildren(document.createTextNode('題目掉進 2.3em 的窄欄'), note);
+    } else {
+      verdict.className = 'verdict';
+      note.textContent = '題目沒有變窄，只是題號不在旁邊。';
+      verdict.replaceChildren(document.createTextNode('題號跑到上面'), note);
+    }
+  };
+
+  document.querySelectorAll('.lab .opts').forEach((group) => {
+    group.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      group.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      state = { ...state, [group.dataset.group]: button.dataset.v };
+      render();
+    });
+  });
+  addEventListener('resize', render);
+  if (document.fonts) document.fonts.ready.then(render);
+  render();
+})();
+</script>
+</body>
+</html>
