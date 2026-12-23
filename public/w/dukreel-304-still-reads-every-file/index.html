@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>回了 304，伺服器還是讀了 360 個檔</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 17px; color: var(--muted); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.controls label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg label { padding: 7px 14px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + label { background: var(--accent); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--fg); outline-offset: -2px; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.mono, th.mono { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+input[type="range"] { accent-color: var(--accent); width: min(260px, 100%); }
+.out { font-family: var(--font-body); font-size: 15px; line-height: 1.7; }
+.swipe { display: none; font-size: 13px; color: var(--muted); }
+@media (max-width: 600px) { .swipe { display: block; } }
+code, pre, .mono { font-variant-ligatures: none; }
+.box > .seg { align-self: flex-start; }
+button, select { font: inherit; font-size: 15px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; max-width: 100%; }
+button { cursor: pointer; font-weight: 500; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type="checkbox"] { accent-color: var(--accent); width: 18px; height: 18px; }
+.scrollx { overflow-x: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+<h1>回了 304，伺服器還是讀了 360 個檔</h1>
+<p class="lead">dukReel 是我自己用的小工具：貼一支長片，挑幾段做成直式短片。網頁每 1 到 4 秒問一次伺服器「清單有變嗎」，幾乎每次答案都是沒有。commit 5e4984a 同時改了兩件事：沒變就回 304，還有沒變的檔不再重讀。我把兩件事拆開各量一次，發現它們省的是完全不同的東西。這篇講三件事：304 省的是哪一段、怎麼不打開檔案就知道它沒變、這個判斷會漏掉什麼。</p>
+</header>
+<section>
+<h2>先玩一次</h2>
+<p>40 支影片、每支 8 段，每段有一份草稿，一半的段落輸出過。每一格是一個 JSON 檔。按「問一次」，看伺服器真的打開了哪些。</p>
+<div class="box">
+<div class="controls">
+<label for="etag"><input type="checkbox" id="etag" checked> 沒變就回 304</label>
+<label for="memo"><input type="checkbox" id="memo"> 記得讀過的檔</label>
+</div>
+<div class="controls"><button id="ask">問一次</button><button id="edit">改一段的標題</button><button id="reset">重來</button></div>
+<div class="scrollx"><svg id="grid" viewBox="0 0 700 214" style="width:100%;min-width:560px;display:block" role="img" aria-label="360 個檔，這次打開了哪些"></svg></div>
+<p class="legend"><span><i style="background:var(--bad)"></i>這次打開來讀</span><span><i style="background:var(--good)"></i>只看時間和大小</span><span><i style="background:var(--line)"></i>還沒問，或這次用不到</span></p>
+<p id="out" class="out" aria-live="polite"></p>
+</div>
+<p class="hint">一欄是一支影片，由上到下：1 個段落清單、4 份輸出時的快照、4 份輸出過那幾段的草稿。沒輸出過的段落，草稿不用看。讀檔次數照程式的規則算，跟我在真的程式上數到的一樣（舊版每次 360 次讀檔，新版 0 次）。63 KB 是量到的回應大小，只算內容；304 沒有內容，但還是有一小段標頭要傳。</p>
+</section>
+<section>
+<h2>一、304 省的是路上，不是廚房</h2>
+<p>伺服器這樣決定能不能回 304：</p>
+<pre><code>'GET /api/jobs': (req, res) =&gt; {
+  const body = <span class="hl">JSON.stringify({ jobs: jobList() })</span>;
+  const etag = `"${createHash('sha1').update(body).digest('base64url')}"`;
+  const headers = { ETag: etag, 'Cache-Control': 'no-cache' };
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  ...</code></pre>
+<p class="src">src/server.js</p>
+<p>看順序。它要先把整份清單做出來，才算得出指紋，才知道跟上次一不一樣。也就是說，決定「不用給你」之前，該做的事全做完了。省下來的只有把 63 KB 送出去。</p>
+<p>伺服器在遠方的時候，這 63 KB 很值錢。但這個工具跑在自己電腦上，網頁和伺服器是同一台機器，送 63 KB 幾乎不用時間。所以單獨加上 304，等的時間沒有變短。</p>
+<p>網頁那邊一行都不用為 304 改。<code>fetch</code> 會自己帶上次的指紋去問，收到 304 就把手上那份交給程式，程式看到的還是一份完整的清單。我用 Chrome 開真的網頁試過：伺服器送出的是 304，網頁程式拿到的是 200 和整份內容。</p>
+</section>
+<section>
+<h2>二、不打開檔案，也能知道它沒變</h2>
+<p>時間花在哪？舊版每次輪詢打開 360 個檔，再問 681 次「這個檔在不在」。同一台機器上，做清單要 26 毫秒，把它轉成文字再算指紋只要 0.3 毫秒。要省就要省讀檔。</p>
+<pre><code>function stampOf(file) {
+  const info = statSync(file, { throwIfNoEntry: false });
+  return info ? <span class="hl">`${info.mtimeMs}:${info.size}`</span> : null;
+}
+
+function readJson(file, stamp) {
+  const hit = parsed.get(file);
+  if (hit &amp;&amp; <span class="hl">hit.stamp === stamp</span>) return hit.value;
+  const value = JSON.parse(readFileSync(file, 'utf8'));
+  parsed = new Map(parsed).set(file, { stamp, value });
+  return value;
+}</code></pre>
+<p class="src">src/library.js（節錄）</p>
+<p>每個檔都有修改時間和大小，問這兩個數字不用打開檔案。跟上次一樣，就用上次讀到的內容。</p>
+<p>「在不在」也換了問法：一個資料夾列一次目錄，拿到所有檔名，之後查名單就好。681 次問在不在，變成 1 次，加上 41 次列目錄。</p>
+<p>另外一種做法是伺服器自己記「我改過什麼」，改了才清掉。它更省，連看時間都不用。但這些檔在自己的硬碟上，我可能直接去資料夾刪一個檔、換一個檔，伺服器不會知道。每次都看一眼時間，外面改了也跟得上。</p>
+</section>
+<section>
+<h2>三、這個判斷會漏掉什麼</h2>
+<p>時間和大小都一樣，不等於內容一樣。我試了兩種情況：</p>
+<div class="tablewrap"><table>
+<thead><tr><th>怎麼改檔</th><th>清單看到的</th></tr></thead>
+<tbody>
+<tr><td>內容換掉、長度一樣，再把修改時間設回原本的</td><td class="bad">還是舊內容</td></tr>
+<tr><td>同一個檔連續改 300 次，每次長度都一樣，改完馬上問</td><td class="good">300 次都看到新的</td></tr>
+</tbody></table></div>
+<p>第二種在我這台 Windows（NTFS）上沒漏，因為它的修改時間記得很細。時間只記到秒的地方就不一定。第一種要有人刻意把時間設回去，例如某些還原備份或同步的工具。這裡漏掉的代價是清單上那支片的標題、時間或狀態暫時是舊的，檔案再存一次就會更新，硬碟上的東西沒有壞，所以我接受。要是漏掉會弄丟東西，就不能只看這兩個數字。</p>
+<p>上面的小實驗還有一個細節。勾「記得讀過的檔」，先問一次讓它記住，再改兩次標題，每次改完都問一次。第一次改，伺服器只打開兩個檔，那段從「已輸出」變成「改過還沒輸出」，清單變了，回 200。第二次改，伺服器一樣打開兩個檔重比，但結果還是「改過還沒輸出」，清單一個字都沒變，回 304。讀不讀檔和傳不傳清單，是兩個分開的問題。</p>
+</section>
+<section>
+<h2>怎麼確認真的對</h2>
+<p>commit 記的數字是每次輪詢 38.7 毫秒、63 KB，變成 6.6 毫秒、0 位元組。兩個改動混在一起，看不出誰的功勞。所以我從 git 拿出改之前和改之後的版本，再各拼一個「只有其中一個改動」的版本，用專案自己的 <code>scripts/bench.js</code> 量。它開一個自己的伺服器對假資料發請求，每輪問 50 次取中位數，我輪流跑了三輪。</p>
+<div class="tablewrap"><table>
+<thead><tr><th>版本</th><th>每次輪詢（三輪）</th><th>回應內容</th></tr></thead>
+<tbody>
+<tr><td>都沒改</td><td class="mono bad">28.8／29.0／26.9 ms</td><td class="mono bad">63 KB</td></tr>
+<tr><td>只加 304</td><td class="mono bad">26.1／31.3／26.0 ms</td><td class="mono good">0</td></tr>
+<tr><td>只記得讀過的檔</td><td class="mono good">6.4／7.6／6.5 ms</td><td class="mono bad">63 KB</td></tr>
+<tr><td>兩個都做（現在）</td><td class="mono good">6.2／5.9／6.1 ms</td><td class="mono good">0</td></tr>
+</tbody></table></div>
+<p>我量的絕對數字比 commit 記的小，不同時間量，電腦忙的程度不一樣。要看的是同一輪裡四列的差別：只加 304，時間在誤差裡；只記得讀過的檔，剩不到三分之一。</p>
+<p>另外再直接數一次檔案操作：</p>
+<div class="tablewrap"><table>
+<thead><tr><th>清單沒變時，問一次</th><th>改之前</th><th>改之後</th></tr></thead>
+<tbody>
+<tr><td>打開來讀</td><td class="mono bad">360</td><td class="mono good">0</td></tr>
+<tr><td>問在不在</td><td class="mono">681</td><td class="mono">1</td></tr>
+<tr><td>看時間和大小</td><td class="mono">40</td><td class="mono">360</td></tr>
+<tr><td>列目錄</td><td class="mono">1</td><td class="mono">41</td></tr>
+</tbody></table></div>
+<p>剩下的 6 毫秒裡，做清單大約佔 5 毫秒，就是那 360 次看時間和 41 次列目錄。它不是零，也還是會跟著影片變多而變多。</p>
+<p>清單的測試不量時間。<code>createLibrary</code> 收一個 <code>onRead</code>，每次真的打開檔案就叫一次，測試檢查「第二次問，次數不能增加」。時間會跟著電腦忙不忙跳，次數不會。</p>
+<p><b>記一句話就好：304 省的是傳送。要省計算，得在算出答案之前就知道答案沒變。</b></p>
+</section>
+<script>
+(() => {
+  const V = 40, ROWS = 9, svg = document.getElementById('grid'), NS = 'http://www.w3.org/2000/svg';
+  const $ = (id) => document.getElementById(id);
+  const cells = [];
+  for (let v = 0; v < V; v += 1) for (let r = 0; r < ROWS; r += 1) {
+    const c = document.createElementNS(NS, 'rect');
+    c.setAttribute('x', 4 + v * 17.3); c.setAttribute('y', 4 + r * 23); c.setAttribute('width', 13); c.setAttribute('height', 17); c.setAttribute('rx', 3);
+    svg.append(c); cells.push(c);
+  }
+  // 每一格的版本號；seen 是伺服器記得的版本；etag 是網頁手上那份清單
+  let ver, seen, stale, etag, polls, reads, sent, edits, dirtyPairs;
+  const paint = (fn) => cells.forEach((c, i) => { c.style.fill = `var(--${fn(i)})`; });
+  function reset(text) {
+    ver = cells.map(() => 0); seen = cells.map(() => null); stale = new Set(); etag = null; polls = reads = sent = edits = 0;
+    paint(() => 'line'); $('out').textContent = text || '還沒問過。';
+  }
+  function ask() {
+    const memo = $('memo').checked;
+    const opened = new Set();
+    // 快照和草稿成對比：任何一個變了，兩個都要重讀
+    for (let v = 0; v < V; v += 1) {
+      const b = v * ROWS;
+      const groups = [[b], ...[1, 2, 3, 4].map((k) => [b + k, b + k + 4])];
+      groups.forEach((g) => { if (!memo || g.some((i) => seen[i] !== ver[i])) g.forEach((i) => opened.add(i)); });
+    }
+    seen = memo ? [...ver] : cells.map(() => null);
+    const body = [...stale].sort().join(',');
+    const same = $('etag').checked && etag === body;
+    etag = $('etag').checked ? body : null;
+    polls += 1; reads += opened.size; sent += same ? 0 : 63;
+    paint((i) => (opened.has(i) ? 'bad' : 'good'));
+    $('out').innerHTML = `這次打開 <b>${opened.size}</b> 個檔，回 <b>${same ? '304，內容 0' : '200，內容 63 KB'}</b>。到現在問了 ${polls} 次，總共打開 ${reads} 個檔、傳了 ${sent} KB。` +
+      (same && opened.size === 360 ? '<br>網頁拿到「沒變」，但伺服器一個檔都沒少讀。' : '') +
+      (same && opened.size === 2 ? '<br>檔案真的改了，所以重讀那一對。但那段本來就是「改過還沒輸出」，清單一樣，還是 304。' : '');
+  }
+  $('ask').onclick = ask;
+  $('edit').onclick = () => { ver = ver.map((x, i) => (i === 5 ? x + 1 : x)); stale = new Set(stale).add('0-0'); edits += 1; $('out').textContent = `第一支影片第一段的標題改了（第 ${edits} 次）。再問一次看看。`; };
+  $('reset').onclick = () => reset();
+  $('etag').onchange = $('memo').onchange = () => reset('換了做法，從頭來。連問兩次看差別。');
+  reset(); ask();
+})();
+</script>
+</div>
+</body>
+</html>
