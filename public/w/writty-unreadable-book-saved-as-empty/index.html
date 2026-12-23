@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>稿子一個字都沒少，書卻空了</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+a { color: inherit; text-underline-offset: 4px; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+code, pre { font-variant-ligatures: none; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.steps span { font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); line-height: 1.6; }
+.steps .miss { color: var(--block); border-color: var(--block); }
+.steps .good { background: var(--pass); color: var(--paper); border-color: transparent; }
+.steps .lost { background: var(--block); color: var(--paper); border-color: transparent; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 620px) { .pair { grid-template-columns: 1fr; } }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; background: var(--panel); min-width: 0; }
+.card small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; }
+.card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 0 12px; font-size: 15px; }
+.card dt { color: var(--soft); }
+.card dd { margin: 0; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.gone { color: var(--block); }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+ul { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+.first td:first-child { white-space: nowrap; }
+@media (max-width: 480px) { th, td { padding: 9px 7px; font-size: 14px; } }
+.pass { color: var(--pass); font-weight: 700; }
+.keep { display: inline-block; }
+.block { color: var(--block); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>稿子一個字都<span class="keep">沒少，</span>書卻空了</h1>
+    <p class="lead">writty 是我寫小說用的小工具，跑在自己的電腦上。每一章是一個檔案，書名、構想、章節順序、大綱另外放在 book.json，我叫它目錄。目錄只要在不巧的時候讀不到一次，程式就當成「還沒有書」，把一本空的書存回去。</p>
+    <p>這篇拆三件事：讀錯了什麼時候才會弄丟東西；存檔為什麼到第二次讀才出事；哪些東西讀錯了沒關係。</p>
+    <p class="soft">這是 2026 年 12 月 23 日檢查程式碼時看出來的，不是真的掉過稿子，當天就修好了。文中的結果都是兩版程式真的跑出來的。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次：讓目錄讀不到</h2>
+    <p>假設有一本書叫《最後一班渡輪》，有三章，每章都寫了大綱，頁面已經開著。選一個動作，再選讀 book.json 的時候遇到什麼。</p>
+    <p>在 Windows 上，別的程式可以占住一個檔案，不准別人讀，下面叫它「鎖住」。有的動作會讀兩次目錄，所以分第一次和第二次。</p>
+    <div class="lab">
+      <div class="ctl"><b>你做的事</b><div class="opts" role="group" aria-label="你做的事">
+        <button type="button" data-act="add">新增一章</button>
+        <button type="button" data-act="rename">改書名</button>
+        <button type="button" data-act="save">存一章</button></div></div>
+      <div class="ctl"><b>讀 book.json 的時候</b><div class="opts" role="group" aria-label="讀 book.json 的時候">
+        <button type="button" data-fate="ok">都讀得到</button>
+        <button type="button" data-fate="broken">開頭多了三個位元組，讀不懂</button>
+        <button type="button" data-fate="first">第一次剛好被鎖住</button>
+        <button type="button" data-fate="second">第二次剛好被鎖住</button>
+        <button type="button" data-fate="held">從頭鎖到尾</button></div></div>
+      <div class="ctl"><b>程式</b><div class="opts" role="group" aria-label="哪一版程式">
+        <button type="button" data-ver="old">修正前</button>
+        <button type="button" data-ver="now">修正後</button></div></div>
+      <div class="steps" id="steps" role="group" aria-label="程式做了哪些事"></div>
+      <div class="pair" aria-live="polite">
+        <div class="card"><small>畫面上看到的</small><p id="seen"></p></div>
+        <div class="card"><small>硬碟上的 book.json</small><div id="disk"></div></div>
+      </div>
+      <p id="say" aria-live="polite"></p>
+    </div>
+    <p class="soft">這裡跑的是同一套規則的簡化版。三個動作、五種情況、新舊兩版，一共 30 格，每一格都跟真的程式對過，結果一樣。</p>
+  </section>
+
+  <section>
+    <h2>一、讀錯了只是<span class="keep">看錯，</span>寫回去才是弄丟</h2>
+    <p>先看修正前的「新增一章」：</p>
+    <pre><code><span class="dim">// 修正前的 server/store.js，簡化過，註解是我加的</span>
+function readJson(file, fallback) {
+  try { return JSON.parse(readFileSync(file, 'utf8')); }
+  <span class="dim">// 什麼錯都一樣，給預設值</span>
+  <span class="hl">catch { return fallback; }</span>
+}
+
+<span class="dim">// 讀不到，就是一本空的書</span>
+const meta = { order: [], ...readJson(bookFile, {}) };
+<span class="dim">// 加上這一章，整份寫回去</span>
+writeMeta({ ...meta, order: [...meta.order, id] });</code></pre>
+    <p>我只想多一章，程式存的卻是整份目錄。很多檔案都是這樣改的：整份讀出來，改一格，整份寫回去。所以讀的那一步錯了，寫的那一步就把錯變成真的。</p>
+    <p>同樣是讀不到，有時候什麼事都沒有。把上面的小實驗切到「改書名」和「第二次剛好被鎖住」：舊版存完書名以後，會再讀一次把整本書交給畫面。這次讀不到，畫面上是一本空的書，硬碟卻好好的，重新整理就回來了。</p>
+    <p><b>差別不在有沒有讀錯，在讀完之後拿去做什麼。</b></p>
+    <p>當初寫成「讀不到就給空的」有它的道理。第一次打開程式的時候，真的還沒有這個檔，那時候空的書是對的答案。</p>
+    <p>錯在把所有的失敗都當成這一種。檔案有一個地方讀不懂，或是正被別的程式鎖著，也一起變成了「還沒有書」。「沒有」跟「讀不到」要分開。修正後，只有系統明講「沒有這個檔」才算新的書，其他一律停下來：</p>
+    <pre><code><span class="dim">// server/bookFile.js，節錄，註解是我加的</span>
+try {
+  raw = fs.readFileSync(file, 'utf8');
+} catch (error) {
+  <span class="dim">// 沒有這個檔：新的書</span>
+  <span class="hl">if (error.code === 'ENOENT') return {};</span>
+  <span class="dim">// 其他的失敗：停</span>
+  throw unreadableBook();
+}
+const meta = readJsonText(raw);
+<span class="dim">// 讀到了，但不是一本書：停</span>
+if (!isRecord(meta)) throw unreadableBook();</code></pre>
+    <p>停下來的時候，畫面上會寫：「書的目錄檔 book.json 讀不出來，所以先不動它，章節都還在。修好或換回備份後再試。」讀不懂的檔案原封不動留著。</p>
+    <p>讀不懂不一定是壞了。用 Windows 內建的 PowerShell 5.1 讀進來再存一次，讀和寫都指定 UTF8，開頭還是會多三個位元組，叫 BOM，<code>JSON.parse</code> 看到就報錯。內容一個字都沒少，拿掉就好。舊版遇到這種檔案，新增一章就把它整個蓋掉。</p>
+    <p>自動存檔的時候讀不到目錄，畫面上寫的是「沒存到，幾秒後再試」，過四秒自己再存一次。只是被鎖住一下的話，等它自己存好就行。</p>
+    <p class="soft">問不到不等於沒有，<a href="/EverNote/w/cloudpipe-unknown-is-not-no/">CloudPipe 那篇</a>也寫過。反過來的，明明沒有卻說有，在<a href="/EverNote/w/writty-missing-file-answered-200/">樣式檔不見了那篇</a>。</p>
+  </section>
+
+  <section>
+    <h2>二、存檔會讀兩次，<span class="keep">出事的是</span>第二次</h2>
+    <p>新增一章不常做，存檔一直在做，打字停下來就會存。大綱和「最後寫的是哪一章」記在目錄裡，所以存一章也要改目錄。舊版存一次，要讀兩次 book.json：</p>
+    <pre><code><span class="dim">// 修正前的 server/store.js，簡化過，註解是我加的</span>
+<span class="dim">// 第一次讀：書裡有這一章嗎？</span>
+mustExist(id);
+<span class="dim">// 內文先寫進去</span>
+writeFileAtomic(chapterFile(id), text);
+<span class="dim">// 第二次讀：拿來改</span>
+<span class="hl">const meta = readMeta();</span>
+writeMeta({ ...meta, outlines, lastChapterId: id });</code></pre>
+    <p>檔案讀不懂的時候，第一次就失敗，程式以為書裡沒有這一章，就停了。理由不對，但什麼都沒弄壞。檔案從頭鎖到尾也沒事，一樣停在第一次讀，根本走不到寫那一步。要第一次讀得到，第二次剛好讀不到，到了寫的時候又寫得進去，才會把空的目錄存回去，而且回報存檔成功。</p>
+    <p>所以拿一個壞掉的檔案來測存檔，會看到它沒事。拿一個一直鎖住的來測，也沒事。<b>只試容易做出來的壞法，就會以為這條路是安全的。</b></p>
+    <p>修正後只讀一次，而且在動任何檔案之前：</p>
+    <pre><code><span class="dim">// 修正後，簡化過。讀一次，確認完就拿來用</span>
+<span class="hl">const meta = mustExist(id);</span>
+writeFileAtomic(chapterFile(id), text);
+writeMeta({ ...meta, outlines, lastChapterId: id });</code></pre>
+    <p>讀放在最前面還有一個好處：讀不到的話，就在什麼都還沒動的時候停。新增一章也換了順序，先讀目錄再寫章節檔，讀不到就不會多出一個目錄裡沒有的檔案。</p>
+  </section>
+
+  <section>
+    <h2>三、哪些東西<span class="keep">讀錯了</span>沒關係</h2>
+    <p>「讀不到就給預設值」那個函式沒有被刪掉，它還在用，只是不再拿來讀目錄。同一個程式裡現在有四種讀法：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>讀的是</th><th>讀錯了會怎樣</th><th>所以怎麼讀</th></tr></thead>
+      <tbody>
+        <tr><td>目錄 book.json</td><td>只有這一份，寫回去就沒了</td><td>讀不到就停</td></tr>
+        <tr><td>writty 請 claude 替<a href="/EverNote/w/writty-one-note-per-chapter/">每一章寫的筆記</a></td><td>請它再讀一次那一章，就有新的</td><td>讀不到當作沒有，重做一份</td></tr>
+        <tr><td>清單上的章名和字數</td><td>顯示舊的，打開那一章再重新整理就更正</td><td>檔案時間和大小沒變，就用記得的</td></tr>
+        <tr><td>交給編輯器的內文</td><td>下次存檔會寫回去</td><td>每次都重新讀檔案</td></tr>
+      </tbody></table></div>
+    <p>最後兩列讀的是同一批檔案。200 章的書，以前每顯示一次清單都要打開 201 個檔案，現在只有程式剛打開的那一次要，之後只打開目錄，還有剛改過的那一章。只看時間和大小會漏掉一些改動，<a href="/EverNote/w/dukreel-304-still-reads-every-file/">dukReel 那篇</a>寫過。清單漏了，章名和字數是舊的，那一章的筆記也不會重做，打開那一章再重新整理就會更正。</p>
+    <p>編輯器不能這樣省。我會接著它給的內文往下打，存的時候整章寫回去。這也是讀出來、改一點、整份寫回去，只是中間隔了一個人。它拿到的要是舊的，存檔就會把新的蓋掉。</p>
+    <pre><code><span class="dim">// server/chapters.js，節錄</span>
+<span class="dim">// fresh 只有編輯器拿內文的時候是 true</span>
+const same = <span class="hl">!fresh</span> &amp;&amp; before &amp;&amp; before.mtimeMs === mtimeMs &amp;&amp; before.size === size;
+const found = same ? before : readFromDisk(file, { mtimeMs, size });</code></pre>
+    <p>判斷的方法是往後看一步：<b>這份資料讀出來之後，會不會被寫回去？</b>會，就不能猜，也不能用舊的。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>把兩版程式各跑一次，看最後 book.json 裡剩什麼：</p>
+    <div class="tablewrap"><table class="first">
+      <thead><tr><th>動作</th><th>讀目錄的時候</th><th>修正前</th><th>修正後</th></tr></thead>
+      <tbody>
+        <tr><td>新增一章</td><td>檔案讀不懂</td><td><span class="block">只剩新的那一章</span></td><td><span class="pass">沒動</span>，停下來說明</td></tr>
+        <tr><td>新增一章</td><td>從頭鎖到尾</td><td>沒動，寫也寫不進去</td><td><span class="pass">沒動</span>，停下來說明</td></tr>
+        <tr><td>改書名</td><td>檔案讀不懂</td><td><span class="block">只剩新書名</span></td><td><span class="pass">沒動</span>，停下來說明</td></tr>
+        <tr><td>改書名</td><td>第二次讀不到</td><td>硬碟沒事，畫面是空的書</td><td>硬碟沒事，畫面報錯</td></tr>
+        <tr><td>存一章</td><td>檔案讀不懂</td><td>沒動，畫面寫「沒存到，幾秒後再試」</td><td><span class="pass">沒動</span>，畫面寫的也是這一句</td></tr>
+        <tr><td>存一章</td><td>第二次讀不到</td><td><span class="block">只剩那一章的大綱，還回報存好了</span></td><td><span class="pass">正常存好</span>，因為只讀一次</td></tr>
+      </tbody></table></div>
+    <p>上面的「第二次讀不到」是我故意讓那一次讀檔失敗。真的鎖檔也試了：另一個程式一直開關 book.json，每次占住大約 3 毫秒，兩版輪流做一樣的事，各 800 次。舊版新增一章 400 次，有 42 次把原本的章節從目錄裡弄丟；存一章 400 次，有 6 次。48 次全部回報成功。新版一次都沒有清空，讀不到就停下來報錯。</p>
+    <p>這是故意整它的量法，不能拿來說平常多常發生。沒有人去占的時候，連續存 1,500 次，舊版也沒壞過。防毒或同步軟體會不會這樣占住檔案，只是我的猜測，沒有抓到過。</p>
+    <p>修正附了測試，把修正拿掉再跑，紅 3 個。第一次修完的時候測試也是全過，請另一個模型再看一遍，才找到存檔讀兩次這個洞。</p>
+    <p>還有這些情況沒擋住：</p>
+    <ul>
+      <li><b>整個 book.json 暫時不見。</b>例如同步軟體正在搬它，系統會說「沒有這個檔」，程式還是會當成新的書。</li>
+      <li><b>某一章的檔案暫時不見。</b>目錄讀出來的時候，會先拿掉沒有檔案的章節。這時存了別章，那一章就從目錄裡消失，檔案回來了也不會再列出來。</li>
+      <li><b>章節開著的時候，檔案在外面被改了。</b>下次存檔整章寫回去，外面改的就不見了。要擋，就在寫之前再比一次，<a href="/EverNote/w/simppt-saved-means-read-back/">「已存檔」那篇</a>是這樣做的。</li>
+      <li><b>還沒存到，就在別章打了字。</b>換章會先再存一次。要是又沒存到，畫面只留得住一章的字，在別章一打字，前一章的那句就不見了。</li>
+      <li><b>匯入到一半停住。</b>前面幾章已經進去了，再按一次匯入，那幾章會變成兩份。</li>
+    </ul>
+    <p>記一句話就好：<b>讀出來的東西如果會寫回去，讀不到就要停。</b></p>
+  </section>
+</main>
+<script>
+(function () {
+  var UNTITLED = '未命名的書';
+  var NAMES = { a: '靠岸', b: '退潮', c: '燈塔', d: '新的一章' };
+  var STOP = '書的目錄檔 book.json 讀不出來，所以先不動它，章節都還在。修好或換回備份後再試。';
+  var REFUSED = '出了點問題，稿子沒有受影響。';
+
+  // One book on a pretend disk. `fate` decides which read of book.json fails.
+  function makeDisk(fate) {
+    var text = JSON.stringify({ title: '最後一班渡輪', idea: '關於一座島', order: ['a', 'b', 'c'], outlines: { a: '大綱', b: '大綱', c: '大綱' } });
+    var disk = { book: fate === 'broken' ? '\ufeff' + text : text, chapters: ['a', 'b', 'c'], reads: 0, log: [] };
+    disk.read = function () {
+      disk.reads += 1;
+      if (fate === 'held' || (fate === 'first' && disk.reads === 1) || (fate === 'second' && disk.reads === 2)) throw new Error('EBUSY');
+      return disk.book;
+    };
+    disk.write = function (meta) {
+      if (fate === 'held') { disk.log.push(['miss', '寫目錄，也被擋住']); throw new Error(REFUSED); }
+      disk.log.push([meta.order.length < 3 ? 'lost' : 'good', '寫目錄']);
+      disk.book = JSON.stringify(meta);
+    };
+    disk.writeChapter = function (id) {
+      disk.log.push(['', '寫章節檔']);
+      if (disk.chapters.indexOf(id) < 0) disk.chapters.push(id);
+    };
+    return disk;
+  }
+
+  // What both versions do with book.json once it is read: only chapters that have a file, only their outlines.
+  function tidy(meta, disk) {
+    var order = (meta.order || []).filter(function (id) { return disk.chapters.indexOf(id) >= 0; });
+    var outlines = {};
+    order.forEach(function (id) { if ((meta.outlines || {})[id]) outlines[id] = meta.outlines[id]; });
+    return { title: meta.title || UNTITLED, idea: meta.idea || '', order: order, outlines: outlines };
+  }
+  function readOld(disk) {
+    var meta;
+    try { meta = JSON.parse(disk.read()); disk.log.push(['', '讀目錄']); }
+    catch (e) { meta = {}; disk.log.push(['miss', '讀不到，當成空的']); }
+    return tidy(meta, disk);
+  }
+  function readNow(disk) {
+    var meta;
+    try { meta = JSON.parse(disk.read()); disk.log.push(['', '讀目錄']); }
+    catch (e) { disk.log.push(['miss', '讀不到，停']); throw new Error(STOP); }
+    return tidy(meta, disk);
+  }
+  function mustExist(meta, id) { if (meta.order.indexOf(id) < 0) throw new Error('沒有這一章'); return meta; }
+  function change(meta, key, value) { var next = {}; Object.keys(meta).forEach(function (k) { next[k] = meta[k]; }); next[key] = value; return next; }
+  // Saving a chapter sends its outline along, and that goes into book.json too.
+  function withOutline(meta) { return change(meta, 'outlines', change(meta.outlines, 'a', '大綱')); }
+
+  var PROGRAMS = {
+    old: {
+      rename: function (d) { d.write(change(readOld(d), 'title', '新書名')); return readOld(d); },
+      add: function (d) { d.writeChapter('d'); var m = readOld(d); d.write(change(m, 'order', m.order.concat('d'))); return null; },
+      save: function (d) { mustExist(readOld(d), 'a'); d.writeChapter('a'); d.write(withOutline(readOld(d))); return null; }
+    },
+    now: {
+      rename: function (d) { d.write(change(readNow(d), 'title', '新書名')); return readNow(d); },
+      add: function (d) { var m = readNow(d); d.writeChapter('d'); d.write(change(m, 'order', m.order.concat('d'))); return null; },
+      save: function (d) { var m = mustExist(readNow(d), 'a'); d.writeChapter('a'); d.write(withOutline(m)); return null; }
+    }
+  };
+
+  function run(ver, act, fate) {
+    var disk = makeDisk(fate), out = { disk: disk, book: null, error: null };
+    try { out.book = PROGRAMS[ver][act](disk); } catch (e) { out.error = e.message; }
+    try { out.saved = JSON.parse(disk.book); } catch (e) { out.saved = null; }
+    return out;
+  }
+
+  var state = { act: 'add', fate: 'first', ver: 'old' };
+  var DONE = { add: '多了「新的一章」，清單上四章都在', save: '已存在這台電腦' };
+  function $(id) { return document.getElementById(id); }
+  function line(box, name, value, gone) {
+    var dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = name; dd.textContent = value; if (gone) dd.className = 'gone';
+    box.appendChild(dt); box.appendChild(dd);
+  }
+  function verdict(r) {
+    var lost = r.saved && r.saved.order.length < 3;
+    var wrote = r.disk.log.some(function (l) { return l[1] === '寫目錄'; });
+    if (lost) return '原本三章的順序、全書構想都沒了，大綱' + (state.act === 'save' ? '只剩剛存的那一章' : '也是') + '。章節的檔案還在資料夾裡，但是目錄不認得它們。' + (r.book ? '' : '畫面當下沒有報錯，' + (state.act === 'save' ? '再打一個字就存不進去了。' : '點別章才發現打不開。'));
+    if (r.error === REFUSED) return '寫回去那一步一樣被擋住，所以目錄沒事。' + (state.act === 'add' ? '多了一個目錄裡沒有的章節檔，還有一個沒換成的暫存檔。' : '留下一個沒換成的暫存檔。');
+    if (r.error && wrote) return '新書名其實已經存好了。讀不到的是存完以後，要把書交給畫面的那一次，所以「先不動它」這句說錯了。硬碟沒事。';
+    if (r.error && state.act === 'save') return (r.error === STOP ? '讀不到就停' : '程式以為書裡沒有這一章，也停了') + '，在寫任何東西之前。過四秒會自己再存一次，' + (state.fate === 'broken' ? '但檔案沒修好就一直存不進去。' : state.fate === 'held' ? '等檔案放開就存得進去。' : '那時候多半就讀得到了。');
+    if (r.error) return '什麼都沒寫。檔案維持原樣，等人來修，或等它放開再試一次。';
+    if (r.book && r.book.order.length < 3) return '畫面是錯的，硬碟沒事。重新整理就好了。';
+    return state.fate === 'ok' ? '正常。' : '沒有出事。這個動作只讀一次目錄，沒有第二次可以失敗。';
+  }
+  function draw() {
+    var r = run(state.ver, state.act, state.fate), steps = $('steps'), disk = $('disk');
+    steps.textContent = '';
+    r.disk.log.forEach(function (entry, i) {
+      var s = document.createElement('span'); s.className = entry[0]; s.textContent = (i + 1) + '. ' + entry[1]; steps.appendChild(s);
+    });
+    $('seen').textContent = r.error ? (state.act === 'save' ? '沒存到，幾秒後再試' : r.error) : (r.book ? '《' + r.book.title + '》，' + r.book.order.length + ' 章' : DONE[state.act]);
+    disk.textContent = '';
+    if (!r.saved) disk.textContent = '沒有被蓋掉。內容都在，拿掉那三個位元組就能用。';
+    else {
+      var dl = document.createElement('dl');
+      line(dl, '書名', r.saved.title, r.saved.title === UNTITLED);
+      line(dl, '構想', r.saved.idea || '（空的）', !r.saved.idea);
+      line(dl, '順序', r.saved.order.map(function (id) { return NAMES[id]; }).join('、') || '（空的）', r.saved.order.length < 3);
+      line(dl, '大綱', Object.keys(r.saved.outlines).length + ' 份', Object.keys(r.saved.outlines).length < 3);
+      disk.appendChild(dl);
+    }
+    $('say').textContent = verdict(r);
+    ['act', 'fate', 'ver'].forEach(function (key) {
+      document.querySelectorAll('[data-' + key + ']').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-' + key) === state[key])); });
+    });
+  }
+  ['act', 'fate', 'ver'].forEach(function (key) {
+    document.querySelectorAll('[data-' + key + ']').forEach(function (b) {
+      b.addEventListener('click', function () { state = change(state, key, b.getAttribute('data-' + key)); draw(); });
+    });
+  });
+  draw();
+})();
+</script>
+</body>
+</html>
