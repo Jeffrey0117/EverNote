@@ -97,8 +97,8 @@ spawnSync(python, ["download_all_models.py"], {
 
 CI 的 workflow 裡也設了同一個環境變數。
 
-Python 官方也覺得這個預設很坑，[PEP 686](https://peps.python.org/pep-0686/) 已經通過，目標是從 3.15 起讓 UTF-8 模式變成預設。
-我用的 3.12 還不是，所以自己帶著。
+Python 官方也覺得這個預設很坑，[PEP 686](https://peps.python.org/pep-0686/) 已經定案，從 3.15 起 UTF-8 模式就是預設。
+但我的專案釘在 3.12，裝的人電腦上也不一定是新版，所以還是自己帶著。
 
 ## PyInstaller 多收的 8 MB
 
