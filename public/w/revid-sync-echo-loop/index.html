@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>兩台電腦一起看 YouTube，結果互相停、播、停、播</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 17px; color: var(--muted); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.del { color: var(--bad); text-decoration: line-through; }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg label { padding: 7px 14px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + label { background: var(--accent); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--fg); outline-offset: -2px; }
+.btn { font: inherit; font-size: 15px; font-weight: 500; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.mono, th.mono { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+input[type="range"] { accent-color: var(--accent); }
+textarea, input[type="text"] { font-family: var(--font-mono); font-size: 14px; background: var(--code-bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; }
+
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>兩台電腦一起看 YouTube，結果互相停、播、停、播</h1>
+    <p class="lead">ReVid 的外掛「分頻同步播放」讓兩台電腦同步播同一支影片（一台放低音、一台放人聲），一台按暫停，另一台跟著暫停。拿兩台電腦實際測時，它們開始互相拉扯，停不下來。修正在外掛裡加了二十幾行，另外補了 4 個測試。裡面的觀念是：擋回音不要用「多久之內不理」，要問「這件事是不是早就是大家的狀態了」；而「換哪支影片」這種選擇只能有一個人說了算。</p>
+  </header>
+
+  <section>
+    <h2>先玩一次：A 把進度拖到 2:00</h2>
+    <p>A 和 B 兩台電腦，各自開著 YouTube。A 拖動進度條，B 跟上。YouTube 跳到新位置要先下載那一段影片，網路慢時要好幾秒，它跳完才會發出 <code>seeked</code> 事件。拉動滑桿改這段時間，下面的紀錄會跟著重算。兩個按鈕切換情境：只有 A 拖一次，或 A 拖完、過一陣子 B 也真的拖一次。示範裡共享狀態是暫停的。</p>
+    <div class="box">
+      <label for="seekMs">YouTube 跳完要多久：<b id="seekMsOut" class="mono"></b></label>
+      <input type="range" id="seekMs" min="100" max="3000" step="50" value="1500">
+      <div class="controls">
+        <div class="seg" role="radiogroup" aria-label="擋回音的方法">
+          <input type="radio" name="guard" id="g-time" value="time" checked><label for="g-time">只有 600 ms 靜音（修正前）</label>
+          <input type="radio" name="guard" id="g-state" value="state"><label for="g-state">再比對共享狀態（修正後）</label>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn primary" id="go" type="button">只有 A 拖到 2:00</button>
+        <button class="btn" id="drag" type="button">A 拖完，6 秒後 B 真的拖到 5:00</button>
+      </div>
+    </div>
+    <div class="box">
+      <div id="summary" class="mono" aria-live="polite"></div>
+      <ol id="log" class="mono" style="font-size:13px;gap:2px;max-height:340px;overflow:auto;"></ol>
+    </div>
+    <p class="hint">把時間拉到低於 600 ms（550 以下），修正前的版本也不會出事。之前用兩個執行個體測試時沒出事，我猜是當時的跳轉都在 600 ms 內完成，commit 沒有寫原因。</p>
+  </section>
+
+  <section>
+    <h2>原本怎麼擋回音</h2>
+    <p>每台電腦在 YouTube 頁面裡放了一小段程式，盯著頁面上的 <code>&lt;video&gt;</code>。使用者按播放、暫停、拖進度條，它就回報給 ReVid，ReVid 再發給其他電腦。</p>
+    <p>麻煩在於：其他電腦收到指令、照做之後，它自己的 <code>&lt;video&gt;</code> 也會發出一樣的 <code>seeked</code>、<code>play</code> 事件。影片事件不會告訴你是誰造成的，程式分不出「使用者拖的」和「我自己照指令拖的」。不擋的話，B 會把 A 的指令原封不動送回去。</p>
+    <p>原本的擋法是時間：自己套用指令時，接下來 600 ms 不回報任何事。</p>
+<pre><code>var SUPPRESS_MS = 600;
+var quietly = function (fn) { suppressUntil = performance.now() + SUPPRESS_MS; fn(); };
+
+function report(action, v) {
+    if (!cfg.connected || inAd() || <span class="hl">performance.now() &lt; suppressUntil</span>) return;
+    ...
+    console.log('__REVID_SPLIT__' + JSON.stringify({ action: action, position: v.currentTime, video: videoId() }));
+}</code></pre>
+    <p class="src">plugins/revid-split/index.js 的頁面端程式（節錄）。</p>
+  </section>
+
+  <section>
+    <h2>觀念一：時間窗擋不住慢網路</h2>
+    <p>600 ms 這個數字藏了一個假設：照做之後，影片在 600 ms 內就會發出事件。在 YouTube 上跳到沒緩衝過的位置，<code>seeked</code> 要等那段影片下載完才會來。超過 600 ms，靜音已經結束，這個遲到的事件就被當成使用者自己拖的，送回 A。A 照做，A 也慢，A 的遲到事件又送回 B。commit 訊息說它「跟著做、又送回去」，測試註解的形容是：stop, play, stop, play, forever。</p>
+    <p>把 600 拉長到 3000 也只是換一個會被超過的數字，而且窗開越長，使用者在這段時間真正的操作也會一起被吞掉。（這段是我的分析，commit 裡沒有寫。）</p>
+  </section>
+
+  <section>
+    <h2>觀念二：改問「這件事是不是早就是共享狀態」</h2>
+    <p>修正保留了 600 ms 靜音，再多加一道檢查：要回報之前，先拿這個事件跟目前大家共享的狀態比。如果事件描述的結果跟共享狀態已經一樣，那它就是「我在跟上」，不是「有人做了新決定」，不送。</p>
+<pre><code><span class="cmt">// What the page did already matches the shared state: it is this page
+// following it (a seek over the network can end seconds later), not
+// someone's choice. Sending it back starts a loop between the machines.</span>
+function alreadyShared(action, v) {
+    var s = cfg.remote;
+    if (!s || !s.video || !sameVideo(s)) return false;
+    var serverNow = now() + cfg.offset;
+    if (action === 'play') return s.playing;
+    if (action === 'pause') return !s.playing || serverNow &lt; s.at;
+    var expected = s.playing ? expectedPos(s, Math.max(serverNow, s.at)) : s.position;
+    return <span class="hl">Math.abs(v.currentTime - expected) &lt; 1.5</span>;
+}</code></pre>
+    <ul>
+      <li><b>play</b>：共享狀態本來就在播，不送。</li>
+      <li><b>pause</b>：共享狀態本來就停著，或排定的開始時間還沒到，不送。</li>
+      <li><b>seek</b>：算出共享狀態「現在應該在幾秒」（在播的話要加上經過的時間），目前位置跟它差不到 1.5 秒，不送。</li>
+    </ul>
+    <p>共享狀態是暫停時，這個檢查跟事件晚多久來無關：遲到 3 秒的 <code>seeked</code> 停在 2:00，共享狀態也是 2:00，一樣會被認出來。使用者真的拖到 5:00，跟 2:00 差很遠，照樣送出。play 和 pause 的回音也是不論早晚都擋得下。</p>
+    <p>共享狀態在播時就不是這樣了：「現在應該在幾秒」會隨時間往前走，影片還卡在跳轉的目標上，跳轉晚超過大約 1.5 秒仍會被當成新的拖動送出去。這種情況目前沒有測試蓋到，四個新測試裡的跳轉都是在暫停狀態下。</p>
+    <p>代價也要講清楚：使用者在 1.5 秒內的微調（例如從 2:00 拖到 2:01）會被當成跟上而不送。程式照這樣寫，但目前沒有測試蓋到這個情況。</p>
+  </section>
+
+  <section>
+    <h2>觀念三：換影片只能主機說了算</h2>
+    <p>同一次測試裡還有第二個迴圈。B 打開時停在它上次看的影片，就宣布「我在看新影片，大家過來」。主機過去了，B 又被送回共享的那支，重新載入，再宣布一次。兩台都覺得自己在幫忙同步，其實在搶。</p>
+    <p>修法是指定一個人有權改「現在看哪支」：只有主機會宣布新影片，非主機回報的別支影片在兩個地方被丟掉。</p>
+<pre><code><span class="cmt">// 頁面端：非主機不回報別支影片</span>
+if (!cfg.host &amp;&amp; cfg.remote &amp;&amp; cfg.remote.video &amp;&amp; cfg.remote.video !== videoId()) return;
+<span class="cmt">// 頁面端：剛打開就在新影片上時，只有主機會宣布</span>
+if (cfg.host &amp;&amp; lastSeq === null &amp;&amp; !announced &amp;&amp; !inAd()) { ... }
+
+<span class="cmt">// ReVid 外掛端：再擋一次</span>
+const shared = link.remote?.video;
+if (!link.isHost &amp;&amp; shared &amp;&amp; r.video !== shared) return; // only the host changes the video
+sendCommand(r.action, r.position, r.video);</code></pre>
+    <p>commit 只寫了兩邊都擋，沒寫為什麼。我的理解是：頁面端的程式跑在 YouTube 頁面裡，主機身分是從外掛傳進去的；外掛端自己再檢查一次，頁面端漏了也不會出事。這個改動讓兩個舊測試（「在頁面裡換影片會回報」「新開的頁面會宣布」）要補上 <code>host: true</code> 才會過，因為它們原本假設任何一台都能換影片。</p>
+    <p class="src">commit 1b70c24，plugins/revid-split/index.js。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>頁面端的程式可以在 Node 裡用一個假的 <code>&lt;video&gt;</code> 跑，時間也是假的，可以直接快轉 3 秒，模擬網路很慢：</p>
+<pre><code>test('a late seeked from following the state is not sent back', () => {
+    const p = makePage();
+    p.agent.update({ connected: true, offset: 0, remote: { seq: 1, playing: false, position: 42, at: 0, video: 'abc123' } });
+    p.advance(3000); // the network was slow
+    p.video.fire('seeked');
+    assert.equal(p.logs.length, 0);
+});</code></pre>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>情境（src/utils/splitPageAgent.test.mjs）</th><th>修正前</th><th>修正後</th></tr></thead>
+        <tbody>
+          <tr><td>共享位置 42 秒，3 秒後才來的 <code>seeked</code></td><td class="bad">送出 seek</td><td class="good">不送（logs 0 筆）</td></tr>
+          <tr><td>共享狀態在播，3 秒後才來的 <code>play</code></td><td class="bad">送出 play</td><td class="good">不送</td></tr>
+          <tr><td>非主機停在另一支影片上開始播放</td><td class="bad">宣布新影片</td><td class="good">不送</td></tr>
+          <tr><td>3 秒後使用者真的拖到 200 秒</td><td>送出</td><td class="good">照樣送出（差 158 秒，遠超過 1.5）</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>前三個在舊程式上會失敗：拿新的測試檔配 1b70c24 之前的程式跑，18 個測試 15 過 3 敗，敗的正是這三個；配新程式 18 個全過。第四個在新舊程式上都過，它存在是為了防另一個方向的錯：別把真的操作也擋掉。</p>
+  </section>
+
+  <section>
+    <h2>另一個功能裡的同類教訓：備用的不要存成預設</h2>
+    <p>這是 11 月修的另一個 bug，在把影片分享給手機的伺服器裡（commit 2d28037）。伺服器有一個偏好的埠。上一次執行的連線還沒關乾淨時，那個埠會暫時被占住，程式就往下試下一個。這部分沒問題。問題是它把「最後用到的埠」存了起來，之後每次開都從那裡開。下一個埠剛好是 ReVid 另一個只在本機用的功能要用的，於是手機上存的書籤連結一直失效。</p>
+<pre><code>-  writeState({ folder, port: boundPort, wasRunning: true });
++  writeState({ folder, port: PREFERRED_PORT, wasRunning: true });</code></pre>
+    <p>修正後存的永遠是偏好的埠，往下找時也跳過 ReVid 自己其他功能要用的埠。跟上面同一個道理：一時的狀況（剛好被占住、剛好在跟上）不要被記成一個新的決定。</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  var NET = 60;          // one message between machines, ms
+  var MUTE = 600;        // SUPPRESS_MS
+  var HORIZON = 12000;   // how long we watch
+  var seekEl = document.getElementById('seekMs');
+  var seekOut = document.getElementById('seekMsOut');
+  var logEl = document.getElementById('log');
+  var sumEl = document.getElementById('summary');
+  var dragAlso = false;
+
+  function guard() { return document.querySelector('input[name="guard"]:checked').value; }
+  function fmt(s) { var m = Math.floor(s / 60), r = Math.round(s % 60); return m + ':' + (r < 10 ? '0' : '') + r; }
+
+  function simulate() {
+    var S = Number(seekEl.value);
+    var stateCheck = guard() === 'state';
+    var shared = null;               // { position } after the first command
+    var muteUntil = { A: -1, B: -1 };
+    var q = [], lines = [], sent = 0;
+    function at(t, fn) { q.push({ t: t, fn: fn }); q.sort(function (a, b) { return a.t - b.t; }); }
+    function log(t, who, text, cls) { lines.push({ t: t, who: who, text: text, cls: cls || '' }); }
+    function other(m) { return m === 'A' ? 'B' : 'A'; }
+
+    function send(t, from, pos, why) {
+      sent++;
+      shared = { position: pos };
+      log(t, from, '送出 seek ' + fmt(pos) + why, 'bad-ish');
+      var to = other(from);
+      at(t + NET, function (t2) {
+        log(t2, to, '收到 seek ' + fmt(pos) + '，照做，靜音到 +' + MUTE + ' ms');
+        muteUntil[to] = t2 + MUTE;
+        at(t2 + S, function (t3) { seeked(t3, to, pos, false); });
+      });
+    }
+
+    function seeked(t, who, pos, byUser) {
+      if (byUser) { log(t, who, '使用者拖到 ' + fmt(pos) + '，seeked'); send(t, who, pos, ''); return; }
+      if (t < muteUntil[who]) { log(t, who, '自己的 seeked，還在靜音內，不送', 'good'); return; }
+      if (stateCheck && shared && Math.abs(pos - shared.position) < 1.5) {
+        log(t, who, '自己的 seeked 遲到了，但停在 ' + fmt(pos) + ' = 共享狀態，不送', 'good'); return;
+      }
+      log(t, who, (S === MUTE ? '自己的 seeked 剛好在靜音結束那一刻到' : '自己的 seeked 遲到 ' + (S - MUTE) + ' ms，靜音已過') + '，被當成有人拖的', 'bad');
+      send(t, who, pos, '（回音）');
+    }
+
+    at(0, function (t) { seeked(t, 'A', 120, true); });
+    if (dragAlso) at(6000, function (t) { seeked(t, 'B', 300, true); });
+    var steps = 0;
+    while (q.length && steps < 400) {
+      var e = q.shift();
+      if (e.t > HORIZON) break;
+      e.fn(e.t); steps++;
+    }
+
+    logEl.innerHTML = '';
+    lines.slice(0, 60).forEach(function (l) {
+      var li = document.createElement('li');
+      li.textContent = '+' + l.t + ' ms  ' + l.who + '  ' + l.text;
+      if (l.cls === 'bad') li.className = 'bad';
+      if (l.cls === 'good') li.className = 'good';
+      logEl.appendChild(li);
+    });
+    if (lines.length > 60) { var more = document.createElement('li'); more.textContent = '……後面還有 ' + (lines.length - 60) + ' 行'; logEl.appendChild(more); }
+    var expected = dragAlso ? 2 : 1;
+    sumEl.textContent = HORIZON / 1000 + ' 秒內兩台一共送出 ' + sent + ' 個指令（使用者其實只操作了 ' + expected + ' 次）';
+    sumEl.className = 'mono ' + (sent > expected ? 'bad' : 'good');
+  }
+
+  seekEl.addEventListener('input', function () { seekOut.textContent = seekEl.value + ' ms'; simulate(); });
+  document.querySelectorAll('input[name="guard"]').forEach(function (r) { r.addEventListener('change', simulate); });
+  var goBtn = document.getElementById('go'), dragBtn = document.getElementById('drag');
+  function pick(both) {
+    dragAlso = both;
+    goBtn.classList.toggle('primary', !both); dragBtn.classList.toggle('primary', both);
+    goBtn.setAttribute('aria-pressed', String(!both)); dragBtn.setAttribute('aria-pressed', String(both));
+    simulate();
+  }
+  goBtn.addEventListener('click', function () { pick(false); });
+  dragBtn.addEventListener('click', function () { pick(true); });
+  goBtn.setAttribute('aria-pressed', 'true'); dragBtn.setAttribute('aria-pressed', 'false');
+  seekOut.textContent = seekEl.value + ' ms';
+  simulate();
+})();
+</script>
+</body>
+</html>
