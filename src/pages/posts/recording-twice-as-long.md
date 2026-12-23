@@ -164,7 +164,7 @@ function cleanup() {
 | 做法 | 能擋住這個 bug 嗎 | 代價 |
 |------|-------------------|------|
 | 停止時多等一下，等啟動跑完 | 要等多久沒有上限，這次就是 3.7 秒 | 停止變慢，使用者有感 |
-| [`AbortController`](https://developer.mozilla.org/zh-TW/docs/Web/API/AbortController) 取消 `getUserMedia` | 不能，`getUserMedia` 不接受取消訊號 | 這條路走不通 |
+| [`AbortController`](https://developer.mozilla.org/zh-TW/docs/Web/API/AbortController) 取消 `getUserMedia` | 不能，[規格](https://w3c.github.io/mediacapture-main/#dom-mediadevices-getusermedia)裡 `getUserMedia` 只收 constraints 一個參數，沒有取消訊號 | 這條路走不通 |
 | 用一個「錄音中」的布林值 | 停了又馬上開新的一次，布林值又變回 true，舊的啟動分不出來 | 擋不全 |
 | **每次錄音一個代號，await 後回頭對** | 可以 | 每個 await 後面多一行 |
 
