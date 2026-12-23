@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>刪掉上鎖的那一行，64 個測試照樣全過</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6; --ink: #14110e; --soft: #5d5348; --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5); --code-bg: #14110e; --code-fg: #efe4d6; --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24); --pass: #1f6b3a; --block: #a32a1c; --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+.ph { display: inline-block; }
+p { margin: 0; }
+a { color: inherit; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; font-variant-ligatures: none; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; font-variant-ligatures: none; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.flow { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.flow li { display: grid; grid-template-columns: 7.2em 1fr; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 15px; line-height: 1.6; }
+.flow li b { font-weight: 900; }
+.flow li.good { border-color: var(--pass); }
+.flow li.bad { border-color: var(--block); }
+@media (max-width: 480px) { .flow li { grid-template-columns: 1fr; gap: 0; } }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); margin-top: 4px; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono, .mono { font-family: var(--font-code); font-size: 13px; font-variant-ligatures: none; }
+td.num { font-family: var(--font-code); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.pass { color: var(--pass); }
+.block { color: var(--block); }
+td .pass, td .block { font-weight: 700; }
+
+/* 這頁多的 */
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.three > div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; min-width: 0; font-size: 14px; line-height: 1.6; }
+.three small { display: block; font-size: 13px; color: var(--soft); }
+.three b { display: block; font-family: var(--font-code); font-size: 19px; margin: 2px 0 4px; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .three { grid-template-columns: 1fr; } }
+pre del { text-decoration-thickness: 2px; background: rgba(240, 138, 122, 0.22); border-radius: 3px; }
+pre ins { text-decoration: none; background: var(--code-hl); border-radius: 3px; }
+.ask { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; align-self: flex-start; }
+.ask:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
+td b.no { color: var(--pass); } td b.yes { color: var(--block); }
+</style>
+</head>
+<body>
+<main>
+<section>
+    <h1><span class="ph">刪掉上鎖的那一行，</span><span class="ph">64 個測試照樣全過</span></h1>
+    <p class="lead">dukppt 是我做的簡報程式，用 Electron 寫的，也就是把瀏覽器引擎包成桌面程式的工具。裡面有一塊「上網找圖」，任何網站都能在裡面打開。加了這塊的 26 天後做安全檢查才發現，那段時間，網站只要來要鏡頭或麥克風，程式就直接給，沒有先問人，自己也沒有提示。現在已經補好了。</p>
+    <p>原因一句話：Electron 沒收到指示的時候，預設是直接答應。後來補了規則，也寫了測試，全部通過。寫這篇的時候，我故意把編輯器上鎖的那一行刪掉，64 個測試照樣全過。專案另外有一個檢查，會開真的視窗去問，只有它看得出來。</p>
+    <p>這篇拆三件事：沒人吩咐的時候聽誰的、問一下和開口要是兩扇門、規則寫對和有接上要分開檢查。</p>
+    <p class="soft">實驗用 Electron 45.8.2，視窗藏起來，鏡頭和麥克風是假的。那 26 天用的是 31.7.7，我也跑過，答案一樣。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">先玩一次</span></h2>
+    <p>Electron 的鎖裝在 session 上。session 是一組網頁共用的瀏覽環境，cookie 和權限設定都在裡面。寫簡報的編輯器用一份，上網找圖用另一份，所以要各鎖一行。規則也是兩條：編輯器只給用得到的，找圖什麼都不給。</p>
+    <p>檢查有兩種：64 個不開視窗的測試，和一個把程式真的打開、去問鏡頭狀態的檢查。一開始停在刪掉編輯器那一行，看誰會發現，再換另外幾種寫錯。</p>
+    <div class="lab">
+      <div class="ctl"><b>哪裡寫錯</b><div class="opts" id="bug" role="group" aria-label="哪裡寫錯">
+        <button type="button" data-v="main">刪掉編輯器那行</button>
+        <button type="button" data-v="browse">刪掉找圖那行</button>
+        <button type="button" data-v="rule">規則多放鏡頭和麥克風</button>
+        <button type="button" data-v="ok">沒寫錯</button>
+      </div></div>
+      <pre><code id="src"></code></pre>
+      <div class="three" id="three"></div>
+      <p class="verdict" id="say" aria-live="polite"></p>
+    </div>
+    <p class="soft">三種改壞和一種沒改，我都真的跑過，頁面只是列出結果。測試的名稱是我翻的。紅字是門開著，或是該發現卻沒發現。最後一格是真的打開找圖去問。專案的檢查沒有做這一步，是我另外開隱藏視窗，放一個假的陌生網站進去問的。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">一、沒人吩咐的時候，</span><span class="ph">答案是框架給的</span></h2>
+    <p>網頁可以問瀏覽器：鏡頭可以用嗎？一般的 Chrome 對沒去過的網站會答 prompt，意思是要先問人。同樣用 Chromium 做的 Electron，什麼都沒設定，答的是 granted，可以。真的開口去要，假的鏡頭和麥克風也直接交了出來。</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>問哪一種</th><th>你的瀏覽器</th><th>Chrome 157</th><th>Electron，沒設定</th><th>上鎖以後的找圖</th></tr></thead>
+      <tbody id="t-ask">
+        <tr><td>鏡頭</td><td class="mono" data-n="camera">還沒問</td><td class="mono">prompt</td><td class="mono block">granted</td><td class="mono pass">denied</td></tr>
+        <tr><td>麥克風</td><td class="mono" data-n="microphone">還沒問</td><td class="mono">prompt</td><td class="mono block">granted</td><td class="mono pass">denied</td></tr>
+        <tr><td>定位</td><td class="mono" data-n="geolocation">還沒問</td><td class="mono">prompt</td><td class="mono block">granted</td><td class="mono pass">denied</td></tr>
+        <tr><td>通知</td><td class="mono" data-n="notifications">還沒問</td><td class="mono">prompt</td><td class="mono block">granted</td><td class="mono pass">denied</td></tr>
+      </tbody></table></div>
+    <button type="button" class="ask" id="ask">問你的瀏覽器（只查狀態，不會跳視窗）</button>
+    <p>那個跳出來問人的小視窗，是瀏覽器外面那一層做的，不在引擎裡。拿引擎來包程式，問人的那一層沒有跟過來，答案就看外殼怎麼預設。Electron 的安全文件直接寫了：除非自己裝處理函式，不然所有要求自動通過。作業系統的隱私設定還是可能擋下來，那是另一層。</p>
+    <p>別的外殼不一定這樣。Android WebView 的文件寫，網頁要鏡頭或麥克風，程式沒處理就是不給。WebView2 的文件寫，預設通常會問人。<b>換一種外殼，先查它沒設定的時候怎麼答。</b></p>
+  </section>
+
+  <section>
+    <h2><span class="ph">二、問一下和開口要，</span><span class="ph">是兩扇門</span></h2>
+    <p>網頁碰權限有兩種動作。一種是先查狀態：現在可不可以。一種是直接開口要。Electron 用兩個不同的處理函式回答，少裝一個，就有一扇開著。有些功能兩扇都會走，下面五件事各只看一扇。裝的時候都設成一律說不，拆拆看：</p>
+    <div class="lab">
+      <div class="pair">
+        <div class="ctl"><b>查詢那扇 setPermissionCheckHandler</b><div class="opts" id="check" role="group" aria-label="查詢那扇">
+          <button type="button" data-v="1">裝了</button><button type="button" data-v="0">沒裝</button></div></div>
+        <div class="ctl"><b>要求那扇 setPermissionRequestHandler</b><div class="opts" id="request" role="group" aria-label="要求那扇">
+          <button type="button" data-v="1">裝了</button><button type="button" data-v="0">沒裝</button></div></div>
+      </div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>陌生網頁做的事</th><th>走哪扇</th><th>得到</th></tr></thead>
+        <tbody id="t-door"></tbody></table></div>
+      <p class="verdict" id="door-say" aria-live="polite"></p>
+    </div>
+    <p>最怪的是只裝「查詢」那扇。網頁讀到的狀態是 denied，開口要鏡頭，卻真的拿到了。反過來只裝「要求」那扇，要不到東西，狀態卻寫著 granted，連鏡頭和麥克風叫什麼名字都看得到。</p>
+    <p>Electron 的安全檢查清單只提到「要求」那個函式，另一個寫在 API 文件裡，說兩個都要裝才算完整。所以寫成一個函式，一次裝兩扇：</p>
+    <pre><code><span class="dim">// 簡化成一律不給，找圖就是這樣</span>
+export function lockSession(session) {
+  session.<span class="hl">setPermissionRequestHandler</span>((contents, permission, answer) =&gt; answer(false))
+  session.<span class="hl">setPermissionCheckHandler</span>(() =&gt; false)
+}</code></pre>
+    <p>編輯器要留幾個用得到的，就讓兩扇去問同一條規則，不要各寫各的。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">三、規則寫對，</span><span class="ph">和有沒有接上，</span><span class="ph">是兩件事</span></h2>
+    <p>規則有測試：該給的給、不該給的不給、兩扇門是不是都照規則答。可是規則只是一個函式，要有人把它裝到 session 上。負責裝的就是開頭那兩行。</p>
+    <p>刪掉編輯器那行，測試看不到。那一行寫在程式的入口 main.js，它一開頭就要載入 electron，一般的 node 載不進來，64 個測試沒有一個跑過它。找圖那邊不一樣，它用到的視窗是從外面交進去的，測試可以交一個假的，再問它有沒有上鎖：</p>
+    <pre><code><span class="dim">// 照專案的測試縮短，… 是省略的參數。真的那條問六種權限，這裡只留鏡頭和麥克風</span>
+<span class="dim">// makeView 交出一個假的視窗，session 是裡面那份假的</span>
+const browser = createBrowser({ <span class="hl">makeView</span>, … })
+browser({ open: true })
+assert.equal(session.asks('media', 'https://evil.example/'), false)          <span class="dim">// 開口要</span>
+assert.equal(session.onCheck(null, 'media', 'https://evil.example'), false)  <span class="dim">// 查狀態</span></code></pre>
+    <p>這條測試是做安全檢查那次才有的。以前找圖那個檔也載不進來。那時有一個測試，測的是「打的字會變成什麼網址」，載入失敗就直接 return，算通過。我把那一版拿出來，在第一條檢查前面放一行一定出錯的程式，它照樣通過，六條檢查一條都沒跑到。它就這樣在專案裡待了 26 天。</p>
+    <p>所以專案還有第二種檢查：開真的程式，視窗藏起來，問它鏡頭的狀態。這個檢查看得到編輯器那行。但它從來沒打開過找圖，找圖那行壞了，它還是通過。<b>兩行各只有一種檢查看得到，少跑哪一種都會漏。</b></p>
+    <p>怎麼知道一個檢查守著什麼？把它該守的那一行刪掉，跑一次，看誰失敗。都沒失敗，這批檢查就抓不到這種錯。這招叫變異測試，有工具會自動做，手動刪一行也算。</p>
+    <p>刪一行的做法也有限制，得先有那一行。開頭那 26 天是根本沒寫，沒有東西可以刪。漏寫要在源頭擋：Electron 每開一份新的 session 都會發一個 <code>session-created</code>，在那裡先鎖成一律不給，需要放寬的那份再另外設：</p>
+    <pre><code><span class="dim">// lockSession 就是上一節那個，一律不給</span>
+app.on('session-created', lockSession)</code></pre>
+    <p>我試過，只鎖預設那一份的時候，另外開一份，查鏡頭和要通知都答應。改在源頭鎖，兩份都不給。</p>
+    <p>這一行要寫在程式最前面，碰到任何 session、開任何視窗之前，<code>protocol.handle</code> 也算碰到。<b>晚一步，預設那份已經開好了，這一鎖蓋不到它，它會整份開著，也不會報錯。</b></p>
+  </section>
+
+  <section>
+    <h2><span class="ph">怎麼確認真的對</span></h2>
+    <p>六種狀況各做一份副本，跑 64 個測試，再開真的程式去問。紅字是門開著，或是該發現卻沒發現：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>寫錯的地方</th><th>64 個測試</th><th>編輯器：查鏡頭</th><th>編輯器：要通知</th><th>找圖：查鏡頭</th><th>找圖：要通知</th></tr></thead>
+      <tbody>
+        <tr><td>沒寫錯</td><td>全過</td><td><b class="no">不給</b></td><td><b class="no">不給</b></td><td><b class="no">不給</b></td><td><b class="no">不給</b></td></tr>
+        <tr><td>刪掉編輯器那行</td><td><b class="yes">全過，沒發現</b></td><td><b class="yes">給</b></td><td><b class="yes">給</b></td><td><b class="no">不給</b></td><td><b class="no">不給</b></td></tr>
+        <tr><td>刪掉找圖那行</td><td><b class="no">1 個失敗</b></td><td><b class="no">不給</b></td><td><b class="no">不給</b></td><td><b class="yes">給</b></td><td><b class="yes">給</b></td></tr>
+        <tr><td>規則多放鏡頭和麥克風</td><td><b class="no">2 個失敗</b></td><td><b class="yes">給</b></td><td><b class="no">不給</b></td><td><b class="no">不給</b></td><td><b class="no">不給</b></td></tr>
+        <tr><td>漏裝查詢那扇</td><td><b class="no">2 個失敗</b></td><td><b class="yes">給</b></td><td><b class="no">不給</b></td><td><b class="yes">給</b></td><td><b class="no">不給</b></td></tr>
+        <tr><td>漏裝要求那扇</td><td><b class="no">2 個失敗</b></td><td><b class="no">不給</b></td><td><b class="yes">給</b></td><td><b class="no">不給</b></td><td><b class="yes">給</b></td></tr>
+      </tbody></table></div>
+    <p>真視窗那個檢查自己也有一個問題，只影響跑檢查的那台電腦，用程式的人碰不到。它怕把真的鏡頭打開，所以先查狀態，讀到 denied 才真的去要一次。可是查和要是兩扇門，看最後一列：漏裝的是「要求」那扇時，它讀到 denied，走進開著的那扇。它最後還是會失敗，可是鏡頭已經開了，還好我用的是假的。</p>
+    <p>比較穩的做法是中間多要一個無害的：狀態是 denied，要通知也被拒絕，才去要鏡頭。我在副本裡這樣改，漏裝那扇的時候它停在通知那一步，沒有碰到鏡頭。可是「要求」那扇如果只對鏡頭答錯，狀態和通知都照樣說不，它還是會走進去：檢查會失敗，鏡頭也開了。所以測試還是要用假的鏡頭。</p>
+    <p>記一句話就好：<b>規則寫對，不等於有接上。把接上的那一行刪掉，看哪個檢查會失敗。</b></p>
+  </section>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+
+  // ===== 第一個示範：三種改壞和一種沒改，各做一份副本跑出來的結果 =====
+  // unit 是 64 個測試裡失敗的那幾個，editor 是真視窗的檢查問編輯器鏡頭得到的，finder 是我另外去問找圖得到的
+  var CASES = {
+    ok: { unit: [], editor: 'denied', finder: 'denied', say: ['pass', '兩邊都鎖著。', '兩種檢查都通過，這次是真的。'] },
+    main: { unit: [], editor: 'granted', finder: 'denied', say: ['block', '64 個測試全過，編輯器的門開著。', '開真視窗去問的那個檢查，有發現。'] },
+    browse: { unit: ['找圖那塊的網頁什麼都拿不到'], editor: 'denied', finder: 'granted', say: ['block', '真視窗的檢查通過了，找圖的門開著。', '這次發現的是那 64 個測試，剛好跟刪編輯器那行相反。'] },
+    rule: { unit: ['該給的才給，鏡頭和麥克風誰都不給', '上了鎖的，查和要都照規則答'], editor: 'granted', finder: 'denied', say: ['block', '編輯器的門開著，兩種檢查都發現了。', '規則自己寫錯，測試抓得到。找圖用的是另一條「什麼都不給」的規則，所以沒事。'] }
+  };
+  var LINES = [
+    ['dim', '// 編輯器那一份'], ['main', 'lockSession(session.defaultSession, mayUse)'],
+    ['dim', '// 上網找圖那一份'], ['browse', 'lockSession(page.session, mayUseNothing)'],
+    ['dim', '// mayUse 的規則，沒列的一律不給'], ['rule', '']
+  ];
+  var bug = 'main';
+  function drawSrc() {
+    var box = $('src'); box.textContent = '';
+    LINES.forEach(function (l, i) {
+      if (i) box.appendChild(document.createTextNode('\n'));
+      if (l[0] === 'dim') box.appendChild(el('span', l[1], 'dim'));
+      else if (l[0] === 'rule') {
+        box.appendChild(document.createTextNode('const OURS = new Set(['));
+        if (bug === 'rule') box.appendChild(el('ins', "'media', "));
+        box.appendChild(document.createTextNode("'fullscreen', /* 其他用得到的 */])"));
+        if (bug === 'rule') box.appendChild(el('span', "   // media 是鏡頭加麥克風", 'dim'));
+      } else box.appendChild(el(bug === l[0] ? 'del' : 'span', l[1]));
+    });
+  }
+  function box(title, value, good, note) { var d = el('div'); d.appendChild(el('small', title)); d.appendChild(el('b', value, good ? 'pass' : 'block')); d.appendChild(el('span', note)); return d; }
+  // 綠字是答對（發現了，或本來就沒事），紅字是漏掉，或是門開著
+  function drawBug() {
+    var c = CASES[bug], three = $('three'), failed = c.unit.length, open = c.editor === 'granted', hole = bug !== 'ok'; three.textContent = '';
+    three.appendChild(box('64 個測試', failed ? failed + ' 個失敗' : '全過', !hole || failed, failed ? '發現了：' + c.unit.map(function (t) { return '「' + t + '」'; }).join('') : hole ? '沒發現' : '本來就沒事'));
+    three.appendChild(box('真視窗的檢查', open ? '失敗' : '通過', !hole || open, '問編輯器鏡頭，答 ' + c.editor + '。' + (open ? '發現了' : hole ? '沒發現' : '本來就沒事')));
+    three.appendChild(box('我另外去問找圖', c.finder, c.finder === 'denied', c.finder === 'granted' ? '門開著' : '鎖著'));
+    var say = $('say'); say.className = 'verdict ' + c.say[0]; say.textContent = c.say[1]; say.appendChild(el('small', c.say[2]));
+    drawSrc();
+    document.querySelectorAll('#bug button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === bug)); });
+  }
+  $('bug').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { bug = b.dataset.v; drawBug(); } });
+  drawBug();
+
+  // ===== 真的去問讀者的瀏覽器。只查狀態，不會跳出詢問 =====
+  $('ask').addEventListener('click', function () {
+    document.querySelectorAll('#t-ask [data-n]').forEach(function (cell) {
+      var put = function (text) { cell.textContent = text; };
+      try { navigator.permissions.query({ name: cell.dataset.n }).then(function (got) { put(got.state); }, function () { put('不回答'); }); } catch (err) { put('不回答'); }
+    });
+  });
+
+  // ===== 第二個示範：兩扇門。每一列只看一扇，另一扇裝不裝都不影響 =====
+  var DOORS = [
+    ['查鏡頭的狀態', "permissions.query({ name: 'camera' })", 'check', 'granted', 'denied'],
+    ['讀通知的狀態', 'Notification.permission', 'check', 'granted', 'denied'],
+    ['列出鏡頭和麥克風', 'enumerateDevices()', 'check', '看得到名字', '名字是空的'],
+    ['開口要通知', 'Notification.requestPermission()', 'request', 'granted', 'denied'],
+    ['開口要鏡頭和麥克風', 'getUserMedia({ video: true, audio: true })', 'request', '拿到了', 'NotAllowedError']
+  ];
+  var door = { check: true, request: false };
+  var SAY = {
+    '00': ['block', '全部答應。', '這就是什麼都沒設定的 Electron。'],
+    '10': ['block', '寫著 denied，開口要卻拿得到。', '只看狀態的檢查會說沒問題。'],
+    '01': ['block', '要不到，可是狀態寫著 granted。', '裝置叫什麼名字也看得到。'],
+    '11': ['pass', '兩扇都說不。', '查到的和要到的一致。']
+  };
+  function drawDoors() {
+    var body = $('t-door'); body.textContent = '';
+    DOORS.forEach(function (d) {
+      var tr = el('tr'), what = el('td', d[0]), shut = door[d[2]]; what.appendChild(el('br')); what.appendChild(el('code', d[1]));
+      tr.appendChild(what); tr.appendChild(el('td', d[2] === 'check' ? '查詢' : '要求')); tr.appendChild(el('td', shut ? d[4] : d[3], 'mono ' + (shut ? 'pass' : 'block'))); body.appendChild(tr);
+    });
+    var s = SAY[(door.check ? '1' : '0') + (door.request ? '1' : '0')], say = $('door-say'); say.className = 'verdict ' + s[0]; say.textContent = s[1]; say.appendChild(el('small', s[2]));
+    ['check', 'request'].forEach(function (k) { document.querySelectorAll('#' + k + ' button').forEach(function (b) { b.setAttribute('aria-pressed', String((b.dataset.v === '1') === door[k])); }); });
+  }
+  ['check', 'request'].forEach(function (k) {
+    $(k).addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var next = { check: door.check, request: door.request }; next[k] = b.dataset.v === '1'; door = next; drawDoors(); });
+  });
+  drawDoors();
+})();
+</script>
+</body>
+</html>
