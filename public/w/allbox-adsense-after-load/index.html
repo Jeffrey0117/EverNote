@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>整頁載完要 2.8 秒，一半在等廣告：async 的程式也會拖住 load</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6; --ink: #14110e; --soft: #5d5348; --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5); --code-bg: #14110e; --code-fg: #efe4d6; --code-dim: #a3978a;
+  --pass: #1f6b3a; --block: #a32a1c; --mark: #f2c14e;
+  --code-hl: rgba(242, 193, 78, 0.16); --code-del: #f08a7a;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --pass: #6fcf8f; --block: #f08a7a; --mark: #d4a72c; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --pass: #6fcf8f; --block: #f08a7a; --mark: #d4a72c; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+  padding-top: calc(16px + 1.6em);
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+h3 { font-size: 18px; font-weight: 900; margin: 8px 0 0; }
+p { margin: 0; }
+a { color: inherit; text-underline-offset: 3px; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: normal; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; overflow-wrap: normal; }
+pre .dim { color: var(--code-dim); }
+pre mark { background: var(--mark); color: #14110e; border-radius: 3px; padding: 0 2px; }
+/* 整行標記：換行寫在 span 裡面，結束標籤放在下一行開頭，不然每個標記行後面會多一行空白 */
+pre .hl { display: block; margin: 0 -20px; padding: 0 20px; background: var(--code-hl); }
+pre .del { display: block; color: var(--code-del); text-decoration: line-through; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 主題：自動／淺／深 */
+.theme { position: absolute; top: 8px; right: max(8px, env(safe-area-inset-right, 0px)); display: flex; gap: 4px; }
+.theme button { font: inherit; font-size: 13px; font-weight: 700; line-height: 1.4; padding: 3px 10px; border-radius: 999px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; }
+.theme button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.theme button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+
+/* 開頭的數字條 */
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar { display: grid; grid-template-columns: 9em 1fr; gap: 12px; align-items: center; font-size: 14px; }
+.bar span { display: block; min-width: max-content; height: 26px; background: var(--ink); border-radius: 6px; color: var(--paper); font-family: var(--font-code); font-size: 12.5px; line-height: 26px; padding-left: 8px; white-space: nowrap; overflow: hidden; }
+@media (max-width: 480px) { .bar { grid-template-columns: 1fr; gap: 2px; } }
+
+/* 小實驗：幾組選項按鈕，一條由上往下的步驟，最後一格結果 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button { font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.opts button:disabled { opacity: 0.45; cursor: default; }
+.flow { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.flow li { display: grid; grid-template-columns: 5.5em 1fr; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 15px; line-height: 1.6; }
+.flow li b { font-weight: 900; }
+.flow li.stop { border-color: var(--block); }
+@media (max-width: 480px) { .flow li { grid-template-columns: 1fr; gap: 0; } }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); }
+
+/* 重點框、錯對對照 */
+.goal { border: 2px solid var(--ink); border-radius: 14px; padding: 14px 16px; font-weight: 700; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair > div { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; font-size: 15px; line-height: 1.7; }
+.pair h3 { margin: 0 0 4px; font-size: 16px; }
+.pair .bad h3 { color: var(--block); }
+.pair .good h3 { color: var(--pass); }
+@media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono, span.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+
+/* 即時讀數：左邊名稱、右邊值 */
+.readout { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--panel); }
+.readout dt { color: var(--soft); }
+.readout dd { margin: 0; font-family: var(--font-code); font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.readout .pass { color: var(--pass); font-weight: 700; }
+.readout .block { color: var(--block); font-weight: 700; }
+.btn { font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; border-radius: 999px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.src { font-size: 13px; color: var(--soft); }
+
+/* 時間軸：0 到 8 秒 */
+.tl { display: grid; grid-template-columns: 4.6em 1fr; gap: 6px 10px; font-size: 13px; align-items: center; }
+.tl .name { color: var(--soft); text-align: right; line-height: 1.3; }
+.tl .track { position: relative; height: 26px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); }
+.tl .track::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: var(--load, 0); width: 0; border-left: 3px solid var(--block); display: var(--show-load, none); }
+.tl .seg { position: absolute; top: 4px; bottom: 4px; border-radius: 4px; background: var(--ink); }
+.tl .seg.img { background: var(--soft); }
+.tl .seg.open { background: repeating-linear-gradient(90deg, var(--soft) 0 3px, transparent 3px 9px); }
+.tl .seg.lazy { background: transparent; border: 2px dashed var(--soft); }
+.tl .seg.ad { background: var(--mark); }
+.tl .scale { position: relative; height: 18px; }
+.tl .scale span { position: absolute; white-space: nowrap; transform: translateX(-50%); font-family: var(--font-code); font-size: 11px; color: var(--soft); }
+.tl .scale span:first-child { transform: none; }
+.tl .scale span:last-child { transform: translateX(-100%); }
+.tl .marks { position: relative; height: 16px; }
+.tl .loadtag { position: absolute; top: 0; transform: translateX(-50%); font-family: var(--font-code); font-size: 11px; font-weight: 700; color: var(--block); white-space: nowrap; }
+.tl .loadtag.end { transform: translateX(-100%); }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--soft); }
+.key i { display: inline-block; width: 18px; height: 10px; border-radius: 3px; vertical-align: middle; margin-right: 6px; }
+.key .k-page { background: var(--ink); }
+.key .k-ad { background: var(--mark); }
+.key .k-load { width: 0; height: 14px; border-left: 3px solid var(--block); border-radius: 0; }
+.runs { width: 100%; }
+</style>
+</head>
+<body>
+<div class="theme" role="group" aria-label="主題">
+  <button type="button" data-t="auto" aria-pressed="true">自動</button>
+  <button type="button" data-t="light" aria-pressed="false">淺</button>
+  <button type="button" data-t="dark" aria-pressed="false">深</button>
+</div>
+<main>
+  <section>
+    <h1>整頁載完要 2.8 秒，一半在等廣告：async 的程式也會拖住 load</h1>
+    <p class="lead">allbox 幾乎每一頁都有 Google AdSense 的廣告程式，原本照 AdSense 給的程式碼放在 <code>&lt;head&gt;</code>，加了 <code>async</code>。<code>async</code> 讓瀏覽器不用停下來等它下載，畫面通常照樣先出來；可是在模擬的手機上，commit 記錄的整頁載完要 2.8 秒，把廣告擋掉只要 1.3 秒。</p>
+    <p>12 月 23 日的改法，是等 load 事件之後才把廣告程式放進頁面；兩個小時後，又補了一個 3 秒的保底。這兩個 commit 當天晚上 8 點左右部署到 allbox.cc。</p>
+    <p class="soft">拆三件事：<code>async</code> 到底不擋什麼、擋什麼；為什麼等 load 之後再放就好；load 永遠不來的頁面怎麼辦，保底為什麼要寫成 <code>() =&gt; go()</code>。</p>
+    <div class="bars" role="group" aria-label="/symbols/bracket 整頁載完的時間">
+      <div class="bar"><b>廣告寫在 head</b><span style="width:100%">2,753 ms</span></div>
+      <div class="bar"><b>load 之後才放</b><span style="width:48%">1,315 ms</span></div>
+    </div>
+    <p class="soft">allbox 的 /symbols/bracket，模擬手機：CPU 慢 4 倍、下載 1.6 Mbps。數字取自 commit 訊息，它寫的是「整頁載完」的時間；當時量的程式沒有放進 repo，方法沒有留下來。下面我們用 load 事件結束的時間（Navigation Timing 的 <code>loadEventEnd</code>）重測了一次。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次：load 什麼時候來</h2>
+    <p>選廣告程式什麼時候放進來，再選這一頁有沒有東西卡住，看紅線（load 事件）落在哪裡。</p>
+    <div class="lab">
+      <div class="ctl"><b>廣告程式</b>
+        <div class="opts" data-group="mode" role="group" aria-label="廣告程式">
+          <button type="button" data-v="head" aria-pressed="true">寫在 head 裡（async）</button>
+          <button type="button" data-v="load" aria-pressed="false">load 之後才放</button>
+          <button type="button" data-v="fixed" aria-pressed="false">load 或 3 秒計時器，先到先放</button>
+        </div>
+      </div>
+      <div class="ctl"><b>這一頁</b>
+        <div class="opts" data-group="page" role="group" aria-label="這一頁">
+          <button type="button" data-v="normal" aria-pressed="true">正常</button>
+          <button type="button" data-v="slow" aria-pressed="false">一張圖 5 秒才到</button>
+          <button type="button" data-v="never" aria-pressed="false">一張圖永遠載不完</button>
+          <button type="button" data-v="lazy" aria-pressed="false">那張圖是 lazy</button>
+        </div>
+      </div>
+      <div class="tl" id="tl" aria-hidden="true">
+        <span></span><div class="marks" id="marks"></div>
+        <span class="name">秒</span><div class="scale" id="scale"></div>
+        <span class="name">頁面自己</span><div class="track" id="t-page"></div>
+        <span class="name">一張圖</span><div class="track" id="t-img"></div>
+        <span class="name">廣告</span><div class="track" id="t-ad"></div>
+      </div>
+      <div class="key"><span><i class="k-page"></i>HTML、CSS、JS</span><span><i class="k-ad"></i>廣告：loader、第二支程式、iframe</span><span><i class="k-load"></i>load 事件</span></div>
+      <dl class="readout" id="readout" aria-live="polite" aria-atomic="true"></dl>
+      <div class="verdict" id="verdict" role="status"></div>
+    </div>
+    <p class="soft">這是照規格的規則算的模型，不會連到任何廣告。時間照一個小測試頁在模擬手機上量到的中位數：頁面自己 0.6 秒，廣告一整串約 2.5 秒。有實測過的組合，底下會寫實測值。規則是：<b>規格裡會拖住 load 的東西（script、不是 lazy 的圖和 iframe、樣式表，第一節會列出來），只要在 load 之前開始，load 就要等它；load 之後才開始的，不用等。</b>lazy 的圖不在名單上，所以不算。</p>
+  </section>
+
+  <section>
+    <h2>一、async 不用等下載，可是 load 要等它</h2>
+    <p><code>async</code> 的意思是：下載的時候不要停下來等，下載完就馬上執行，可能在 HTML 解析到一半時插進來。所以瀏覽器不用等它下載，畫面通常照樣先出來；不過執行的那一下還是會占住主執行緒，下載時也會跟別的檔案搶頻寬。它最大的影響，在 load。</p>
+    <p>load 事件是另一回事。HTML 規格寫的是，文件解析完以後，瀏覽器要一直等，等到沒有任何東西拖住 load 事件，才發出 load：</p>
+    <blockquote>Spin the event loop until there is nothing that delays the load event in the Document.</blockquote>
+    <p>會拖住 load 的東西，規格寫在各個元素的段落裡，跟這篇有關的是：</p>
+    <ul>
+      <li>有 <code>src</code> 的 script，從開始下載到執行完。寫在 HTML 裡的 <code>async</code> 算，用程式插進來的也算。</li>
+      <li>不是 lazy 的圖片，到下載完。</li>
+      <li>不是 lazy 的 iframe，到它裡面的文件也載完。</li>
+      <li>樣式表。</li>
+    </ul>
+    <p>AdSense 的程式不是一支。head 裡那一支叫 loader（載入器），它執行之後，還會再載入下一支程式（它的程式碼裡組出了下一支的網址），廣告本身則放在 iframe 裡。重測的時候，我們用三段假的代替：loader、第二支程式、iframe。這三段都在 load 之前開始，load 就等整串跑完：7 次裡，load 每一次都落在假廣告 iframe 載完的同一毫秒。</p>
+    <p>load 晚了會怎樣？瀏覽器分頁上的載入圖示通常轉得更久；很多「等頁面載完再做」的程式也是等 load。allbox 自己就有：同一天上午的另一個 commit，把 PDF 工具頁改成使用者還沒操作時，等 load 之後才先下載處理 PDF 的程式。廣告還寫在 head 的話，這件事要到 3.2 秒以後才開始；廣告改到 load 之後，是 1.0 秒。這兩個改動也在同一天晚上上線了。load 不是 Core Web Vitals（Google 評網頁速度的那幾個指標）的一項，但它擋住的事是真的。</p>
+  </section>
+
+  <section>
+    <h2>二、等 load 之後，才把廣告程式放進來</h2>
+    <p>原本的寫法，是 AdSense 給的那一行，放在頁面的 <code>&lt;head&gt;</code>：</p>
+<pre><code><span class="dim">// src/render/layout.js，改之前</span>
+&lt;script <mark>async</mark> src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE}" crossorigin="anonymous"&gt;&lt;/script&gt;</code></pre>
+    <p>改成一段小程式：等 load 來了，才做出 script 元素放進去。原本是寫成一行的，這裡排過版：</p>
+<pre><code><span class="dim">// 12:41 的版本</span>
+&lt;meta name="google-adsense-account" content="${ADSENSE}"&gt;
+&lt;script&gt;
+<span class="hl">addEventListener('load', () =&gt; {
+</span>  const s = document.createElement('script');
+  s.async = true;
+  s.crossOrigin = 'anonymous';
+  s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE}';
+  document.head.append(s);
+<span class="hl">}, { once: true });
+</span>&lt;/script&gt;</code></pre>
+    <p>這裡有兩個細節。第一，寫在 HTML 裡的 script 網址，HTML 一到瀏覽器就會去抓，我們量到 0.18 秒就開始。寫在 JavaScript 字串裡的網址，要等程式跑到、做出 script 元素才抓。這裡要的就是這個「晚」。</p>
+    <p>第二，HTML 裡不再有那行載入廣告程式的 script 標籤，另外放一個 <code>google-adsense-account</code> 的 meta，讓 Google 還認得這是誰的網站。這是 AdSense 說明裡列出的另一種連結網站的方法。</p>
+    <p>commit 記錄的結果：/symbols/bracket 從 2,753 ms 變 1,315 ms，/hanzi/cen-5c91 從 2,671 ms 變 1,202 ms，commit 說跟把廣告整個擋掉一樣。我們重測，改之後比不放廣告慢 0.1 秒左右（1,341 對 1,225 ms、1,216 對 1,140 ms）。</p>
+    <div class="goal">別人的程式，等 load 之後再請進來。</div>
+  </section>
+
+  <section>
+    <h2>三、load 永遠不來，廣告也永遠不來</h2>
+    <p>12:41 的版本只等 load。同一天下午，另一個模型審中午的效能 commit，抓到一個洞，commit 這樣記：頁面被一張很慢的圖拖住，廣告就跟著等；看幾秒就走的人，一個廣告都看不到。推到底，load 要是永遠不來，廣告也永遠不來。在上面的模型選「load 之後才放」加「一張圖永遠載不完」就是這個情況。</p>
+    <p>14:50 的修正：等 load，同時設一個 3 秒的計時器，哪個先到就用哪個。計時器說的 3 秒是「至少 3 秒」：主執行緒在忙、分頁在背景，都會讓它更晚響；Firefox 在頁面載入期間還會把計時器往後延。</p>
+<pre><code><span class="dim">// 14:50 的版本（排過版）</span>
+{
+  let go = () =&gt; {
+<span class="hl">    go = () =&gt; {};
+</span>    const s = document.createElement('script');
+    s.async = true;
+    s.crossOrigin = 'anonymous';
+    s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE}';
+    document.head.append(s);
+  };
+<span class="hl">  addEventListener('load', () =&gt; go(), { once: true });
+  setTimeout(() =&gt; go(), 3000);
+</span>}</code></pre>
+    <p>兩個出口，只能走一次。做法是 <code>go</code> 第一次被呼叫，就把自己換成一個空函式，再去放廣告程式。</p>
+    <p>這招成立，靠的是兩邊都寫 <code>() =&gt; go()</code>：它每次被呼叫，才去讀 <code>go</code> 這個變數現在是什麼。如果直接把 <code>go</code> 傳進去，<code>addEventListener</code> 和 <code>setTimeout</code> 拿到的是原本那個函式，變數後來換掉也跟它們無關，第二個出口照樣會再放一次。下面這個實驗跑的就是這兩種寫法，只把「放廣告程式」換成記一筆，時間縮成五分之一：</p>
+    <div class="lab">
+      <div class="ctl"><b>load 什麼時候來</b>
+        <div class="opts" data-group="when" role="group" aria-label="load 什麼時候來">
+          <button type="button" data-v="1" aria-pressed="true">1 秒（正常的頁面）</button>
+          <button type="button" data-v="5" aria-pressed="false">5 秒（有東西卡住）</button>
+          <button type="button" data-v="never" aria-pressed="false">永遠不來</button>
+        </div>
+      </div>
+      <div><button type="button" class="btn" id="run">兩種寫法各跑一次</button></div>
+      <div class="tablewrap"><table class="runs">
+        <thead><tr><th>寫法</th><th>放了幾次</th><th>什麼時候</th></tr></thead>
+        <tbody id="runs"><tr><td colspan="3">按上面的按鈕</td></tr></tbody>
+      </table></div>
+      <p class="soft" id="run-status" role="status"></p>
+    </div>
+    <p>外面那對大括號，commit 沒寫為什麼，我們的讀法是：沒有大括號的話，<code>let go</code> 會放進所有一般 script 共用的那一層，別的 script 再宣告一次 <code>let go</code> 就會丟 SyntaxError。包起來，<code>go</code> 就只活在這一塊裡。</p>
+    <div class="goal">等某件事才做的程式，要留一個不會永遠等下去的出口；兩個出口，只能走一次。</div>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>用 Playwright 開 Chromium 145，模擬手機：390×844、CPU 慢 4 倍、延遲 150 ms、下載 1.6 Mbps、上傳 750 kbps；量 Navigation Timing 的 <code>loadEventEnd</code>，取 5 到 7 次的中位數。測試不該真的去要廣告，所以廣告的網址換成本機的假服務，對外的網址全部解析不到：第一支做成 59 KB，跟我們抓到的真 loader 壓縮後一樣大。程式註解寫 loader 大約 300 KB，沒說怎麼算的，我們讓三段加起來約 300 KB。</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>檢查</th><th>改之前</th><th>改之後</th></tr></thead>
+      <tbody>
+        <tr><td>commit 記錄的整頁載完（/symbols/bracket 和 /hanzi/cen-5c91）</td><td><span class="block mono">2,753、2,671 ms</span></td><td><span class="pass mono">1,315、1,202 ms</span></td></tr>
+        <tr><td>我們重測同兩頁（不放廣告是 <span class="mono">1,225、1,140 ms</span>）</td><td><span class="block mono">3,627、3,434 ms</span></td><td><span class="pass mono">1,341、1,216 ms</span></td></tr>
+        <tr><td>load 跟廣告 iframe 載完的時間</td><td><span class="block">每次都同一毫秒</span></td><td><span class="pass">load 不再等廣告</span></td></tr>
+        <tr><td>第一次畫面（FCP），同兩頁，檔案沒壓縮</td><td><span class="mono">1,596、1,440 ms</span></td><td><span class="mono">1,336、1,212 ms</span><br>改用 gzip 再量一輪，前後只差 8～44 ms</td></tr>
+        <tr><td>PDF 合併頁：自己的預先下載什麼時候開始</td><td><span class="block mono">3.2～3.4 秒</span></td><td><span class="pass mono">1.0～1.1 秒</span></td></tr>
+        <tr><td>load 永遠不來的頁面：廣告程式（改之前指 12:41 的版本）</td><td><span class="block">8 秒內 0 次</span></td><td><span class="pass">3.3～3.4 秒抓 1 次</span><br>不限速時 Chromium 和 WebKit 27.2 都是 3.0 秒</td></tr>
+        <tr><td>正常的頁面：假 loader 被請求幾次（在伺服器那端數；左邊是沒上線過的對照寫法）</td><td><span class="block">直接傳 <code>go</code>：2 次</span></td><td><span class="pass"><code>() =&gt; go()</code>：1 次</span></td></tr>
+        <tr><td><code>node --test test/adsense.test.js</code></td><td></td><td><span class="pass">6 條全過</span><br>它檢查的是產生出來的 HTML 字串，時序另外用瀏覽器量</td></tr>
+      </tbody>
+    </table></div>
+    <p class="soft">「改之前」的數字跟這條假的廣告鏈有關，真的 AdSense 可能更長或更短。「改之後」這兩頁都是 load 先來、廣告之後才開始，所以跟假廣告鏈無關，大約就是不放廣告的時間；絕對數字會隨壓縮和機器變，另一輪用 gzip 量是 0.90～1.03 秒。FCP 的差別只在檔案沒壓縮時出現，正式站有壓縮，所以不算進廣告的帳。還有一個量測時踩到的坑：在限速的無頭瀏覽器（headless Chromium）裡，頁面沒事做的時候，單獨一個計時器會比設定的時間晚 0.8～3.4 秒才觸發，加了一個每 100 ms 跑一次的空計時器之後，延遲才縮小。這是模擬限速造成的，不代表真的手機；表裡保底的時間是在這個設定下量的。</p>
+  </section>
+
+  <section>
+    <h2>代價，還有為什麼不用別的寫法</h2>
+    <ul>
+      <li><b>廣告晚一點出來。</b> 正常的頁面，廣告 iframe 載完的時間會晚一點：用假的廣告鏈量，晚了零點幾秒，看設定而定。真的 AdSense 晚多少、對收入有沒有影響，未知。</li>
+      <li><b>3 秒的保底不是萬靈丹。</b> 卡住的頁面，不到 3 秒就走的人還是看不到廣告。load 超過 3 秒才來的頁面，保底會在 load 之前就把廣告放進來；廣告那一串要是比頁面自己還晚載完，load 反而要等它。我們的模擬裡，一張 5 秒才到的圖，load 從 5.2 秒變 5.7 秒，廣告早了 2 秒。</li>
+      <li><b>那張卡住的圖，在 allbox 現在的 HTML 裡不會出現，別的東西還是會。</b> allbox 的 HTML 裡，有網址的圖片全部是 lazy，lazy 的圖不拖 load（上面的模型選「那張圖是 lazy」就看得到）。可是樣式表、字型、寫在 HTML 裡的 script、程式後來才做出來的圖，網路卡住的時候都可能拖住 load。</li>
+      <li><b>維持寫在 head。</b> commit 記的整頁載完晚了約 1.4 秒；用我們的假廣告鏈重測，load 晚了約 2.2～2.3 秒。自己等 load 的工作，全部跟著被拖住。</li>
+      <li><b>改成 defer。</b> defer 的程式要在 <code>DOMContentLoaded</code>（HTML 解析完就發出的事件）之前跑完，load 一樣要等它，還多擋了 <code>DOMContentLoaded</code>。</li>
+      <li><b>等廣告位捲進畫面才載。</b> allbox 的頁面上沒有固定的廣告位，廣告放哪裡由 AdSense 自己決定，沒有東西可以等。</li>
+    </ul>
+    <p>記一句話就好：<b><code>async</code> 只保證不用等它下載，沒保證不擋 load。</b></p>
+  </section>
+
+  <section>
+    <h2>資料來源</h2>
+    <ul class="src">
+      <li><a href="https://html.spec.whatwg.org/multipage/parsing.html#the-end" rel="noopener">HTML 規格：The end（解析完之後等什麼）</a></li>
+      <li><a href="https://html.spec.whatwg.org/multipage/scripting.html#concept-script-delay-load" rel="noopener">HTML 規格：script 拖住 load 事件</a></li>
+      <li><a href="https://html.spec.whatwg.org/multipage/images.html#update-the-image-data" rel="noopener">HTML 規格：圖片什麼時候拖住 load（lazy 不算）</a></li>
+      <li><a href="https://html.spec.whatwg.org/multipage/iframe-embed-object.html#potentially-delays-the-load-event" rel="noopener">HTML 規格：iframe 拖住 load 事件</a></li>
+      <li><a href="https://html.spec.whatwg.org/multipage/semantics.html#fetching-and-processing-a-resource-from-a-link-element" rel="noopener">HTML 規格：樣式表拖住 load 事件</a></li>
+      <li><a href="https://html.spec.whatwg.org/multipage/scripting.html#attr-script-async" rel="noopener">HTML 規格：async 的 script 下載完就執行</a></li>
+      <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/setTimeout#deferral_of_timeouts_during_pageload" rel="noopener">MDN：setTimeout（Firefox 在頁面載入期間延後計時器）</a></li>
+      <li><a href="https://support.google.com/adsense/answer/7584263" rel="noopener">AdSense 說明：把網站連結到 AdSense（meta 標記）</a></li>
+    </ul>
+  </section>
+</main>
+<script>
+(() => {
+  const root = document.documentElement;
+  const themeButtons = document.querySelectorAll('.theme button');
+  themeButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.t === 'auto') root.removeAttribute('data-theme');
+      else root.setAttribute('data-theme', button.dataset.t);
+      themeButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+    });
+  });
+
+  // 模型的時間（秒）：一個小測試頁在模擬手機上量到的中位數
+  const T = { page: 0.6, headStart: 0.18, script: 0.19, chainHead: 2.6, chain: 2.5, fallback: 3, slowImg: 5.2, axis: 8 };
+  const MEASURED = {
+    'head-normal': 'load 2,810 ms，廣告 2,810 ms（7 次中位數）',
+    'load-normal': 'load 599 ms，廣告 3,052 ms（7 次中位數）',
+    'fixed-normal': 'load 603 ms，廣告 3,057 ms（7 次中位數）',
+    'head-never': '廣告程式 0.18 秒開始抓，load 一直沒來（3 次）',
+    'load-never': '8 秒內廣告程式一次都沒抓，load 一直沒來（3 次）',
+    'fixed-never': '廣告程式 3.3～3.4 秒開始抓，約 5.8 秒好，load 一直沒來（4 次）',
+    'load-slow': 'load 5,224 ms，廣告 7,742 ms（3 次）',
+    'fixed-slow': '廣告程式 3,218 ms 開始抓，load 和廣告都在 5,727 ms（3 次）',
+    'fixed-lazy': 'load 593～648 ms（2 次）',
+  };
+
+  const model = (mode, kind) => {
+    const img = kind === 'slow' ? T.slowImg : kind === 'normal' ? T.page : Infinity;
+    const base = kind === 'lazy' ? T.page : Math.max(T.page, img);
+    if (mode === 'head') {
+      const adEnd = T.headStart + T.chainHead;
+      return { img, req: T.headStart, adEnd, load: Math.max(base, adEnd) };
+    }
+    if (mode === 'load') return { img, req: base, adEnd: base + T.chain, load: base };
+    const fallback = T.script + T.fallback;
+    if (base <= fallback) return { img, req: base, adEnd: base + T.chain, load: base };
+    const adEnd = fallback + T.chain;
+    return { img, req: fallback, adEnd, load: Math.max(base, adEnd) };
+  };
+
+  const pct = (t) => `${(Math.min(t, T.axis) / T.axis) * 100}%`;
+  const sec = (t) => `${t.toFixed(1)} 秒`;
+  const seg = (cls, from, to) => {
+    const i = document.createElement('i');
+    i.className = `seg ${cls}`;
+    i.style.left = pct(from);
+    i.style.width = `calc(${pct(to)} - ${pct(from)})`;
+    return i;
+  };
+  const pair = (dt, dd, cls) => {
+    const a = document.createElement('dt');
+    a.textContent = dt;
+    const b = document.createElement('dd');
+    b.textContent = dd;
+    if (cls) b.className = cls;
+    return [a, b];
+  };
+
+  const scale = document.getElementById('scale');
+  scale.replaceChildren(...Array.from({ length: T.axis + 1 }, (_, s) => {
+    const span = document.createElement('span');
+    span.style.left = pct(s);
+    span.textContent = String(s);
+    return span;
+  }));
+
+  const tracks = { page: document.getElementById('t-page'), img: document.getElementById('t-img'), ad: document.getElementById('t-ad') };
+  const readout = document.getElementById('readout');
+  const verdict = document.getElementById('verdict');
+  const marks = document.getElementById('marks');
+  let state = { mode: 'head', page: 'normal', when: '1' };
+
+  const VERDICTS = {
+    'head-normal': ['block', 'load 要等整串廣告'],
+    'head-slow': ['', 'load 被那張圖拖到 5.2 秒，廣告倒是早就好了'],
+    'head-never': ['block', 'load 一直沒來；廣告照樣有'],
+    'load-never': ['block', 'load 一直沒來，廣告也一直沒來'],
+    'load-slow': ['', 'load 等那張圖，廣告等 load，排在最後'],
+    'fixed-never': ['pass', 'load 一直沒來，3 秒的保底把廣告放進來了'],
+    'fixed-slow': ['', '保底先放了廣告，load 反而要多等它'],
+  };
+
+  const render = () => {
+    const { mode, page } = state;
+    const m = model(mode, page);
+    const loadKnown = Number.isFinite(m.load);
+    Object.values(tracks).forEach((track) => {
+      track.style.setProperty('--load', pct(loadKnown ? m.load : 0));
+      track.style.setProperty('--show-load', loadKnown ? 'block' : 'none');
+    });
+    tracks.page.replaceChildren(seg('page', 0, T.page));
+    const imgCls = page === 'lazy' ? 'lazy' : Number.isFinite(m.img) ? 'img' : 'open';
+    tracks.img.replaceChildren(seg(imgCls, 0.2, Number.isFinite(m.img) ? m.img : T.axis));
+    tracks.ad.replaceChildren(...(Number.isFinite(m.req) ? [seg('ad', m.req, m.adEnd)] : []));
+    const tag = document.createElement('span');
+    tag.className = `loadtag${!loadKnown || m.load > T.axis - 0.8 ? ' end' : ''}`;
+    tag.style.left = loadKnown ? pct(m.load) : '100%';
+    tag.textContent = loadKnown ? `load ${sec(m.load)}` : 'load 一直沒來';
+    marks.replaceChildren(tag);
+
+    const key = `${mode}-${page}`;
+    readout.replaceChildren(
+      ...pair('load 事件', loadKnown ? sec(m.load) : '一直沒來', loadKnown && m.load < 1 ? 'pass' : 'block'),
+      ...pair('開始抓廣告', Number.isFinite(m.req) ? sec(m.req) : '一直沒抓', Number.isFinite(m.req) ? '' : 'block'),
+      ...pair('廣告好了', Number.isFinite(m.adEnd) ? sec(m.adEnd) : '沒有廣告'),
+      ...pair('實測', MEASURED[key] || '這個組合沒實測，照規則推'),
+    );
+
+    const [cls, text] = VERDICTS[page === 'lazy' ? `${mode}-normal` : key] || ['pass', 'load 不等廣告，0.6 秒就來了'];
+    verdict.className = `verdict ${cls}`;
+    const note = document.createElement('small');
+    note.textContent = page === 'lazy'
+      ? 'lazy 的圖不拖 load，就算它永遠載不完。'
+      : m.req < m.load ? '廣告在 load 之前就開始了，load 要等它跑完。' : '廣告在 load 之後才開始，load 不用等它。';
+    if (!Number.isFinite(m.req)) note.textContent = 'load 不來，等 load 的程式就永遠不會跑。';
+    else if (!loadKnown) note.textContent = mode === 'head' ? '那張圖讓 load 永遠不來；廣告本來就不等 load，照樣出來。' : '那張圖讓 load 永遠不來；3 秒的計時器一響，保底就把廣告放進來。';
+    verdict.replaceChildren(document.createTextNode(text), note);
+  };
+
+  // 兩種寫法各跑一次：同樣的程式，只把「放廣告程式」換成記一筆，時間縮成五分之一
+  const runs = document.getElementById('runs');
+  const runButton = document.getElementById('run');
+  const SCALE = 5;
+  const tryBoth = (when) => {
+    const start = performance.now();
+    const log = { arrow: [], bare: [] };
+    Object.keys(log).forEach((kind) => {
+      const page = new EventTarget();
+      const inject = () => log[kind].push((performance.now() - start) * SCALE / 1000);
+      let go = () => { go = () => {}; inject(); };
+      if (kind === 'arrow') {
+        page.addEventListener('load', () => go(), { once: true });
+        setTimeout(() => go(), 3000 / SCALE);
+      } else {
+        page.addEventListener('load', go, { once: true });
+        setTimeout(go, 3000 / SCALE);
+      }
+      if (when !== 'never') setTimeout(() => page.dispatchEvent(new Event('load')), Number(when) * 1000 / SCALE);
+    });
+    return new Promise((done) => setTimeout(() => done(log), 1300));
+  };
+  const cell = (text, cls) => {
+    const td = document.createElement('td');
+    if (cls) {
+      const span = document.createElement('span');
+      span.className = cls;
+      span.textContent = text;
+      td.append(span);
+    } else {
+      td.textContent = text;
+    }
+    return td;
+  };
+  const codeCell = (text) => {
+    const td = document.createElement('td');
+    const code = document.createElement('code');
+    code.textContent = text;
+    td.append(code);
+    return td;
+  };
+  const whenButtons = document.querySelectorAll('[data-group="when"] button');
+  const runStatus = document.getElementById('run-status');
+  const WHEN_TEXT = { 1: 'load 在 1 秒來', 5: 'load 在 5 秒來', never: 'load 永遠不來' };
+  const clearRuns = () => {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 3;
+    td.textContent = '按上面的按鈕';
+    tr.append(td);
+    runs.replaceChildren(tr);
+    runStatus.textContent = '';
+  };
+  runButton.addEventListener('click', async () => {
+    const when = state.when;
+    const hadFocus = document.activeElement === runButton;
+    runButton.disabled = true;
+    whenButtons.forEach((b) => { b.disabled = true; });
+    runStatus.textContent = `跑一次：${WHEN_TEXT[when]}，計時器 3 秒…`;
+    const log = await tryBoth(when);
+    runs.replaceChildren(...[['arrow', '() => go()'], ['bare', 'go']].map(([kind, label]) => {
+      const tr = document.createElement('tr');
+      const times = log[kind];
+      tr.append(
+        codeCell(label),
+        cell(`${times.length} 次`, times.length === 1 ? 'pass' : 'block'),
+        cell(times.map((t) => `${t.toFixed(1)} 秒`).join('、') || '—'),
+      );
+      return tr;
+    }));
+    runStatus.textContent = `這一次：${WHEN_TEXT[when]}，計時器 3 秒。() => go() 放了 ${log.arrow.length} 次，go 放了 ${log.bare.length} 次。`;
+    runButton.disabled = false;
+    whenButtons.forEach((b) => { b.disabled = false; });
+    if (hadFocus) runButton.focus();
+  });
+
+  document.querySelectorAll('.lab .opts').forEach((group) => {
+    group.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      group.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      state = { ...state, [group.dataset.group]: button.dataset.v };
+      if (group.dataset.group === 'when') clearRuns();
+      else render();
+    });
+  });
+  render();
+})();
+</script>
+</body>
+</html>
