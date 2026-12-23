@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>改一章，不用重讀整本小說</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+a { color: inherit; text-underline-offset: 4px; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+code, pre { font-variant-ligatures: none; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b, .ctl > label { font-size: 13px; font-weight: 700; color: var(--soft); }
+.ctl input[type="range"] { width: 100%; margin: 0; accent-color: var(--ink); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible, input:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.rows { display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; flex-direction: column; gap: 4px; }
+.row .name { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 700; }
+.row .name span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { display: flex; height: 26px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; }
+.whole { background: var(--soft); }
+.read { background: var(--pass); }
+.merge { background: repeating-linear-gradient(135deg, var(--block) 0 6px, transparent 6px 9px); border-left: 1px solid var(--paper); }
+.key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; color: var(--soft); }
+.key > span::before { content: ""; display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+.key .k1::before { background: var(--pass); }
+.key .k2::before { background: repeating-linear-gradient(135deg, var(--block) 0 6px, transparent 6px 9px); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 620px) { .pair { grid-template-columns: 1fr; } }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; background: var(--panel); min-width: 0; }
+.card small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; }
+.card p { font-size: 15px; }
+.card b.big { font-size: 17px; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.short td { white-space: nowrap; }
+@media (max-width: 480px) { th, td { padding: 9px 7px; font-size: 14px; } }
+.pass { color: var(--pass); font-weight: 700; }
+.keep { display: inline-block; }
+.block { color: var(--block); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>改一章，不用重讀整本小說</h1>
+    <p class="lead">writty 是我寫小說用的小工具，會請 claude 讀稿子，記住誰是誰、哪條伏筆還沒收、上次停在哪。稿子天天在改，不能每次都整本重讀。所以每一章留一張筆記，改了哪一章就重寫哪一張，再把所有筆記合成一份。沒變就不重做，可是有四樣東西，變了程式也看不出來。</p>
+    <p>這篇拆三件事：為什麼一章一張、每次從頭合；省到的是哪一段，哪一段還會跟著書變長；程式怎麼判斷「沒變」，漏了哪四樣。</p>
+    <p class="soft">這個做法是 2026 年 12 月 14 日寫的。字數是拿 12 月 23 日的程式真的組出要送的字，再一個一個數的。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次：改一章要送出去多少字</h2>
+    <p>改了其中一章的一個字。拉一下書的長短，看兩種做法各要送多少字給 claude。</p>
+    <div class="lab">
+      <div class="ctl"><label for="n">這本書有 <span id="nOut"></span> 章</label><input type="range" id="n" min="1" max="200" step="1" value="50"></div>
+      <div class="ctl"><b>每章多長</b><div class="opts" role="group" aria-label="每章多長">
+        <button type="button" data-size="0">5,000 字，筆記 1,355 字</button>
+        <button type="button" data-size="1">200 字，筆記 643 字</button></div></div>
+      <div class="rows">
+        <div class="row"><div class="name"><span>整本重讀</span><span id="wholeOut"></span></div><div class="bar"><i class="whole" id="wholeBar"></i></div></div>
+        <div class="row"><div class="name"><span>一章一張筆記</span><span id="sentOut"></span></div><div class="bar"><i class="read" id="readBar"></i><i class="merge" id="mergeBar"></i></div></div>
+        <div class="key"><span class="k1">讀改過的那一章 <span id="readOut"></span></span><span class="k2">合併所有筆記 <span id="mergeOut"></span></span></div>
+      </div>
+      <p id="say" aria-live="polite"></p>
+    </div>
+    <p class="soft">兩種筆記長度都是真的請 claude 讀出來的。5,000 字那種讀的是《藥》和《儒林外史》第 44 回，筆記是 1,366 字和 1,345 字，括號、引號、欄位名都算。200 字那種是我的示範書，四張平均 643 字。其他字數用公式算，拿真的程式對過，一個字都不差。</p>
+  </section>
+
+  <section>
+    <h2>一、一章一張<span class="keep">筆記，</span>每次從頭合</h2>
+    <p>claude 讀完一章，會留下一張筆記：這章發生什麼、誰出場、埋了什麼、收了什麼、停在哪。筆記旁邊記著它是讀哪一版寫的：</p>
+    <pre><code><span class="dim">// server/memory.js，節錄</span>
+async function noteFor(chapter) {
+  const kept = readJson(noteFile(chapter.id), null);
+  <span class="hl">if (kept &amp;&amp; kept.hash === chapter.hash) return kept.note;</span>
+  const note = shapes.chapterNote(await ask('chapter', { title: chapter.title, content: chapter.content }));
+  writeJson(noteFile(chapter.id), { hash: chapter.hash, note });
+  return note;
+}</code></pre>
+    <p><code>hash</code> 是章名加內文算出來的指紋。指紋一樣，就是這一版讀過了，直接用原來的筆記。只動一個字，指紋就不一樣，那一章重讀，其他章不動。</p>
+    <p>筆記是一章一章的，我要看的是整本的。所以最後還有一步，把全部筆記交給 claude，整理成人物、還沒收的伏筆、上次停在哪。</p>
+    <p>這一步沒有把上次整理好的結論交給它，只給現在的筆記，還有書名、構想、大綱，和最後在寫的是哪一章。從頭合的好處是，<b>結論只跟這次交給它的東西有關，跟上次的結論無關。</b>拿掉一章，那一章的筆記就不在裡面，只在那一章出場的人也不會留著。合的時候整理錯的，下次合就不會帶著。</p>
+    <p>要是讀那一章的時候就讀錯了，那張筆記會一直用，要等那一章改過才會重讀。</p>
+    <p>代價是每次都要把所有筆記帶上，不管這次改了幾章。</p>
+  </section>
+
+  <section>
+    <h2>二、省到的是讀稿，合併還是會變大</h2>
+    <p>每章 5,000 字、一張筆記 1,355 字，改一章要送出去的字：</p>
+    <div class="tablewrap"><table class="short">
+      <thead><tr><th>書</th><th class="num">整本重讀</th><th class="num">讀那一章</th><th class="num">合併筆記</th><th class="num">合計占整本</th></tr></thead>
+      <tbody>
+        <tr><td>1 章</td><td class="num">5,885</td><td class="num">5,518</td><td class="num">2,240</td><td class="num"><span class="block">131.8%</span></td></tr>
+        <tr><td>10 章</td><td class="num">51,022</td><td class="num">5,518</td><td class="num">14,572</td><td class="num"><span class="pass">39.4%</span></td></tr>
+        <tr><td>50 章</td><td class="num">251,662</td><td class="num">5,518</td><td class="num">69,412</td><td class="num"><span class="pass">29.8%</span></td></tr>
+        <tr><td>200 章</td><td class="num">1,004,164</td><td class="num">5,518</td><td class="num">275,164</td><td class="num"><span class="pass">28.0%</span></td></tr>
+      </tbody></table></div>
+    <p class="soft">整本重讀那一欄是算的：把全部稿子放在筆記的位置去數，程式沒有真的這樣問過。</p>
+    <p>我在程式開頭的註解寫「改一章就是讀一章加合一次，不管書多長」。次數沒有錯，可是合的那一次會越來越大。第 4 章開始，合併就比重讀那一章還多字。200 章的時候，送出去的字有 98% 是合併。</p>
+    <p>字變多，等的時間不一定跟著變長。我編了 10 張和 100 張筆記各合一次，送出去的字差 9.5 倍，時間是 43 秒和 36 秒。看起來慢的是寫答案，不是讀筆記。真的長篇人物更多，答案可能更長，這個沒量過。</p>
+    <p>也有虧的時候。第一次每一章都要讀，最後再合一次，比整本一次讀完多三成七。章很短更不划算：我的示範書每章兩百字上下，筆記比稿子還長，改一章送出去的字反而是整本的兩倍多。</p>
+    <p>那為什麼不乾脆每次整本讀？短的書可以。每章 5,000 字的話，到了 10 章，每改一次就要送兩倍半的字，50 章是三倍多。再長就塞不下了：照《藥》和《儒林外史》那兩章量，一個字大約是 1.2 到 1.3 個 token，我用的 claude 一次最多讀一百萬個，寫到一百五、六十章，整本就塞不進去。</p>
+  </section>
+
+  <section>
+    <h2>三、怎麼知道<span class="keep">沒變，</span>我漏了四樣</h2>
+    <p>合一次要等十幾秒到四十幾秒，所以沒變就不要合。程式把「這次要合的東西」串成一長條，當作快取的鑰匙，跟上次的比，一樣就不動：</p>
+    <pre><code><span class="dim">// server/memory.js，節錄</span>
+<span class="dim">// chapters 只有寫了稿子或大綱的章，全空的不在裡面</span>
+const signatureOf = (chapters) =&gt; {
+  if (chapters.length === 0) return '';
+  const parts = chapters.map((chapter) =&gt;
+    `${chapter.id}:${hasText(chapter) ? chapter.hash : ''}:${chapter.planHash}`);
+  return [...parts, <span class="hl">`idea:${store.getBook().idea}`</span>].join('|');
+};</code></pre>
+    <p>內文、章名、大綱、順序、全書構想，都在裡面。聽起來夠了。可是要怎麼知道有沒有漏？</p>
+    <p>有一個不用靠想的辦法：<b>把改過的書複製一份，刪掉所有記憶，從零讀一次。</b>合併那一步送出去的字要是跟上次不一樣，就代表該重做。程式說不用，那就是漏了。</p>
+    <p>比的是送出去的字，不是 claude 的回答，回答每次都不太一樣。讀稿的 claude 也要換成替身，同一章每次都給一樣的筆記，不然怎麼比都不一樣。</p>
+    <p>這本小書有五章：第 1、3、4 章有稿子，第 2 章是空的，第 5 章只有大綱。上次讀完的時候，最後在寫的是第 4 章。選一種改動：</p>
+    <div class="lab">
+      <div class="ctl"><b>你改了什麼</b><div class="opts" id="changes" role="group" aria-label="你改了什麼"></div></div>
+      <div class="ctl"><b>拿什麼跟上次比</b><div class="opts" role="group" aria-label="拿什麼跟上次比">
+        <button type="button" data-key="now">現在的鑰匙</button>
+        <button type="button" data-key="full">補上漏的四樣</button></div></div>
+      <div class="pair" aria-live="polite">
+        <div class="card"><small>程式做的事</small><p id="did"></p></div>
+        <div class="card"><small>從零讀一次的話，合併那一步送出去的字</small><p id="should"></p></div>
+      </div>
+      <p id="verdict" aria-live="polite"></p>
+    </div>
+    <p>漏掉的四樣有一個共同點：書名、第幾章、最後在寫的是哪一章、只寫了大綱的那章的章名，合併的時候都會送出去，鑰匙裡卻沒有。打了字又刪掉，內文一個字都沒變，可是最後在寫的換成第 1 章了。鑰匙比起來一模一樣，合出來的那份就還是舊的，要等下次改到別的地方才會更新。</p>
+    <p>看得最清楚的是拿掉空的一章。四章的書，第 2 章還沒寫，我在瀏覽器裡把它拿掉。書剩三章，伏筆清單還是舊的號碼：</p>
+    <div class="pair">
+      <div class="card"><small>writty 的章節清單</small><p>01　捲門<br>02　登記簿<br>03　七分鐘</p></div>
+      <div class="card"><small>writty 記的伏筆</small><p>捲門裡的懷錶　第 1 章<br>登記簿裡的懷錶　<b class="block">第 3 章</b><br>七分鐘裡的懷錶　<b class="block">第 4 章</b></p></div>
+    </div>
+    <p>三章的書，哪來的第 4 章。旁邊還寫著「已讀到最新的稿子」，按重讀也沒有反應，因為它認為沒變。</p>
+    <p>這四樣是寫這篇的時候才找到的，現在的 writty 還是會漏。修法在另外一份程式上試過，把漏掉的四樣補進鑰匙就不漏了。<b>送出去的字裡有什麼，鑰匙裡就要有什麼。</b></p>
+    <p>也可以不要自己列。先看每一章的筆記還對不對得上，再把整段要送出去的字算成指紋，就不會漏。代價是每次看有沒有變，都要先把那段字組出來，200 章要開 203 個檔，現在只要開 3 個。</p>
+    <p>還有第五樣也不在裡面：問法。我把請 claude 讀稿的那段話改一行，舊筆記還是照用，要等每一章各自改過才會換新。<a href="/EverNote/w/plottr-final-cache-code-fingerprint/">拍吧那篇</a>遇過一樣的事，改了程式，舊的片子還是照用。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認書裡只漏了這四樣</h2>
+    <p>12 種改動各跑一次真的程式，只有 claude 換成替身，看它問了幾次，再跟從零讀的比：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>改了什麼</th><th class="num">讀幾章</th><th class="num">合併幾次</th><th>判斷</th></tr></thead>
+      <tbody>
+        <tr><td>改內文、改章名</td><td class="num">1</td><td class="num">1</td><td><span class="pass">對</span></td></tr>
+        <tr><td>改大綱、改全書構想、對調有稿子的兩章、拿掉有稿子的一章</td><td class="num">0</td><td class="num">1</td><td><span class="pass">對</span></td></tr>
+        <tr><td>什麼都沒改、最後面加一個空的章</td><td class="num">0</td><td class="num">0</td><td><span class="pass">對</span></td></tr>
+        <tr><td>改書名</td><td class="num">0</td><td class="num">0</td><td><span class="block">漏了</span></td></tr>
+        <tr><td>改只有大綱的那章的章名</td><td class="num">0</td><td class="num">0</td><td><span class="block">漏了</span></td></tr>
+        <tr><td>到別章打了字又刪掉</td><td class="num">0</td><td class="num">0</td><td><span class="block">漏了</span></td></tr>
+        <tr><td>拿掉前面空的那章</td><td class="num">0</td><td class="num">0</td><td><span class="block">漏了</span></td></tr>
+      </tbody></table></div>
+    <p>這 12 種是我想得到的。怕有想不到的，再讓程式亂改一本小書 6,000 次，每次都跟從零讀的比。該重做的有 3,379 次，漏了 1,263 次，原因全部是上面那四樣沒寫進鑰匙，沒有別的。補上以後，同樣的 6,000 次一次都沒漏。問法在這裡沒有動過，不算在內。改法倒不只表裡那四種，把空的一章換個位置也會漏，鑰匙裡少的還是「第幾章」。不該重做卻重做的，一次都沒有。</p>
+    <p class="soft">亂改的比例跟真的寫稿不一樣，這個數字只說明漏的是哪幾樣。小實驗是照同樣規則寫的縮小版，12 種改動、兩種鑰匙，24 格都對過。兩章對調目前畫面上還沒有按鈕，我是直接叫程式做的。</p>
+    <p>記一句話就好：<b>想知道快取鑰匙漏了什麼，就複製一份，從零做一次來比。</b></p>
+  </section>
+</main>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function comma(x) { return Math.round(x).toLocaleString('en-US'); }
+
+  // How many characters leave for claude. The fixed parts are the length of the real questions.
+  var READ_FIXED = 518, MERGE_FIXED = 871, TITLE = 3;
+  function digits(x) { return String(x).length; }
+  function mergeOf(chapters, each) {
+    var sum = 0;
+    for (var i = 1; i <= chapters; i += 1) sum += 9 + digits(i) + TITLE + each;
+    return MERGE_FIXED + digits(chapters) + sum + 2 * (chapters - 1);
+  }
+  function costs(chapters, chars, note) {
+    return { read: READ_FIXED + chars, merge: mergeOf(chapters, note), whole: mergeOf(chapters, chars) };
+  }
+
+  // Two lengths of chapter, each with the length of the notes a real claude made from chapters like that.
+  var SIZES = [{ chars: 5000, note: 1355 }, { chars: 200, note: 643 }];
+  var size = { n: 50, pair: 0 };
+  function drawCosts() {
+    var cost = costs(size.n, SIZES[size.pair].chars, SIZES[size.pair].note), sent = cost.read + cost.merge, most = Math.max(cost.whole, sent), share = sent / cost.whole;
+    $('nOut').textContent = size.n;
+    $('wholeOut').textContent = comma(cost.whole) + ' 字'; $('sentOut').textContent = comma(sent) + ' 字';
+    $('readOut').textContent = comma(cost.read); $('mergeOut').textContent = comma(cost.merge);
+    $('wholeBar').style.width = (cost.whole / most * 100) + '%';
+    $('readBar').style.width = (cost.read / most * 100) + '%';
+    $('mergeBar').style.width = (cost.merge / most * 100) + '%';
+    $('say').textContent = (share > 1 ? '這樣反而比整本重讀多，是 ' : '是整本重讀的 ') + (share * 100).toFixed(1) + '%。' +
+      (cost.merge > cost.read ? '合併占了其中的 ' + Math.round(cost.merge / sent * 100) + '%。' : '現在大部分還是花在讀那一章。');
+    document.querySelectorAll('[data-size]').forEach(function (b) { b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-size')) === size.pair)); });
+  }
+  $('n').addEventListener('input', function () { size = { n: Number($('n').value), pair: size.pair }; drawCosts(); });
+  document.querySelectorAll('[data-size]').forEach(function (b) { b.addEventListener('click', function () { size = { n: size.n, pair: Number(b.getAttribute('data-size')) }; drawCosts(); }); });
+  drawCosts();
+
+  // The small book, and the two keys: the one in the program, and that one with the four missing things put in.
+  var BOOK = {
+    title: '慢五分鐘', idea: '一間鐘錶行', last: 'c4',
+    chapters: [
+      { id: 'c1', title: '捲門', text: '甲', plan: '' }, { id: 'c2', title: '先空著', text: '', plan: '' },
+      { id: 'c3', title: '登記簿', text: '乙', plan: '' }, { id: 'c4', title: '七分鐘', text: '丙', plan: '' },
+      { id: 'c5', title: '恆', text: '', plan: '去醫院問外公' }
+    ]
+  };
+  function copy(book, change) { var next = {}; Object.keys(book).forEach(function (k) { next[k] = book[k]; }); Object.keys(change).forEach(function (k) { next[k] = change[k]; }); return next; }
+  function editChapter(book, id, change) { return copy(book, { chapters: book.chapters.map(function (c) { return c.id === id ? copy(c, change) : c; }) }); }
+  function without(book, id) { var left = book.chapters.filter(function (c) { return c.id !== id; }); return copy(book, { chapters: left, last: book.last === id ? null : book.last }); }
+  // Saving a chapter also makes it the last one written, as in the program.
+  function save(book, id, change) { return copy(editChapter(book, id, change), { last: id }); }
+
+  function tracked(book) { return book.chapters.filter(function (c) { return c.text || c.plan; }); }
+  function mark(c) { return c.title + '/' + c.text; }
+  function numberOf(book, id) { return book.chapters.findIndex(function (c) { return c.id === id; }) + 1; }
+  function lastWritten(book) {
+    var written = book.chapters.filter(function (c) { return c.text; });
+    return (written.filter(function (c) { return c.id === book.last; })[0] || written[written.length - 1]).id;
+  }
+  function signature(book, key) {
+    var more = key === 'full';
+    return tracked(book).map(function (c) { return c.id + ':' + (more ? numberOf(book, c.id) + ':' + c.title + ':' : '') + (c.text ? mark(c) : '') + ':' + c.plan; })
+      .concat('idea:' + book.idea, more ? 'title:' + book.title + '|last:' + lastWritten(book) : []).join('|');
+  }
+  // What the merge would be asked when everything is read from nothing: the judge.
+  function question(book) {
+    return JSON.stringify([book.title, book.idea,
+      book.chapters.filter(function (c) { return c.text; }).map(function (c) { return [numberOf(book, c.id), c.title, c.text]; }),
+      book.chapters.filter(function (c) { return c.plan; }).map(function (c) { return [numberOf(book, c.id), c.title, c.plan]; }),
+      numberOf(book, lastWritten(book))]);
+  }
+  function outcome(change, key) {
+    var after = change(BOOK), same = signature(after, key) === signature(BOOK, key);
+    var reads = same ? 0 : after.chapters.filter(function (c) { return c.text && !BOOK.chapters.some(function (b) { return b.id === c.id && mark(b) === mark(c); }); }).length;
+    return { reads: reads, merges: same ? 0 : 1, matters: question(after) !== question(BOOK) };
+  }
+
+  var CHANGES = [
+    ['什麼都沒改', function (b) { return b; }],
+    ['改第 1 章的內文', function (b) { return save(b, 'c1', { text: '甲，又一句' }); }],
+    ['改第 1 章的章名', function (b) { return save(b, 'c1', { title: '鐵捲門' }); }],
+    ['改第 5 章的大綱', function (b) { return save(b, 'c5', { plan: '去醫院，外公不說' }); }],
+    ['改全書構想', function (b) { return copy(b, { idea: '替人保管時間' }); }],
+    ['第 1、3 章對調', function (b) { var c = b.chapters; return copy(b, { chapters: [c[2], c[1], c[0], c[3], c[4]] }); }],
+    ['拿掉第 3 章', function (b) { return without(b, 'c3'); }],
+    ['最後面加一個空的章', function (b) { return copy(b, { chapters: b.chapters.concat({ id: 'c6', title: '新的一章', text: '', plan: '' }) }); }],
+    ['改書名', function (b) { return copy(b, { title: '慢七分鐘' }); }],
+    ['改第 5 章的章名', function (b) { return save(b, 'c5', { title: '醫院' }); }],
+    ['到第 1 章打了字又刪掉', function (b) { return save(b, 'c1', {}); }],
+    ['拿掉空的第 2 章', function (b) { return without(b, 'c2'); }]
+  ];
+  var pick = { change: 8, key: 'now' };
+  function drawKey() {
+    var r = outcome(CHANGES[pick.change][1], pick.key), missed = r.matters && !r.merges;
+    $('did').textContent = r.merges ? '重讀 ' + r.reads + ' 章，合併 1 次' : '什麼都不做，它認為沒變';
+    $('should').textContent = r.matters ? '跟上次不一樣，該重做' : '跟上次一樣，不用重做';
+    $('verdict').textContent = missed ? '漏了。按了重讀，writty 記的人物和伏筆還是舊的，畫面卻寫「已讀到最新的稿子」。' : '判斷正確。';
+    $('verdict').className = missed ? 'block' : 'pass';
+    document.querySelectorAll('[data-change]').forEach(function (b) { b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-change')) === pick.change)); });
+    document.querySelectorAll('[data-key]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-key') === pick.key)); });
+  }
+  CHANGES.forEach(function (entry, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-change', i); b.textContent = entry[0];
+    b.addEventListener('click', function () { pick = { change: i, key: pick.key }; drawKey(); }); $('changes').appendChild(b);
+  });
+  document.querySelectorAll('[data-key]').forEach(function (b) { b.addEventListener('click', function () { pick = { change: pick.change, key: b.getAttribute('data-key') }; drawKey(); }); });
+  drawKey();
+})();
+</script>
+</body>
+</html>
