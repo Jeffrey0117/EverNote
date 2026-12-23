@@ -67,6 +67,7 @@ tags:
 | [為什麼桌面應用不能多開？談 Electron 單實例鎖](/EverNote/posts/why-prevent-multiple-instances) | 多開會炸的原因，以及怎麼防止 |
 | [Electron 視窗控制：置頂與縮小到托盤](/EverNote/posts/electron-window-controls) | always on top、系統托盤 |
 | [Web Audio API 的坑：ScriptProcessor 已死，AudioWorklet 還沒活](/EverNote/posts/web-audio-api-pitfalls) | 音頻擷取的血淚史 |
+| [我我在在測測試](/EverNote/posts/recording-twice-as-long) | 錄到兩倍長的音訊：停止後才完成的 async 留下孤兒音訊節點 |
 
 ### 打包發佈
 
