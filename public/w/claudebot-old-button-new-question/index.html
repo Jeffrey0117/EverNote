@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>按的是 npm test 底下的允許，放行的卻是 rm -rf build</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* 版面：單欄講義，整頁同一個底色。先玩一次是一台電腦加一支手機，讀者自己去按舊訊息底下的允許 */
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Noto Sans TC", "Microsoft JhengHei", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(27px, 6vw, 40px); font-weight: 900; line-height: 1.25; margin: 0; }
+h1 span, h2 span { display: inline-block; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+code.nb { white-space: nowrap; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b, .side > b { font-size: 13px; color: var(--soft); font-weight: 700; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+button:disabled { opacity: 0.45; cursor: default; }
+.sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
+.side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.screen { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
+.msg { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--paper); min-width: 0; font-size: 15px; line-height: 1.6; }
+.msg code { font-size: 0.95em; }
+.msg .row { display: flex; gap: 8px; }
+.msg .row button { flex: 1; text-align: center; border-radius: 9px; }
+.msg.next { box-shadow: 0 0 0 3px var(--mark), 0 0 0 5px var(--ink); }
+.msg:focus { outline: none; }
+.msg:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.wire { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 14px; margin: 0; }
+.wire dt { color: var(--soft); font-weight: 700; }
+.wire dd { margin: 0; min-width: 0; font-family: var(--font-code); font-size: 13px; overflow-wrap: anywhere; line-height: 1.75; }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; line-height: 1.5; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict.idle { color: var(--soft); }
+.verdict small { display: block; font-weight: 400; font-size: 14.5px; line-height: 1.75; color: var(--ink); margin-top: 4px; }
+/* 手機上：結果緊接在手機那一欄下面，按完不用捲 */
+@media (max-width: 620px) {
+  .sides { display: contents; }
+  #verdict { order: 1; }
+  .side.pc { order: 2; }
+  .wire { order: 3; }
+  .lab > .opts { order: 4; }
+}
+@media (max-width: 480px) { .wire { grid-template-columns: 1fr; gap: 0; } .wire dd { margin-bottom: 6px; } }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+.nw { white-space: nowrap; }
+@media (max-width: 520px) { th, td { padding: 8px 7px; } table { font-size: 14.5px; } }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1><span>按的是 npm test</span> <span>底下的允許，</span><span>放行的卻是 <span>rm -rf build</span></span></h1>
+    <p class="lead">ClaudeBot 是我的 Telegram 機器人，讓我在手機上指揮電腦裡的 Claude。Claude 要跑指令之前會先問，手機就跳出一則訊息，底下有「允許」和「不允許」。第一版寫好的時候，按舊訊息底下的允許，會放行另一個指令。</p>
+    <p>這個錯在 commit 裡只待了 4 分 34 秒，檢查程式時就抓到了。兩版都寫在另一個分支上，修好才併進 bot 在跑的那一份，所以它沒有上線。值得寫下來，是因為那段程式看起來很小心：按下去的時候，它還特地先去問「現在等著的是哪一題」。</p>
+    <p>這篇拆三件事：為什麼按下去才問等於沒有檢查、按鈕裡該帶什麼、17 條測試全綠為什麼還是漏掉。</p>
+    <p class="soft">Claude 跑在 Flaude 裡，那是我另一個專案，在電腦上用網頁跟 Claude 說話。ClaudeBot 接上它，手機和電腦看到的是同一場對話。文中前後兩版的結果，是我把真的程式接上 Flaude 真的那支判斷程式跑出來的，沒有動到正在用的 Flaude。</p>
+  </section>
+
+  <section>
+    <h2><span>先玩一次：</span><span>按手機上那個舊的允許</span></h2>
+    <p>現在的狀況：有一場對話叫「部署」。Claude 先問能不能跑 <code class="nb">npm test</code>，你在電腦上按了允許。測試跑完，它又問能不能跑 <code class="nb">rm -rf build</code>。手機上兩則訊息都還在。<b>請按第一則底下的「允許」</b>，看 Claude 收到什麼，再換上面的版本按一次。</p>
+    <div class="lab">
+      <div class="ctl">
+        <b id="l-ver">按鈕裡帶什麼</b>
+        <div class="opts" id="versions" role="group" aria-labelledby="l-ver">
+          <button type="button" data-v="old">只帶哪一場對話（第一版）</button>
+          <button type="button" data-v="mark">多帶那一題的記號（修過）</button>
+          <button type="button" data-v="id">對照：帶完整編號，直接交給 Flaude</button>
+        </div>
+      </div>
+      <div class="sides">
+        <div class="side">
+          <b>手機上的訊息</b>
+          <div class="screen" id="phone"></div>
+        </div>
+        <div class="side pc">
+          <b>電腦上的 Flaude</b>
+          <div class="screen" id="pc"></div>
+        </div>
+      </div>
+      <div class="verdict idle" id="verdict" aria-live="polite"></div>
+      <dl class="wire" id="wire"></dl>
+      <div class="opts">
+        <button type="button" id="again">回到這個狀況</button>
+        <button type="button" id="begin">從第一題開始走一遍</button>
+      </div>
+    </div>
+    <p>按「回到這個狀況」，再按第二則底下的允許，三個版本都一樣正常。差別只在舊的那一則。</p>
+    <p class="soft">這是把兩版的規則搬進網頁的模型，沒有連到任何 bot，同一時間只放一題在等。按過的那則訊息會換成 bot 的回覆，按鈕跟著消失，真的 bot 也是這樣。記號是題目編號縮成的 8 個字，怎麼縮在第二節。</p>
+  </section>
+
+  <section>
+    <h2><span>一、按下去才問，</span><span>等於沒有檢查</span></h2>
+    <p>第一版的按鈕只帶對話的編號。上面還有一行註解，說這是故意的：</p>
+    <pre><code><span class="dim">// src/flaude/bridge.ts，第一版，節錄</span>
+<span class="dim">/** Buttons carry only the conversation:
+    the question is read again when pressed. */</span>
+{ text: '允許', data: `fl:a:${conv}:y` }
+
+async function answerAsk(conv, choice) {
+  <span class="hl">const one = await door.conversation(conv)</span>   <span class="dim">// 現在等著的是哪一題</span>
+  if (!one.ask) return { text: '這個問題已經回答過了…' }
+  <span class="dim">// a 是第三個按鈕，允許而且以後不用再問，有些題目才有</span>
+  const said = choice === 'y' ? 'allow' : choice === 'a' ? 'always' : 'deny'
+  await door.answer({ conv, <span class="hl">ask: one.ask.id</span>, choice: said })
+}</code></pre>
+    <p>Flaude 那邊其實有擋。回答要附上題目的編號，那一題要是已經不在等，它就回「這個問題已經不在了」。我直接拿舊編號去問，它真的不收。</p>
+    <p>可是 bot 送出去之前，先跟 Flaude 要了最新的編號，再把這個編號送回去。拿剛剛問來的答案去對剛剛的答案，當然對得上，除非題目正好在這兩步中間又換掉。那道檢查還在，只是擋不到按舊按鈕的人。</p>
+    <p><b>人是看著某一題按下去的，要檢查的就是那一題還在不在。</b></p>
+  </section>
+
+  <section>
+    <h2><span>二、按鈕要說得出</span><span>自己是為哪一題出現的</span></h2>
+    <p>修法是把題目的記號也放進按鈕。按下去的時候一樣去問現在是哪一題，但是拿來跟按鈕裡的記號比，不一樣就不算數：</p>
+    <pre><code><span class="dim">// src/flaude/bridge.ts，修過，節錄</span>
+const mark = (value) =&gt;
+  createHash('sha1').update(value).digest('hex').slice(0, 8)
+
+{ text: '允許', data: `fl:a:${conv}:y:<span class="hl">${mark(ask.id)}</span>` }
+
+async function answerAsk(conv, choice, shownFor) {
+  const one = await door.conversation(conv)
+  if (!one.ask) return { text: '這個問題已經回答過了…' }
+  <span class="hl">if (mark(one.ask.id) !== shownFor) return { text: '…這個按鈕不算數。' }</span>
+  const said = choice === 'y' ? 'allow' : choice === 'a' ? 'always' : 'deny'
+  await door.answer({ conv, ask: one.ask.id, choice: said })
+}</code></pre>
+    <p>為什麼要縮成 8 個字：Telegram 的按鈕最多只能帶 64 個位元組，這裡帶的都是英文、數字和符號，一個字一個位元組。原本用掉 21，加上記號是 30。放完整的編號也行，36 個字的編號放進去是 58，剛好塞得下。上面的對照版就是這樣做，只是編號用 <code class="nb">req_1</code> 代替，所以那裡顯示 27。縮短的好處是編號再長都不怕。把記號當成亂數來算，隨便兩題剛好縮成同一個記號的機會，大約是 43 億分之一。</p>
+    <p>同一個檔案裡，選專案的選單有一樣的毛病，只是帶的東西是「第幾個」：</p>
+    <pre><code>先開的選單      [shop]  [blog]
+後來又開一次    [new]   [shop]  [blog]
+
+回頭按先開的那份的 blog（第幾個是從 0 數的）
+第一版   fl:p:1         最新那份的 1 號  →  接下來的話進 shop
+修過     fl:p:169254c4  找這個記號       →  接下來的話進 blog</code></pre>
+    <p>「第幾個」跟「現在這一題」一樣，都要看按下去那一刻的樣子才知道是誰。</p>
+  </section>
+
+  <section>
+    <h2><span>三、晚按有兩種，</span><span>測試只想到一種</span></h2>
+    <p>第一版的 17 條測試全部是綠的。寫的人也想過「按得太晚」，只是想到的是題目已經沒了，沒想到已經換了一題：</p>
+    <pre><code><span class="dim">// tests/flaude/bridge.test.ts，節錄</span>
+<span class="dim">// 原本就有：晚按，已經沒有題目在等</span>
+state.convs[conv] = { ask: null }
+expect(late.text).toMatch(/已經/)
+
+<span class="dim">// 修的時候補上：晚按，已經換了一題</span>
+<span class="hl">state.convs[conv] = { ask: ask({ id: 'r-later', detail: 'rm -rf build' }) }</span>
+expect(stale.text).toMatch(/不是.*那一個/)
+expect(answers.length).toBe(1)   <span class="dim">// 沒有多回答一次</span></code></pre>
+    <p>只要是「看到」和「按下」中間隔了一段時間的東西，都可以這樣問兩次：那個東西<b>不見了</b>會怎樣，那個東西<b>換成別的</b>會怎樣。第二種比較容易漏，因為程式找得到東西，什麼錯都不會跳。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>我把兩版的 <code>bridge.ts</code> 各接上 Flaude 真的 <code>control.js</code>（哪一題還能回答由它決定），走同樣的五種情形。Claude 那一頭用假的接著，只記下它會收到什麼。前四種看它多收到什麼，最後一種看接下來的話會進哪個專案：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>按下去的那一刻</th><th>第一版</th><th>修過</th></tr></thead>
+        <tbody>
+          <tr><td>還在等 <span class="nw">npm test</span>，按它的允許</td><td>允許 <span class="nw">npm test</span></td><td>允許 <span class="nw">npm test</span></td></tr>
+          <tr><td>電腦上答過了，沒有新的題目</td><td>沒有，說「已經回答過了」</td><td>沒有，說「已經回答過了」</td></tr>
+          <tr><td>電腦上答過了，現在等 <span class="nw">rm -rf build</span></td><td><span class="block">允許 <span class="nw">rm -rf build</span></span></td><td><span class="pass">沒有，說「不算數」</span></td></tr>
+          <tr><td>兩題都還沒答，按舊的那則</td><td><span class="block">允許 <span class="nw">rm -rf build</span></span></td><td><span class="pass">沒有，說「不算數」</span></td></tr>
+          <tr><td>選單又開過一次，前面多了 new，按先開的那份的 blog</td><td><span class="block">進 shop</span></td><td><span class="pass">進 blog</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>測試也反過來試過。第一版自己的 17 條（bridge 和 runner 兩個測試檔加起來），在第一版上全部是綠的。修過之後一共 23 條，新的 6 條，另外有 2 條舊的加了內容。整套放回第一版上跑，紅的就是這 8 條，加了內容的那 2 條正是這篇講的兩種按鈕（那次一口氣修了好幾件事）。再拿修過的程式，只刪掉「記號不一樣就不算數」那一行，紅 1 條；只把選單改回「第幾個」，也紅 1 條。</p>
+  </section>
+
+  <section>
+    <h2>還沒顧到的</h2>
+    <p>兩題同時在等的時候，Flaude 只回報最新的那一題。先答新的、再按舊的，沒有問題；先按舊的就會被說不算數，按鈕也跟著消失，雖然那一題還在等。這時候要到電腦上答，或是答完新的之後，從 bot 的選單重新選一次那場對話，舊的那題才會帶著新的按鈕出現。會多一次麻煩，不會放行錯的指令，除非兩題剛好縮成同一個記號。</p>
+    <p>對照版沒有這個麻煩：帶著完整編號直接去問 Flaude，那一題只要還開著，它就收。這是縮成記號、自己比對要付的代價。</p>
+  </section>
+
+  <section>
+    <h2>記一句話就好</h2>
+    <p><b>確認要帶著當初看到的那一題一起回來。</b>按下去才去問「現在是哪一題」，問到的永遠是現在這一題。</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var CONV = 'c-aaaaaaaaaaaa';
+  var ASKS = { req_1: { cmd: 'npm test', what: '跑測試' }, req_2: { cmd: 'rm -rf build', what: '清掉 build' } };
+  // sha1(編號) 的前 8 個字，用專案裡 mark() 那一行算的
+  var MARK = { req_1: '8aafb398', req_2: '53fd0e83' };
+  var version = 'old';
+  var world;
+  var $ = function (id) { return document.getElementById(id); };
+
+  /** Claude is waiting on req_2; the phone still shows both messages. */
+  function atSecond() { return { open: 'req_2', phone: [{ id: 'req_1' }, { id: 'req_2' }], told: [['req_1', 'allow']], last: null }; }
+  function atFirst() { return { open: 'req_1', phone: [{ id: 'req_1' }], told: [], last: null }; }
+
+  /* --- Flaude：編號不是正在等的那一題就不收 --- */
+  function flaude(askId, choice) {
+    if (askId !== world.open) return { error: '這個問題已經不在了' };
+    world = { open: null, phone: world.phone, told: world.told.concat([[askId, choice]]), last: world.last };
+    return { ok: true };
+  }
+
+  /* --- bot：三個版本只差在按鈕帶什麼、按下去比不比 --- */
+  function buttonData(askId, choice) {
+    var base = 'fl:a:' + CONV + ':' + choice;
+    return version === 'old' ? base : base + ':' + (version === 'mark' ? MARK[askId] : askId);
+  }
+  function press(askId, choice) {
+    var data = buttonData(askId, choice);
+    var shownFor = data.split(':')[4];
+    var said = choice === 'y' ? 'allow' : 'deny';
+    var word = choice === 'y' ? '允許' : '不允許';
+    var sent = null, reply, r, openThen = world.open;
+    if (version === 'id') {
+      sent = shownFor;
+      r = flaude(sent, said);
+      reply = r.error ? '沒有成功：' + r.error : '「部署」：' + word;
+    } else if (!world.open) {
+      reply = '這個問題已經回答過了，或那一輪已經結束。';
+    } else if (version === 'mark' && MARK[world.open] !== shownFor) {
+      reply = '現在等著的已經不是當時那一個問題了，這個按鈕不算數。新的問題在下面那則訊息。';
+    } else {
+      sent = world.open;
+      flaude(sent, said);
+      reply = '「部署」：' + word;
+    }
+    // 回覆會蓋掉那則訊息，按鈕跟著消失（真的 bot 用 editMessageText）
+    var phone = world.phone.map(function (m) { return m.id === askId ? { id: m.id, reply: reply } : m; });
+    world = { open: world.open, phone: phone, told: world.told, last: { askId: askId, data: data, open: openThen, sent: sent, said: said, got: sent && !(r && r.error) ? sent : null } };
+    render();
+    focusOn($('phone').querySelector('[data-id="' + askId + '"]'));
+  }
+  /** Buttons are drawn anew after each press; keep the keyboard where the reader was. */
+  function focusOn(e) { if (e) e.focus({ preventScroll: true }); }
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+  function say(askId) {
+    var p = el('div');
+    p.append('「部署」要用 Bash：' + ASKS[askId].what, el('br'), el('code', '', ASKS[askId].cmd));
+    return p;
+  }
+  function button(label, on) { var b = el('button', '', label); b.type = 'button'; b.addEventListener('click', on); return b; }
+
+  function render() {
+    var phone = $('phone');
+    phone.textContent = '';
+    world.phone.forEach(function (msg) {
+      var askId = msg.id, stale = !msg.reply && askId === 'req_1' && world.open === 'req_2';
+      var m = el('div', 'msg' + (stale && !world.last ? ' next' : ''));
+      m.setAttribute('data-id', askId);
+      m.tabIndex = -1;
+      phone.appendChild(m);
+      if (msg.reply) { m.append(el('div', '', msg.reply)); return; }
+      var row = el('div', 'row');
+      ['y', 'n'].forEach(function (c) {
+        var b = button(c === 'y' ? '允許' : '不允許', function () { press(askId, c); });
+        b.setAttribute('aria-label', (c === 'y' ? '允許 ' : '不允許 ') + ASKS[askId].cmd);
+        row.appendChild(b);
+      });
+      m.append(say(askId), row);
+    });
+
+    var pc = $('pc');
+    pc.textContent = '';
+    var now = el('div', 'msg');
+    now.tabIndex = -1;
+    if (world.open) {
+      now.append(el('div', 'soft', '正在等你回答'), say(world.open));
+      var row = el('div', 'row');
+      var open = world.open;
+      row.appendChild(button('在電腦上允許', function () { flaude(open, 'allow'); world.last = null; render(); focusOn($('pc').querySelector('button') || $('pc').firstChild); }));
+      now.appendChild(row);
+    } else {
+      now.append(el('div', 'soft', '沒有題目在等'));
+      if (world.phone.length === 1) now.appendChild(button('Claude 又問下一題', function () {
+        world = { open: 'req_2', phone: world.phone.concat([{ id: 'req_2' }]), told: world.told, last: null }; render(); focusOn($('phone').firstChild);
+      }));
+    }
+    var told = el('div', 'msg');
+    told.appendChild(el('div', 'soft', 'Claude 收到的回答'));
+    if (!world.told.length) told.appendChild(el('div', '', '還沒有'));
+    world.told.forEach(function (t) {
+      var line = el('div');
+      line.append((t[1] === 'allow' ? '允許 ' : '不允許 '), el('code', '', ASKS[t[0]].cmd));
+      told.appendChild(line);
+    });
+    pc.append(now, told);
+    verdict();
+  }
+
+  function verdict() {
+    var v = $('verdict'), wire = $('wire'), last = world.last;
+    v.textContent = '';
+    wire.textContent = '';
+    var small = el('small');
+    if (!last) {
+      v.className = 'verdict idle';
+      var left = world.phone.some(function (m) { return !m.reply; });
+      v.append(world.open === 'req_2' ? (world.phone[0].reply ? '第一則訊息的按鈕已經用掉了。想看按舊的會怎樣，按下面的「回到這個狀況」。' : '按手機上第一則訊息的「允許」。') : world.open ? '先在電腦上允許，再讓 Claude 問下一題。' : world.phone.length === 1 ? '第一題在電腦上答完了。手機上的訊息還在。' : left ? '兩題都答完了。手機上沒按過的按鈕，還是按得到。' : '兩題都答完了。');
+      return;
+    }
+    var pressed = ASKS[last.askId].cmd;
+    var got = last.got ? ASKS[last.got].cmd : null;
+    var wrong = got && got !== pressed;
+    v.className = 'verdict ' + (wrong ? 'block' : 'pass');
+    if (wrong) {
+      v.append((last.said === 'allow' ? '放行了 ' : '拒絕了 ') + got + '。');
+      small.textContent = '你按的是 ' + pressed + ' 底下的按鈕。手機上那則訊息換成了一句回覆，看不出這次回答的是哪一個指令。';
+    } else if (got) {
+      v.append('正常。Claude 收到的就是 ' + pressed + ' 的回答。');
+      small.textContent = '你按的那一題，就是正在等的那一題。';
+    } else {
+      v.append('這一下，Claude 什麼都沒有收到。');
+      small.textContent = last.sent ? 'bot 把按鈕裡的編號直接送過去，Flaude 發現不是正在等的那一題，沒有收。' : 'bot 自己就擋下來了，沒有送出去。手機上那則訊息換成了原因。';
+    }
+    v.appendChild(small);
+    var lines = [['按鈕裡的字', last.data + '（' + last.data.length + ' / 64）']];
+    if (version === 'mark') lines.push(['現在這一題的記號', last.open ? MARK[last.open] + '（' + ASKS[last.open].cmd + '）' : '沒有題目在等']);
+    lines.push(['送給 Flaude 的', last.sent ? 'answer ' + last.sent + ' ' + last.said + '（' + last.sent + ' 是 ' + ASKS[last.sent].cmd + '）' : '沒有送']);
+    lines.forEach(function (r) {
+      wire.append(el('dt', '', r[0]), el('dd', '', r[1]));
+    });
+  }
+
+  $('versions').querySelectorAll('button').forEach(function (b) {
+    b.addEventListener('click', function () { version = b.getAttribute('data-v'); mark(); world = atSecond(); render(); });
+  });
+  function mark() { $('versions').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === version)); }); }
+  $('again').addEventListener('click', function () { world = atSecond(); render(); });
+  $('begin').addEventListener('click', function () { world = atFirst(); render(); });
+  world = atSecond();
+  mark();
+  render();
+})();
+</script>
+</body>
+</html>
