@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>按了才下載：把大套件從頁面一開始的那包拿出來</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{
+  --bg:#f6f1e7; --fg:#2b2620; --muted:#6f665a; --line:#ddd3c2; --card:#efe7d8;
+  --accent:#b4542d; --good:#2f7d4f; --bad:#b23a3a; --code:#ebe2d1; --bar1:#c98a5a; --bar2:#7fa88a;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1d1b18; --fg:#ece6dc; --muted:#a89f92; --line:#3a352e; --card:#26231f;
+    --accent:#e08a5f; --good:#7cc39a; --bad:#e58585; --code:#2a2722; --bar1:#b97a4d; --bar2:#5f9070;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1d1b18; --fg:#ece6dc; --muted:#a89f92; --line:#3a352e; --card:#26231f;
+  --accent:#e08a5f; --good:#7cc39a; --bad:#e58585; --code:#2a2722; --bar1:#b97a4d; --bar2:#5f9070;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.8 "Noto Sans TC",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+h1{font-size:1.9em;line-height:1.35;margin:0 0 .4em}
+h2{font-size:1.35em;margin:2.4em 0 .6em;padding-top:.4em;border-top:1px solid var(--line)}
+h3{font-size:1.05em;margin:1.6em 0 .4em}
+.lead{color:var(--muted)}
+code{font-family:"JetBrains Mono",monospace;font-size:.88em;background:var(--code);padding:.1em .35em;border-radius:4px}
+pre{background:var(--code);border-radius:8px;padding:14px 16px;overflow-x:auto;font:14px/1.6 "JetBrains Mono",monospace;margin:1em 0}
+pre code{background:none;padding:0;font-size:1em}
+pre .hl{display:block;background:color-mix(in srgb,var(--accent) 18%,transparent);margin:0 -16px;padding:0 16px}
+pre .del{display:block;color:var(--bad);text-decoration:line-through;opacity:.8}
+.theme{position:fixed;top:12px;right:12px;display:flex;gap:4px}
+.theme button,.seg button,.act{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:4px 10px;border-radius:6px;cursor:pointer}
+.theme button[aria-pressed="true"],.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.lab{border:1px solid var(--line);border-radius:10px;padding:18px;margin:1.2em 0;background:var(--card)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.row .k{color:var(--muted);font-size:14px;min-width:4.5em}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.meter{margin:14px 0 6px}
+.meter .label{font-size:14px;color:var(--muted);display:flex;justify-content:space-between}
+.track{height:22px;background:var(--bg);border:1px solid var(--line);border-radius:5px;overflow:hidden;display:flex}
+.seg1{background:var(--bar1);transition:width .4s}
+.seg2{background:var(--bar2);transition:width .4s}
+.act{background:var(--accent);color:#fff;border-color:var(--accent);padding:6px 14px}
+.log{font:13px/1.7 "JetBrains Mono",monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-height:5.2em;white-space:pre-wrap}
+.ok{color:var(--good)} .err{color:var(--bad)}
+.toggle{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:1em 0}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left}
+th{color:var(--muted);font-weight:500}
+td.n{font-family:"JetBrains Mono",monospace;white-space:nowrap}
+.note{font-size:14px;color:var(--muted)}
+ol li,ul li{margin:.3em 0}
+</style>
+</head>
+<body>
+<div class="theme" role="group" aria-label="主題">
+  <button data-t="auto" aria-pressed="true">自動</button>
+  <button data-t="light" aria-pressed="false">淺</button>
+  <button data-t="dark" aria-pressed="false">深</button>
+</div>
+<main>
+<h1>按了才下載：把大套件從頁面一開始的那包拿出來</h1>
+<p class="lead">課程平台 Classroo 做了一次打包健檢。程式本身只改了五十多行，三個頁面一開始要下載的量各少了 145 到 265 KB。這篇拆三件事：函式庫怎麼改成按了才載入、元件怎麼延後、對話框為什麼「開過一次就留著」。</p>
+
+<h2>先玩一次</h2>
+<p>選一個頁面，切換修正前和修正後，看一開始要下載多少。再按頁面上那顆按鈕，看延後的那包什麼時候才下載。</p>
+
+<div class="lab">
+  <div class="row"><span class="k">頁面</span>
+    <div class="seg" id="pages">
+      <button data-p="course" aria-pressed="true">課程頁</button>
+      <button data-p="club" aria-pressed="false">社團頁</button>
+      <button data-p="revenue" aria-pressed="false">後台收入頁</button>
+    </div>
+  </div>
+  <div class="row"><span class="k">版本</span>
+    <div class="seg" id="ver">
+      <button data-v="before" aria-pressed="true">修正前</button>
+      <button data-v="after" aria-pressed="false">修正後</button>
+    </div>
+  </div>
+  <div class="meter">
+    <div class="label"><span>打開頁面時下載</span><span id="first">781 KB</span></div>
+    <div class="track"><div class="seg1" id="b1"></div><div class="seg2" id="b2"></div></div>
+    <div class="label"><span id="legend">深色：頁面本身　淺色：按了之後才下載的</span><span id="later"></span></div>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <button class="act" id="go">打開一篇文章</button>
+    <label class="toggle" id="failWrap" hidden><input type="checkbox" id="fail">模擬那包下載失敗（網路斷掉）</label>
+    <button class="act" id="reset" style="background:var(--card);color:var(--fg);border-color:var(--line)">重來</button>
+  </div>
+  <div class="log" id="log" aria-live="polite"></div>
+</div>
+<p class="note">數字是 build 報告裡各頁一開始要下載的 JavaScript 量。淺色那段是前後相減，不是另外量的。</p>
+
+<h2>一、函式庫：在函式裡面才 import</h2>
+<p>後台的收入頁有「匯出 Excel」。產 Excel 用的 <code>xlsx</code> 套件原始碼大約 900 KB，以前寫在檔案最上面：</p>
+<pre><code><span class="del">import * as XLSX from "xlsx";</span>
+<span class="hl">const loadXlsx = () =&gt; import("xlsx");</span>
+
+<span class="hl">export async function exportRevenueRecordsToExcel(records) {</span>
+<span class="hl">  const XLSX = await loadXlsx();</span>
+  const sheet = XLSX.utils.json_to_sheet(rows);
+  ...
+}</code></pre>
+<p>寫在最上面的 <code>import</code>，打包工具會把它塞進頁面一開始就下載的那包。就算這個人今天根本沒按匯出，也一樣要先下載完。</p>
+<p>改成在函式裡呼叫 <code>import("xlsx")</code>，打包工具會把 xlsx 切成另一個檔。按下匯出時才去抓，抓過一次瀏覽器就有了，第二次按不會再下載。</p>
+
+<h3>代價：函式變成 async，失敗要有人接</h3>
+<p>以前匯出是同步的，不會失敗在「下載」這一步。現在多了一次網路請求，網路斷掉那包就抓不到。呼叫的地方如果不接，使用者按了按鈕什麼事都沒發生，錯誤只出現在主控台。</p>
+<pre><code>const exportFailed = () =&gt; toast.error("匯出失敗，請再試一次");
+
+&lt;Button onClick={() =&gt;
+  records &amp;&amp; exportRevenueRecordsToExcel(records)<span class="hl">.catch(exportFailed)</span>
+}&gt;</code></pre>
+<p>上面的實驗切到「後台收入頁」，勾「模擬那包下載失敗」，修正前後按匯出看看差在哪。</p>
+
+<h2>二、元件：點開才看得到的才延後</h2>
+<p>課程頁、社團頁、商品頁都會顯示 Markdown 文章。轉 Markdown 的 <code>react-markdown</code> 加上消毒 HTML 的 DOMPurify 也不小。但不是每個地方都該延後，判斷只有一條：</p>
+<ul>
+  <li><b>一打開頁面就看得到的內容</b>：照舊在伺服器上轉好 HTML 送過來。延後反而會讓文字晚一拍才出現。</li>
+  <li><b>點了才看得到的內容</b>（文章對話框、展開的公告、按「載入更多」才出現的貼文）：延後。</li>
+</ul>
+<p>做法是包一個延後版的元件，需要的地方換掉 import 就好：</p>
+<pre><code>// MarkdownContentLazy.tsx
+import dynamic from "next/dynamic";
+
+export const MarkdownContentLazy = dynamic(() =&gt;
+  import("./MarkdownContent").then((m) =&gt; m.MarkdownContent)
+);</code></pre>
+<pre><code><span class="del">import { MarkdownContent } from "@/components/MarkdownContent";</span>
+<span class="hl">import { MarkdownContentLazy } from "@/components/MarkdownContentLazy";</span></code></pre>
+<p><code>next/dynamic</code> 做的事跟第一段一樣，也是 <code>import()</code>，只是包成元件的樣子：元件第一次真的要畫出來時才去下載。社團頁「載入更多」出現的貼文卡片也是這樣包，卡片連同它用到的 Markdown 一起延後。</p>
+
+<h2>三、對話框：沒開過就不放，開過就留著</h2>
+<p>商品頁的閱讀對話框用了 <code>dynamic</code>，但只換 import 還不夠。原本的寫法是對話框一直放在畫面上，用 <code>open</code> 控制顯不顯示。元件只要被放上去，<code>dynamic</code> 就會去下載，等於沒延後。</p>
+<p>所以改成「沒開過就不放上去」。直覺會寫成 <code>{selectedFile &amp;&amp; &lt;Dialog /&gt;}</code>，但這樣一關掉，元件馬上被拿掉，關閉動畫播不完，對話框是直接消失的。最後的寫法是多一個「開過沒」的旗標：</p>
+<pre><code>const [dialogOpened, setDialogOpened] = useState(false);
+useEffect(() =&gt; {
+  if (selectedFile) setDialogOpened(true);
+}, [selectedFile]);
+
+<span class="hl">{dialogOpened &amp;&amp; (</span>
+  &lt;ProductContentDialog selectedFile={selectedFile} onClose={...} /&gt;
+<span class="hl">)}</span></code></pre>
+<p>第一次點才下載、才放上去；之後就一直留著，開關交給對話框自己的 <code>open</code>，動畫照常播。</p>
+
+<h2>怎麼確認真的對</h2>
+<table>
+  <thead><tr><th>檢查</th><th>修正前</th><th>修正後</th></tr></thead>
+  <tbody>
+    <tr><td>後台收入頁一開始下載</td><td class="n">844 KB</td><td class="n">579 KB</td></tr>
+    <tr><td>課程頁一開始下載</td><td class="n">781 KB</td><td class="n">636 KB</td></tr>
+    <tr><td>社團頁一開始下載</td><td class="n">715 KB</td><td class="n">567 KB</td></tr>
+    <tr><td>商品頁一開始下載</td><td class="n">773 KB</td><td class="n">592 KB</td></tr>
+    <tr><td>匯出時下載失敗</td><td>沒反應，錯誤只在主控台</td><td>跳出「匯出失敗，請再試一次」</td></tr>
+    <tr><td>商品頁閱讀對話框關閉</td><td>有動畫</td><td>還是有動畫（開過就留著）</td></tr>
+  </tbody>
+</table>
+<p>同一次健檢還順手做了幾件不用寫程式的事：網站上的圖片重新壓縮（檔名和尺寸不變，2.9 MB 變 1.0 MB），刪掉一個不該公開的測試頁，清掉早就不用的設定檔。</p>
+
+<h2>為什麼不全部都延後</h2>
+<p>延後是拿「一開始少下載」換「按下去要多等一次網路」。按鈕後面的東西，晚個零點幾秒沒人在意；一打開就要看的文章晚一拍出來，使用者會看到空白跳成文字。所以先問這個東西是不是點了才看得到，是才延後。</p>
+</main>
+
+<script>
+(function(){
+  var root=document.documentElement;
+  document.querySelectorAll(".theme button").forEach(function(b){
+    b.addEventListener("click",function(){
+      var t=b.dataset.t;
+      if(t==="auto")root.removeAttribute("data-theme");else root.setAttribute("data-theme",t);
+      document.querySelectorAll(".theme button").forEach(function(x){x.setAttribute("aria-pressed",String(x===b));});
+    });
+  });
+
+  var PAGES={
+    course:{before:781,after:636,btn:"打開一篇文章",pkg:"Markdown 那包",what:"文章對話框打開"},
+    club:{before:715,after:567,btn:"載入更多",pkg:"貼文卡片和 Markdown",what:"新的貼文出現"},
+    revenue:{before:844,after:579,btn:"匯出 Excel",pkg:"xlsx",what:"Excel 檔下載完成"}
+  };
+  var MAX=900;
+  var state={page:"course",ver:"before",loaded:false};
+  var $=function(id){return document.getElementById(id);};
+  var logEl=$("log");
+
+  function line(text,cls){
+    var span=document.createElement("span");
+    if(cls)span.className=cls;
+    span.textContent=text+"\n";
+    logEl.appendChild(span);
+  }
+  function render(){
+    var p=PAGES[state.page];
+    var first=state.ver==="before"?p.before:p.after;
+    var later=p.before-p.after;
+    $("first").textContent=first+" KB";
+    $("b1").style.width=(first/MAX*100)+"%";
+    $("b2").style.width=(state.ver==="after"?later/MAX*100:0)+"%";
+    $("later").textContent=state.ver==="after"?"按了才下載：約 "+later+" KB":"";
+    $("go").textContent=p.btn;
+    $("failWrap").hidden=state.page!=="revenue";
+  }
+  function reset(){
+    state.loaded=false;
+    logEl.textContent="";
+    var p=PAGES[state.page];
+    line("打開頁面：下載 "+(state.ver==="before"?p.before:p.after)+" KB"+(state.ver==="before"?"（"+p.pkg+"也在裡面）":""));
+    render();
+  }
+  function pick(groupId,key,val){
+    document.querySelectorAll("#"+groupId+" button").forEach(function(x){
+      x.setAttribute("aria-pressed",String(x.dataset[key]===val));
+    });
+  }
+  document.querySelectorAll("#pages button").forEach(function(b){
+    b.addEventListener("click",function(){state.page=b.dataset.p;pick("pages","p",state.page);reset();});
+  });
+  document.querySelectorAll("#ver button").forEach(function(b){
+    b.addEventListener("click",function(){state.ver=b.dataset.v;pick("ver","v",state.ver);reset();});
+  });
+  $("reset").addEventListener("click",reset);
+
+  $("go").addEventListener("click",function(){
+    var p=PAGES[state.page];
+    var later=p.before-p.after;
+    var fail=state.page==="revenue"&&$("fail").checked;
+    line("按下「"+p.btn+"」");
+    if(state.ver==="before"){
+      line("  "+p.pkg+"早就下載好了，不用再抓");
+      line("  "+p.what,"ok");
+      return;
+    }
+    if(state.loaded){
+      line("  "+p.pkg+"上次抓過了，瀏覽器直接用");
+      line("  "+p.what,"ok");
+      return;
+    }
+    line("  這時才下載 "+p.pkg+"（約 "+later+" KB）…");
+    setTimeout(function(){
+      if(fail){
+        line("  下載失敗","err");
+        line("  .catch 接到 → 跳出「匯出失敗，請再試一次」","err");
+        line("  （沒寫 .catch 的話：畫面沒反應，錯誤只在主控台）");
+        return;
+      }
+      state.loaded=true;
+      line("  "+p.what,"ok");
+    },600);
+  });
+  reset();
+})();
+</script>
+</body>
+</html>
