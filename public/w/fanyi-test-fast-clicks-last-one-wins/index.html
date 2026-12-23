@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>連按三下「下一個」，畫面只動了一格</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.ctl[aria-disabled="true"] { opacity: 0.4; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .act { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:disabled { cursor: default; }
+.opts button:focus-visible, .act:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stats div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); min-width: 0; }
+.stats small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.stats span { font-family: var(--font-code); font-size: 15px; font-weight: 700; }
+.stats .jump { color: var(--block); }
+.stats .still { color: var(--pass); }
+@media (max-width: 620px) { .stats { grid-template-columns: 1fr 1fr; } }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+/* 這幾頁共用的小零件 */
+.stats.three { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 620px) { .stats.three { grid-template-columns: 1fr; } }
+input[type="range"] { width: 100%; accent-color: var(--ink); }
+input[type="text"] { font-family: var(--font-code); font-size: 14px; width: 100%; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.bad { color: var(--block); font-weight: 700; }
+.good { color: var(--pass); font-weight: 700; }
+.hops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hops > div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel); min-width: 0; font-size: 14px; line-height: 1.6; }
+.hops b { display: block; font-size: 13px; color: var(--soft); }
+.hops code { display: inline-block; margin-top: 4px; }
+@media (max-width: 620px) { .hops { grid-template-columns: 1fr; } }
+.log { font-family: var(--font-code); font-size: 13px; line-height: 1.7; margin: 0; padding: 0; list-style: none; gap: 4px; min-height: 11em; }
+.log li { border-left: 3px solid var(--line); padding-left: 10px; }
+.log li.bad { border-color: var(--block); font-weight: 400; } .log li.good { border-color: var(--pass); font-weight: 400; }
+</style>
+</head>
+<body>
+<main>
+<section>
+<h1>連按三下「下一個」，畫面只動了一格</h1>
+<p class="lead">管理者看成品的那一頁，有「上一個人」「下一個人」兩顆按鈕。每按一下要等伺服器回資料。等的那一小段時間裡再按，舊寫法會少算，先按後按的結果還會互相蓋掉。</p>
+<p>這篇拆三件事：位置要在等之前就記下來、等到了要再問一次還要不要、先抓好左右兩個人讓按下去不用等。</p>
+</section>
+<section>
+<h2>先玩一次</h2>
+<p>一共五個人，從第 1 個開始。伺服器回得慢，每次大約要 0.7 秒。先用舊寫法按「連按三下下一個」，看停在哪裡。再換新寫法按一次。</p>
+<div class="lab">
+<div class="ctl"><b>寫法</b><div class="opts" role="group" aria-label="寫法">
+<button type="button" data-v="old" aria-pressed="true">舊寫法</button>
+<button type="button" data-v="new" aria-pressed="false">新寫法</button></div></div>
+<div class="stats three" aria-live="polite">
+<div><small>畫面上是</small><span id="who"></span></div>
+<div><small>你按到的應該是</small><span id="want"></span></div>
+<div><small>跟伺服器要了</small><span id="reqs"></span></div>
+</div>
+<div class="row"><button type="button" class="act" id="prev">上一個</button><button type="button" class="act" id="next">下一個</button></div>
+<div class="row"><button type="button" class="act" id="three">連按三下下一個</button><button type="button" class="act" id="cross">下一個（回得慢）再馬上按上一個</button><button type="button" class="act" id="reset">重來</button></div>
+<ul class="log" id="log"></ul>
+</div>
+<p class="soft">這裡沒有真的連線，用計時器假裝伺服器。切換的邏輯照真的程式寫，只有三處簡化：「回得慢」那顆按鈕先關掉了預抓，不然看不到慢；沒抓到資料的情況沒有演；資料是一次到齊，不分標頭和內容。</p>
+</section>
+<section>
+<h2>一、「現在在哪」和「要去哪」是兩件事</h2>
+<p>舊寫法只有一個變數 <code>at</code>，意思是「現在在第幾個」。等資料回來才改它：</p>
+<pre><code>const go = async (step) =&gt; {
+  const next = (at + step + list.length) % list.length
+  const res = <span class="hl">await fetch(…)</span>
+  if (!res.ok) return
+  <span class="hl">at = next</span>                  <span class="dim">// 等完才記</span>
+  openDone(await res.json(), true)
+}</code></pre>
+<p>連按三下時，三下都在等的那段時間發生，三下讀到的 <code>at</code> 都還是 0。所以三下都算出「去第 2 個」，跟伺服器要了三次一模一樣的東西。</p>
+<p>新寫法把記位置搬到等之前，再多一個變數記畫面上真正是誰：</p>
+<pre><code>let shown = at                 <span class="dim">// 畫面上現在是誰 (at 是要去的那個)</span>
+const go = async (step) =&gt; {
+  const want = around(at, step)
+  <span class="hl">at = want</span>                    <span class="dim">// 先記下要去哪, 每一下都算數</span>
+  const sub = await get(list[want].id)
+  …</code></pre>
+<p><b>使用者按下去的那一刻，意思就已經定了，不用等網路同意。</b></p>
+</section>
+<section>
+<h2>二、等到了，先問一句：還要嗎</h2>
+<p>先送出去的請求不一定先回來。按「下一個」回得慢，馬上改按「上一個」回得快，畫面會先跳到第 5 個，然後被晚到的第 2 個蓋掉。你最後按的是上一個，看到的卻是下一個。</p>
+<p>修法是每次 <code>await</code> 回來都檢查一次：</p>
+<pre><code>const sub = await get(list[want].id)
+<span class="hl">if (at !== want) return</span>              <span class="dim">// 等的時候又按了: 這個人已經不是要看的</span>
+<span class="hl">if (!sub) { at = shown; return }</span>     <span class="dim">// 沒抓到: 回到畫面上的那個人</span>
+shown = want</code></pre>
+<p>不用真的取消請求，結果回來不用就好。</p>
+<p>第二行是搬位置的代價。位置先記了，資料卻沒抓到，記的位置和畫面就對不起來，下次按會從錯的地方算。所以失敗時要退回 <code>shown</code>。<b>先記再做，就要想好沒做成時怎麼退。</b></p>
+</section>
+<section>
+<h2>三、左右兩個人先抓好，而且存的是「正在抓」</h2>
+<p>管理者就是一個一個看過去，下一步幾乎一定是左邊或右邊。所以畫面一出來，就先把左右兩個人抓回來放著：</p>
+<pre><code>const got = new Map([[first.id, Promise.resolve(first)]])
+const get = (id) =&gt; {
+  if (!got.has(id)) <span class="hl">got.set(id, fetchSub(key, id)</span>.then((s) =&gt; { if (!s) got.delete(id); return s }))
+  return got.get(id)
+}
+const warm = () =&gt; { get(list[around(at, 1)].id); get(list[around(at, -1)].id) }</code></pre>
+<p>注意 <code>Map</code> 裡放的不是資料，是那個 Promise，也就是「正在抓的這件事」。先抓到一半你就按了，會接著等同一個請求，不會再送一次。如果放的是抓好的資料，抓到一半時 <code>Map</code> 還是空的，就會重複要。</p>
+<p>沒抓到的要從 <code>Map</code> 拿掉，不然失敗會被一直記著，再按也不會重試。</p>
+<p>看過的人可以一直留著，是因為答案送出後就不會再變。會變的資料不能這樣放。</p>
+</section>
+<section>
+<h2>怎麼確認真的對</h2>
+<p>我把新舊兩版真正的那段程式各自拿出來，放進假的頁面，給一樣的五個人，從第 1 個開始按。前兩列每個請求等 150 毫秒：</p>
+<div class="tablewrap"><table>
+<thead><tr><th>做了什麼</th><th>舊寫法</th><th>新寫法</th></tr></thead>
+<tbody>
+<tr><td>按一下下一個，多久換好</td><td class="mono">153.5 ms</td><td class="mono"><span class="pass">0.1 ms</span>（已經先抓好）</td></tr>
+<tr><td>連按三下下一個</td><td><span class="block">停在第 2 個</span>，第 2 個要了三次</td><td><span class="pass">停在第 4 個</span>，每人只要一次</td></tr>
+<tr><td>下一個回得慢，馬上按上一個</td><td>先到第 5 個，<span class="block">又被第 2 個蓋掉</span></td><td>新的那次按是「回到第 1 個」，<span class="pass">停在第 1 個</span></td></tr>
+<tr><td>按下一個，但沒抓到</td><td>留在第 1 個</td><td>留在第 1 個，位置也退回</td></tr>
+</tbody></table></div>
+<p>第三列兩邊的終點不同，是因為算法不同。舊寫法兩下都從第 1 個算，所以上一個是第 5 個。新寫法第一下已經算到第 2 個，再按上一個就是回到第 1 個。</p>
+<p class="soft">0.1 毫秒沒算畫面重畫。改這段時記在 commit 裡的數字，是每個請求 150 毫秒的情況下，從 170 毫秒變 5 毫秒。</p>
+<p>記一句話就好：<b>每個 <code>await</code> 後面，世界可能已經變了。等之前先記下要什麼，等完再確認還要不要。</b></p>
+</section>
+</main>
+<script>
+(function () {
+  var N = 5, SLOW = 700, mode = 'old', at, shown, got, asked, target, lines, run = 0;
+  function el(id) { return document.getElementById(id); }
+  function wrap(i) { return (i + N) % N; }
+  function paint() {
+    el('who').textContent = '第 ' + (shown + 1) + ' 個人';
+    el('want').textContent = '第 ' + (target + 1) + ' 個人';
+    el('who').className = shown === target ? 'still' : 'jump';
+    el('reqs').textContent = asked + ' 次';
+    var ul = el('log'); ul.textContent = '';
+    lines.slice(-7).forEach(function (l) { var li = document.createElement('li'); li.textContent = l[0]; li.className = l[1] || ''; ul.appendChild(li); });
+  }
+  function say(t, c) { lines.push([t, c]); paint(); }
+  function ask(i, ms) { asked += 1; return new Promise(function (r) { setTimeout(function () { r(i); }, ms || SLOW); }); }
+  function get(i, ms) { if (!got.has(i)) got.set(i, ask(i, ms)); return got.get(i); }
+  function warm() { get(wrap(at + 1)); get(wrap(at - 1)); paint(); }
+  function goOld(step, ms) {
+    var mine = run, next = wrap(at + step);
+    say('按下去，算出要去第 ' + (next + 1) + ' 個，開始等');
+    ask(next, ms).then(function () {
+      if (mine !== run) return;
+      at = next; shown = next; say('資料到了，畫面換成第 ' + (next + 1) + ' 個', shown === target ? 'good' : 'bad');
+    }); paint();
+  }
+  function goNew(step, ms) {
+    var mine = run, want = wrap(at + step);
+    at = want; say('按下去，先記下要去第 ' + (want + 1) + ' 個');
+    get(want, ms).then(function () {
+      if (mine !== run) return;
+      if (at !== want) { say('第 ' + (want + 1) + ' 個到了，但已經不是要看的，不換'); return; }
+      shown = want; say('畫面換成第 ' + (want + 1) + ' 個', 'good'); warm();
+    }); paint();
+  }
+  function press(step, ms) { target = wrap(target + step); (mode === 'old' ? goOld : goNew)(step, ms); }
+  function reset(cold) {
+    run += 1; at = 0; shown = 0; target = 0; asked = 0; got = new Map([[0, Promise.resolve(0)]]); lines = [];
+    say('畫面上是第 1 個人' + (mode === 'new' && cold !== true ? '，左右兩個先去抓' : ''));
+    if (mode === 'new' && cold !== true) warm();
+  }
+  el('next').addEventListener('click', function () { press(1); });
+  el('prev').addEventListener('click', function () { press(-1); });
+  el('three').addEventListener('click', function () { reset(); press(1); press(1); press(1); });
+  el('cross').addEventListener('click', function () { reset(true); press(1, 1600); press(-1, 500); });
+  el('reset').addEventListener('click', function () { reset(); });
+  document.querySelectorAll('[data-v]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      mode = b.dataset.v;
+      document.querySelectorAll('[data-v]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      reset();
+    });
+  });
+  reset();
+})();
+</script>
+</body>
+</html>
