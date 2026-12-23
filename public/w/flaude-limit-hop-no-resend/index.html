@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>額度用完自動換模型：做過事的那一輪，不重送</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* 版面：單欄講義，整頁同一個底色。先玩一次是一個小模型：選這一輪做過什麼、背景有沒有東西在跑、哪一版，按下去讓它碰到額度 */
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .act { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible, .act:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.act.go { background: var(--ink); color: var(--paper); align-self: flex-start; }
+.procs { display: flex; flex-wrap: wrap; gap: 10px; }
+.proc { border: 2px solid var(--ink); border-radius: 12px; padding: 10px 14px; min-width: 11em; flex: 1 1 11em; display: flex; flex-direction: column; gap: 4px; background: var(--panel); }
+.proc.gone { border-style: dashed; color: var(--soft); background: transparent; }
+.proc b { font-family: var(--font-code); font-size: 14px; }
+.proc small { font-size: 13px; line-height: 1.6; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 520px) { .facts { grid-template-columns: minmax(0, 1fr); } }
+.facts div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); min-width: 0; }
+.facts small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; }
+.facts span { font-weight: 700; font-size: 15px; }
+.chat { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.chat li { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 14.5px; line-height: 1.7; }
+.chat li.err { color: var(--block); border-color: var(--block); font-family: var(--font-code); font-size: 13px; }
+.chat li.said { font-weight: 700; }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; }
+.verdict[hidden] { display: none; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict.calm { color: var(--soft); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); margin-top: 4px; }
+.tester { display: flex; flex-direction: column; gap: 10px; }
+.tester textarea, .tester select { font: inherit; font-family: var(--font-code); font-size: 13.5px; color: var(--ink); background: var(--panel); border: 2px solid var(--ink); border-radius: 10px; padding: 8px 10px; width: 100%; }
+.tester textarea { min-height: 4.5em; resize: vertical; }
+.tester label { font-size: 13px; color: var(--soft); font-weight: 700; display: flex; flex-direction: column; gap: 4px; }
+.tester pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>額度用完自動換模型：做過事的那一輪，不重送</h1>
+    <p class="lead">Flaude 的一格用 Fable 跑到額度用完時，會自動改用 Opus，把同一句再送一次。這個功能加進來 28 分鐘後就改了：這一輪如果已經跑過工具，只換模型、不重送，留一句話讓你決定。已經做過的事，再送一次可能會再做一次。</p>
+    <p>這篇拆三件事：自動重送為什麼危險、用什麼訊號判斷「已經做過事」、為什麼背景還有指令在跑時連模型都不換。</p>
+    <p class="soft">文中對話裡的字照程式原樣。實驗是我用 Flaude 測試裡的假 claude 跑的，沒有連真的模型。</p>
+  </section>
+
+  <section>
+    <h2>問題在哪</h2>
+    <p>Flaude 的每一格開一個 Claude Code 程序，綁一個模型。額度是分模型算的：Fable 用完了，Opus 可能還有。所以 12 月 18 日加了這個功能：一輪結束在「You've hit your Fable limit」這種錯誤時，放掉程序，把同一句放回隊伍最前面，用 Opus 接著同一個 session 再送一次。</p>
+    <p>哪些錯誤算數，由一個小函式決定。只有「這一格正在用的那個模型」自己的額度用完才換；整個訂閱用完、或這格已經在 Opus 上，照常報錯，不會繞圈：</p>
+    <pre><code><span class="dim">// lib/pickers.js（HOP_TO 直接寫成 'opus'）</span>
+const LIMITED = /hit your (\w+) limit(?:\s*·\s*resets ([^(\n]+?)\s*(?:\(|$))?/i;
+const FAMILIES = ['fable', 'mythos', 'opus', 'sonnet', 'haiku'];
+
+function limitHop(text, model) {
+  const said = LIMITED.exec(String(text || ''));
+  const family = said ? said[1].toLowerCase() : '';
+  const running = String(model || '').toLowerCase();
+  <span class="hl">if (!FAMILIES.includes(family) || !running.includes(family) || running.includes('opus')) return null;</span>
+  const name = family[0].toUpperCase() + family.slice(1);
+  const back = said[2] ? `（${said[2].trim()} 恢復）` : '';
+  return { model: 'opus', says: `${name} 的額度用完了${back}，這格改用 opus，同一句再送一次。之後要換回來打 /model ${family}。` };
+}</code></pre>
+    <p>漏掉的是時間點。額度不一定在一輪剛開始時用完，也可能做到一半。你說「下單」，Claude 已經跑了 <code>curl -X POST /order</code>，接著額度用完。第一版照樣把「下單」用 Opus 再送一次。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次</h2>
+    <p>你說了「下單」。選這一輪碰到額度之前做了什麼、背景有沒有東西在跑、是哪個錯誤、哪一版，按下去讓它碰到額度，看程序、送出次數和格子裡出現的字。</p>
+    <div class="lab">
+      <div class="ctl">
+        <b>碰到額度之前，這一輪做了什麼</b>
+        <div class="opts" data-group="tool" role="group" aria-label="碰到額度之前，這一輪做了什麼">
+          <button type="button" data-v="none">還沒跑任何工具</button>
+          <button type="button" data-v="read">讀了一個檔（Read）</button>
+          <button type="button" data-v="order">跑了 curl -X POST /order</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <b>這格的背景</b>
+        <div class="opts" data-group="bg" role="group" aria-label="這格的背景">
+          <button type="button" data-v="no">沒有東西在跑</button>
+          <button type="button" data-v="yes">有一個開著的伺服器</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <b>碰到的錯誤</b>
+        <div class="opts" data-group="err" role="group" aria-label="碰到的錯誤">
+          <button type="button" data-v="fable">Fable 的額度（這格在 Fable）</button>
+          <button type="button" data-v="opus">Opus 的額度（這格已經在 Opus）</button>
+          <button type="button" data-v="api">別的錯誤（API Error: 500）</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <b>哪一版</b>
+        <div class="opts" data-group="ver" role="group" aria-label="哪一版">
+          <button type="button" data-v="old">第一版（一律重送）</button>
+          <button type="button" data-v="new">28 分鐘後的版本</button>
+        </div>
+      </div>
+      <button type="button" class="act go" id="hit">讓這一輪碰到額度</button>
+      <div class="procs" id="procs" aria-label="claude 程序"></div>
+      <div class="facts">
+        <div><small>「下單」這句送出了幾次</small><span id="sends">1</span></div>
+        <div><small>背景的伺服器</small><span id="server">沒有</span></div>
+      </div>
+      <ol class="chat" id="chat" aria-live="polite" aria-label="格子裡出現的字"></ol>
+      <div class="verdict" id="verdict" hidden></div>
+    </div>
+    <p>預設是第一版、跑過 <code>curl -X POST /order</code>：「下單」送了兩次。換成 28 分鐘後的版本，只送一次，格子裡多一句話請你決定。再把第一排換成「還沒跑任何工具」，新版也會自動重送，因為這一輪還沒有工具紀錄。</p>
+    <p class="soft">判斷用的是 Flaude 的 <code>limitHop</code> 原樣；換不換、送不送照 <code>lib/conversation.js</code> 的 <code>hopModel</code> 兩個版本的寫法。</p>
+  </section>
+
+  <section>
+    <h2>一、自動重送，就可能做兩次</h2>
+    <p>自動重送聽起來只是「再試一次」。但送出去的那句話可能已經讓對方做了事：下了單、寄了信、改了檔。不重送，最多做一次；重送，就可能做兩次。重送安全的情況只有兩種：確定第一次還沒做事，或那件事做兩次也一樣（讀一個檔、把開關設成「開」）。下單兩種都不是。</p>
+    <p>網路請求的函式庫也是這樣想的。Python 的 urllib3、Node 的 got，預設會自動重試的方法裡都沒有 POST：GET 重送一次只是多讀一次，POST 重送一次可能多建一筆。urllib3 還把錯誤分成兩種，原始碼的註解寫得很直白（我翻的）：連線都還沒建立就失敗，是「相當確定伺服器沒收到請求，所以重試應該是安全的」，這種不管什麼方法都重試；請求已經開始送了才出錯，是「要假設伺服器已經開始處理了」，這種才看方法。還沒送到就重送，可能已經開始做了就不送，跟 Flaude 底下的判斷是同一個道理。</p>
+    <p class="soft">對照的是 urllib3 2.8.1 的原始碼和 got 11.8.6 的預設值。</p>
+    <p>這裡還有一點不一樣：重送是接著同一個 session，接得上的話，Claude 看得到自己上一輪跑過 <code>curl -X POST /order</code>，不一定會再下一次單。程式的註解用的也是「could」。可是「可能做兩次」就夠了，下單不是能賭的事。</p>
+  </section>
+
+  <section>
+    <h2>二、「做過事了」用最保守的訊號判斷</h2>
+    <p>要判斷這一輪有沒有做事，可以去分析跑的是哪個工具、指令是讀還是寫。Flaude 不分析，只看這句話之後，格子裡有沒有工具的紀錄：</p>
+    <pre><code><span class="dim">// lib/conversation.js 的 hopModel，簡化過</span>
+const from = st.items.findIndex((it) =&gt; it.id === inflight.itemId);
+<span class="hl">const acted = st.items.slice(from + 1).some((it) =&gt; it.kind === 'tool');</span>
+letGo();                                   <span class="dim">// 放掉這個程序</span>
+st = { ...st, nextModel: 'opus' };         <span class="dim">// 下一句起改用 opus</span>
+if (acted) {
+  addItem({ kind: 'line', text: '…這一輪做到一半停了，沒有重送（怕同一件事做兩次）；要接著做就說一句。' });
+  return goIdle();
+}
+pending = [inflight].concat(pending);      <span class="dim">// 還沒做事：同一句排回最前面</span>
+goIdle(true);</code></pre>
+    <p>連只讀了一個檔都算「做過事」。這是故意的取捨，因為兩種錯的代價差很多：</p>
+    <ul>
+      <li><b>該重送卻沒送：</b>你多打一句「繼續」，這一句就用 Opus 接著做。</li>
+      <li><b>不該重送卻送了：</b>可能多一張訂單、多一封信。</li>
+    </ul>
+    <p>分不清楚的時候，選代價小的那邊。代價也看得到：只讀過檔的那一輪，其實可以安全重送，它還是不送；後面沒有排隊的句子、旁邊也沒有人的時候，這一輪就停在那裡，等人說一句。Flaude 自動跑的檢查也是先用 Fable，額度用完時，只有還沒跑工具的那一輪會自動換 Opus 接著做。</p>
+    <p>另一個保守的地方在 <code>limitHop</code> 自己。它是照 Claude Code 錯誤訊息的字寫的正規式。哪天訊息改到它認不出來，就回傳 <code>null</code>，結果是照常報錯，不是亂重送。出錯的方向也選在安全的那一邊。</p>
+  </section>
+
+  <section>
+    <h2>三、背景還有指令，連模型都不換</h2>
+    <p>換模型的做法是放掉現在的程序，下一句用 <code>--model opus</code> 開一個新的、接著同一個 session。問題是，這格可能在背景開著東西，例如一個開發用的伺服器。它是舊程序開的，程序一放掉，這格就管不到它了，它也可能跟著舊程序停掉。程式的註解只寫了一句：放掉程序會失去它。</p>
+    <p>所以背景還有指令在跑時，連自動換都不換，錯誤照常顯示，再補一句：</p>
+    <pre><code>if (active &amp;&amp; <span class="hl">control.background() &gt; 0</span>) {
+  addItem({ kind: 'error', text: clip(op.text, 600) });
+  addItem({ kind: 'line', text: `這格還有指令在背景跑，沒有自動換模型。它停了以後打 /model ${hop.model} 再說一次。` });
+  return goIdle();
+}</code></pre>
+    <p>第一版手動的 <code>/model</code> 早就有這條規矩（「這格還有指令在背景跑（例如開著的伺服器），它停了再換。」），自動換的那條路卻沒有。同一件事從兩個入口進來，只有一個入口記得檢查。</p>
+  </section>
+
+  <section>
+    <h2>怎麼抓到的，怎麼確認真的對</h2>
+    <p>第一版是 12 月 18 日 06:42 的 commit。修正在 07:10 的另一個 commit 裡，中間隔著兩個不相干的 commit；它的標題講的是工具名稱的顏色，說明裡才寫到這件事：</p>
+    <pre><code>Also from GPT's review: out of the limit after a tool ran, the model is switched but the sentence is not said
+again (a tool run twice could do a thing twice); not while a command runs in the background; ...
+The two new tests were seen to fail with those fixes taken out.</code></pre>
+    <p>也就是說，是 GPT 審程式時指出了風險，不是真的下了兩次單。修正跟著兩個新測試一起進來，其中一個就是「下單」：假的 claude 送出一筆跑過 <code>curl -X POST /order</code> 的工具紀錄（只是紀錄，沒有真的連線），再回 Fable 的額度錯誤，測試檢查從頭到尾只開過一個程序。</p>
+    <p>我把這個測試，連同第一版就有的那個額度測試，放回修正前的程式上跑。「下單」那個失敗了，多開了第二個程序：</p>
+    <pre><code>not ok 2 - out of the limit after a tool ran: the model is switched for the next sentence, but this one is not said again
+    nothing was said again
+  expected: 1
+  actual: 2</code></pre>
+    <p>換回修正後的版本，兩個都過；現在的版本也都過。再用同一個情境數實際送出的句子：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>版本</th><th>claude 程序</th><th>「下單」送出</th><th>格子裡出現的字</th></tr></thead>
+        <tbody>
+          <tr><td>修正前</td><td class="mono">2（第二個用 opus）</td><td class="mono"><span class="block">2 次</span></td><td>Fable 的額度用完了（Dec 22, 7pm 恢復），這格改用 opus，同一句再送一次。之後要換回來打 /model fable。</td></tr>
+          <tr><td>修正後（現在也一樣）</td><td class="mono">1</td><td class="mono"><span class="pass">1 次</span></td><td>Fable 的額度用完了（Dec 22, 7pm 恢復），這格改用 opus。之後要換回來打 /model fable。這一輪做到一半停了，沒有重送（怕同一件事做兩次）；要接著做就說一句。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><code>limitHop</code> 我也直接餵了幾種錯誤：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>錯誤訊息</th><th>這格的模型</th><th>結果</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">You've hit your Fable limit · resets Dec 22, 7pm (Asia/Taipei).</td><td class="mono">claude-fable-5-2</td><td><span class="pass">換 opus</span></td></tr>
+          <tr><td class="mono">You've hit your Fable limit · …</td><td class="mono">claude-opus-5-5</td><td>null，不是這格的模型</td></tr>
+          <tr><td class="mono">You've hit your Opus limit · resets 3am</td><td class="mono">claude-opus-5-5</td><td>null，已經在 opus</td></tr>
+          <tr><td class="mono">You've hit your Sonnet limit · resets 3am</td><td class="mono">claude-sonnet-5-6</td><td><span class="pass">換 opus</span></td></tr>
+          <tr><td class="mono">You've hit your limit · resets 5pm</td><td class="mono">claude-fable-5-2</td><td>null，沒說是哪個模型</td></tr>
+          <tr><td class="mono">API Error: 500</td><td class="mono">claude-fable-5-2</td><td>null</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>背景指令那一條沒有自己的測試，上面的情境我也沒有為它另外跑。它的根據是程式本身，和手動 <code>/model</code> 同一條規矩。</p>
+    <div class="tester">
+      <label>自己試 <code>limitHop</code>：貼一段錯誤訊息<textarea id="t-text" spellcheck="false">You've hit your Fable limit · resets Dec 22, 7pm (Asia/Taipei). Switch to another model</textarea></label>
+      <label>這格的模型<select id="t-model"><option>claude-fable-5-2</option><option>claude-opus-5-5</option><option>claude-sonnet-5-6</option><option>claude-haiku-5-5</option></select></label>
+      <pre id="t-out" aria-live="polite"></pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>記一句話就好</h2>
+    <p><b>自動重送之前，先確定上一次還沒做事，或那件事做兩次也沒關係；分不清楚，就交給人。</b>Flaude 用的訊號很粗，有工具紀錄就不送；粗，但一眼看得出它什麼時候會說「不送」。</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  // lib/pickers.js limitHop, as it is
+  var LIMITED = /hit your (\w+) limit(?:\s*·\s*resets ([^(\n]+?)\s*(?:\(|$))?/i;
+  var FAMILIES = ['fable', 'mythos', 'opus', 'sonnet', 'haiku'];
+  var HOP_TO = 'opus';
+  function limitHop(text, model) {
+    var said = LIMITED.exec(String(text || ''));
+    var family = said ? said[1].toLowerCase() : '';
+    var running = String(model || '').toLowerCase();
+    if (FAMILIES.indexOf(family) < 0 || running.indexOf(family) < 0 || running.indexOf(HOP_TO) >= 0) return null;
+    var name = family[0].toUpperCase() + family.slice(1);
+    var back = said[2] ? '（' + said[2].trim() + ' 恢復）' : '';
+    return { model: HOP_TO, says: name + ' 的額度用完了' + back + '，這格改用 ' + HOP_TO + '，同一句再送一次。之後要換回來打 /model ' + family + '。' };
+  }
+
+  var ERRORS = {
+    fable: { text: "You've hit your Fable limit · resets Dec 22, 7pm (Asia/Taipei).", model: 'claude-fable-5-2' },
+    opus: { text: "You've hit your Opus limit · resets 3am", model: 'claude-opus-5-5' },
+    api: { text: 'API Error: 500 {"type":"error","error":{"type":"api_error"}}', model: 'claude-fable-5-2' }
+  };
+  var state = { tool: 'order', bg: 'no', err: 'fable', ver: 'old' };
+  var procsEl = document.getElementById('procs');
+  var sendsEl = document.getElementById('sends');
+  var serverEl = document.getElementById('server');
+  var chatEl = document.getElementById('chat');
+  var verdictEl = document.getElementById('verdict');
+  var TOOL_LINE = { none: '', read: 'Read  package.json', order: 'Bash  curl -X POST /order' };
+
+  function esc(text) { return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function short(model) { return model.replace(/^claude-/, ''); }
+
+  /** What one round that ends on the error comes to, in either version. */
+  function outcome() {
+    var e = ERRORS[state.err];
+    var hop = limitHop(e.text, e.model);
+    var tool = TOOL_LINE[state.tool];
+    var first = { model: short(e.model), sent: ['下單'], tool: tool, gone: false };
+    var r = { procs: [first], sends: 1, server: state.bg === 'yes' ? '還在跑' : '沒有', chat: [], kind: '' };
+    if (!hop) {
+      r.chat.push({ cls: 'err', text: e.text });
+      r.kind = 'nohop';
+      return r;
+    }
+    if (state.ver === 'old') {
+      first.gone = true;
+      r.procs.push({ model: 'opus', sent: ['下單'], tool: '', gone: false });
+      r.sends = 2;
+      if (state.bg === 'yes') r.server = '這格管不到了，可能已經停了';
+      r.chat.push({ cls: 'said', text: hop.says });
+      r.kind = 'oldResend';
+      return r;
+    }
+    if (state.bg === 'yes') {
+      r.chat.push({ cls: 'err', text: e.text });
+      r.chat.push({ cls: 'said', text: '這格還有指令在背景跑，沒有自動換模型。它停了以後打 /model ' + hop.model + ' 再說一次。' });
+      r.kind = 'bgStay';
+      return r;
+    }
+    first.gone = true;
+    if (state.tool !== 'none') {
+      r.chat.push({ cls: 'said', text: hop.says.replace(/，同一句再送一次。/, '。') + '這一輪做到一半停了，沒有重送（怕同一件事做兩次）；要接著做就說一句。' });
+      r.kind = 'acted';
+      return r;
+    }
+    r.procs.push({ model: 'opus', sent: ['下單'], tool: '', gone: false });
+    r.sends = 2;
+    r.chat.push({ cls: 'said', text: hop.says });
+    r.kind = 'newResend';
+    return r;
+  }
+
+  function say(cls, head, small) {
+    verdictEl.hidden = false;
+    verdictEl.className = 'verdict ' + cls;
+    verdictEl.innerHTML = esc(head) + (small ? '<small>' + esc(small) + '</small>' : '');
+  }
+
+  function judge(r) {
+    var bgLost = state.bg === 'yes' && r.kind === 'oldResend';
+    if (r.kind === 'nohop' && state.err === 'opus') return say('calm', '這格已經在 opus，沒有可以再換的，照常報錯：不換模型、不重送。', '整個訂閱用完、別的模型的額度、別的錯誤，也都走這條路，不會繞圈。');
+    if (r.kind === 'nohop') return say('calm', '這不是額度用完，照常報錯：不換模型、不重送。', 'limitHop 只認「hit your 某個模型 limit」這種字。');
+    if (r.kind === 'oldResend' && state.tool === 'order') return say('block', '「下單」送了兩次。第一次已經跑過 curl -X POST /order，第二次可能再下一張單。', bgLost ? '背景的伺服器也顧不到了：它是舊程序開的，可能也跟著停了。' : '接得上同一個 session 的話，它看得到上一輪做過的事，不一定會再下單；但可能。');
+    if (bgLost) return say('block', '換 opus 重送了，背景的伺服器卻顧不到了。', '它是舊程序開的，這格管不到了，可能也跟著停了。手動的 /model 碰到這種情況會先拒絕，第一版自動換的這條路沒有。');
+    if (r.kind === 'oldResend' && state.tool === 'read') return say('calm', '換 opus 重送。這次剛好沒事：這一輪只讀過檔，重送就是再讀一次。', '第一版不看這一輪做過什麼，一律重送。');
+    if (r.kind === 'oldResend') return say('pass', '換 opus 重送。這一輪還沒有工具紀錄，重送不會把哪件事做兩次。', '');
+    if (r.kind === 'bgStay') return say('calm', '背景還有指令在跑：不自動換，免得放掉程序時連它一起失去。', '錯誤照常顯示。它停了以後，你打 /model opus 再說一次。');
+    if (r.kind === 'acted' && state.tool === 'read') return say('calm', '只讀過檔也算跑過工具：這句不重送，下一句起改用 opus。', '判斷只看有沒有工具紀錄，寧可讓你多說一句「繼續」。');
+    if (r.kind === 'acted') return say('pass', '只換模型，不重送。「下單」只送了一次。', '下一句起這格用 opus；要接著做，你說一句就好。');
+    return say('pass', '這一輪還沒有工具紀錄，換 opus 重送，你不用做任何事。', '');
+  }
+
+  function draw(r) {
+    procsEl.innerHTML = r.procs.map(function (p) {
+      var lines = p.sent.map(function (s) { return '送出：' + esc(s); });
+      if (p.tool) lines.push('跑過：' + esc(p.tool));
+      lines.push(p.gone ? '已放掉' : '還在');
+      return '<div class="proc' + (p.gone ? ' gone' : '') + '"><b>claude（' + esc(p.model) + '）</b><small>' + lines.join('<br>') + '</small></div>';
+    }).join('');
+    sendsEl.textContent = String(r.sends);
+    serverEl.textContent = r.server;
+    chatEl.innerHTML = r.chat.map(function (c) { return '<li class="' + c.cls + '">' + esc(c.text) + '</li>'; }).join('');
+  }
+
+  function idle() {
+    var e = ERRORS[state.err];
+    draw({ procs: [{ model: short(e.model), sent: ['下單'], tool: TOOL_LINE[state.tool], gone: false }], sends: 1, server: state.bg === 'yes' ? '還在跑' : '沒有', chat: [] });
+    verdictEl.hidden = true;
+  }
+
+  document.querySelectorAll('.opts').forEach(function (group) {
+    var key = group.getAttribute('data-group');
+    var buttons = group.querySelectorAll('button');
+    function mark() { buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === state[key])); }); }
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () { state[key] = b.getAttribute('data-v'); mark(); idle(); });
+    });
+    mark();
+  });
+  document.getElementById('hit').addEventListener('click', function () { var r = outcome(); draw(r); judge(r); });
+  idle();
+
+  // The tester under the tables: limitHop on what is pasted.
+  var tText = document.getElementById('t-text');
+  var tModel = document.getElementById('t-model');
+  var tOut = document.getElementById('t-out');
+  function test() { var got = limitHop(tText.value, tModel.value); tOut.textContent = got ? JSON.stringify(got, null, 1) : 'null：照常報錯，不換模型'; }
+  tText.addEventListener('input', test);
+  tModel.addEventListener('change', test);
+  test();
+})();
+</script>
+</body>
+</html>
