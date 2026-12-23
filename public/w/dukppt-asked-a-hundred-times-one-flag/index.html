@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>忙的時候被叫了一百次，記一次就夠</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6; --ink: #14110e; --soft: #5d5348; --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5); --code-bg: #14110e; --code-fg: #efe4d6; --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24); --pass: #1f6b3a; --block: #a32a1c; --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+.ph { display: inline-block; }
+p { margin: 0; }
+a { color: inherit; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; font-variant-ligatures: none; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; font-variant-ligatures: none; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.flow { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.flow li { display: grid; grid-template-columns: 7.2em 1fr; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 15px; line-height: 1.6; }
+.flow li b { font-weight: 900; }
+.flow li.good { border-color: var(--pass); }
+.flow li.bad { border-color: var(--block); }
+@media (max-width: 480px) { .flow li { grid-template-columns: 1fr; gap: 0; } }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); margin-top: 4px; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono, .mono { font-family: var(--font-code); font-size: 13px; font-variant-ligatures: none; }
+td.num { font-family: var(--font-code); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.pass { color: var(--pass); }
+.block { color: var(--block); }
+td .pass, td .block { font-weight: 700; }
+
+/* 這頁多的 */
+.tri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tri > div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.tri h3 { margin: 0; font-size: 15px; font-weight: 900; line-height: 1.4; }
+.tri .how { font-family: var(--font-code); font-size: 11.5px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere; font-variant-ligatures: none; min-height: 3em; }
+.dots { display: flex; flex-wrap: wrap; gap: 3px; align-content: flex-start; --s: 16px; min-height: 35px; }
+.dots.many { --s: 7px; min-height: 57px; }
+.dots i { width: var(--s); height: var(--s); border-radius: 2px; border: 2px solid var(--block); }
+.dots.many i { border-width: 1px; }
+.dots i.now { background: var(--mark); border-color: var(--ink); }
+.dots i.done { background: var(--pass); border-color: var(--pass); }
+.nums { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; font-size: 13px; line-height: 1.7; margin: 0; }
+.nums dt { color: var(--soft); } .nums dd { margin: 0; font-family: var(--font-code); text-align: right; font-weight: 700; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--soft); }
+.key i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; border: 2px solid var(--block); margin-right: 6px; vertical-align: -1px; }
+.key i.now { background: var(--mark); border-color: var(--ink); } .key i.done { background: var(--pass); border-color: var(--pass); }
+.go { display: flex; flex-wrap: wrap; gap: 8px; }
+.go button { font: inherit; font-size: 15px; font-weight: 900; padding: 8px 20px; border-radius: 999px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer; }
+.go button.second { background: transparent; color: var(--ink); }
+.go button:disabled { opacity: 0.4; cursor: default; }
+.go button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.jobs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.jobs > div { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.jobs h3 { margin: 0; font-size: 16px; font-weight: 900; line-height: 1.4; }
+.jobs p { font-size: 13.5px; line-height: 1.6; color: var(--soft); }
+.jobs dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font-size: 14px; line-height: 1.8; }
+.jobs dt { color: var(--soft); } .jobs dd { margin: 0; text-align: right; } .jobs dd.pick { font-weight: 900; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.four td:first-child { min-width: 8.5em; } .four td { min-width: 6.5em; }
+@media (max-width: 600px) { .tri, .jobs { grid-template-columns: 1fr; } .tri .how { min-height: 0; } }
+</style>
+</head>
+<body>
+<main>
+<section>
+    <h1><span class="ph">忙的時候被叫了一百次，</span><span class="ph">記一次就夠</span></h1>
+    <p class="lead">dukppt 是我做的簡報程式，裡面有一個梗圖資料夾。新的圖放進去，程式請 AI 一張一張看，再搬到「困惑」「得意」這些分類裡，看一張大約 7 秒。看到一半又進來十張，每一張都叫程式分類一次。程式沒有把這十次排成隊，只用一個布林值記「有人叫過」，十張都分好了。</p>
+    <p>原因一句話：圖本來就在資料夾裡，「有新圖」這句通知只是在說「再看一次」。忙的時候聽到一次，和聽到一百次，要做的事一樣。再往下想一步，這裡連那個布林值都可以不要。</p>
+    <p>這篇拆三件事：通知裡到底說了什麼、什麼時候連這一次都不用記、旗子怎麼放才不會漏。</p>
+    <p class="soft">這個功能的第一版就有旗子，所以這不是修 bug 的故事。會漏的那些，大多是我把同一段程式改成別種寫法試出來的，AI 換成了我可以控制快慢的假貨。dukppt 自己的寫法也有兩個小地方差一點，第三節會講。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">先玩一次</span></h2>
+    <p>三個資料夾一模一樣，裡面各有三張圖。只有一個地方不同：正在忙的時候又被叫，怎麼辦。按「開始」，程式會去看第一張，看到一半新圖就進來，來一張叫一次。</p>
+    <div class="lab">
+      <div class="ctl"><b>看到一半，進來幾張</b><div class="opts" id="many" role="group" aria-label="進來幾張">
+        <button type="button" data-v="1">1 張</button><button type="button" data-v="10">10 張</button><button type="button" data-v="100">100 張</button>
+      </div></div>
+      <div class="ctl"><b>AI</b><div class="opts" id="ai" role="group" aria-label="AI 的狀況">
+        <button type="button" data-v="ok">好好的</button><button type="button" data-v="down">壞掉了，每次都失敗</button>
+      </div></div>
+      <div class="go"><button type="button" id="start">開始</button><button type="button" id="again" class="second" disabled>做完之後，再叫一次</button></div>
+      <div class="tri" id="tri"></div>
+      <p class="key"><span><i></i>還在外面</span><span><i class="now"></i>正在看</span><span><i class="done"></i>分好了</span></p>
+      <p class="verdict" id="say" aria-live="polite">按「開始」。</p>
+    </div>
+    <p class="soft">「一支旗子」那欄的 sortAll 和 sortSoon 是程式真的那兩個函式，另外兩欄只改了這兩個。問 AI 和搬檔案那一段簡化了。資料夾放在記憶體裡，第一張放慢成 1.3 秒，讓新圖來得及進來，後面每張不到半秒。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">一、通知只說了一句話：</span><span class="ph">再看一次</span></h2>
+    <p>「有新圖」聽起來像一件要記下來的事。其實該記的已經記好了，圖就放在資料夾最上層。叫的人沒有帶別的消息，只是請程式再去看一眼。</p>
+    <pre><code><span class="dim">// dukppt 的分類函式，節錄。sorting 是鎖，again 是旗子</span>
+async function sortAll() {
+  do {
+    <span class="hl">again = false</span>
+    for (const name of picturesIn(dir)) {
+      if (!(await sortOne(name))) return
+    }
+  } while (<span class="hl">again</span>)
+}
+
+return function sortSoon() {
+  if (sorting) { <span class="hl">again = true</span>; return sorting }
+  sorting = sortAll().finally(() =&gt; { sorting = null })
+  return sorting
+}</code></pre>
+    <p>正在忙的時候被叫，只把旗子舉起來。這一輪看完，旗子舉著，就把資料夾從頭再掃一次。掃到的是那一刻全部的圖，所以中間來了幾張、被叫幾次，都不用記。</p>
+    <p>要做的事放在資料夾裡，還有一個好處：關掉程式也不會忘。我寫了一支只跑這個函式的小程式，在看第一張的時候把它結束，重開以後叫一次，四張都分好了。改成把檔名記在陣列裡，重開後四張都還在外面。</p>
+    <p>這跟髒旗標（dirty flag）是同一個想法：只記「有變」，不記變了幾次。webpack 的 watch 裡也有一支，叫 invalid：編譯到一半，有人呼叫 <code>invalidate()</code> 要它重編，就把它設成 true，編完再編一次。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">二、放手之前先問：</span><span class="ph">從這邊看得出還有沒有事嗎</span></h2>
+    <p>最常見的寫法是一行 <code>if (sorting) return</code>。這一行沒有錯，它管的是同一時間只跑一個。會漏，是因為後面只掃了一次資料夾：一開始拿到的清單做完就放手，中間進來的沒有人管，也不會報錯。我在另一個專案真的踩過，寫在<a href="/EverNote/posts/useeffect-retrigger-pending/">上傳五張圖，只處理了一張</a>。</p>
+    <p>漏幾張還要看手速。十張圖一張一張收，每張看 7 秒，每隔 0.9 秒收一張，最後只漏 1 張，很像偶爾才有的小毛病。每隔 2.4 秒收一張，就漏 6 張。因為第一張看完就收工，下一個叫的人才開始第二趟，順便把前面沒人管的撿走。第二趟開始以後才來的，又沒有人管。</p>
+    <p>所以放手之前要再看一眼。看什麼呢？下面四種工作，答案不一樣。每一種都叫 101 次，後面 100 次都在第一次還沒做完的時候到。</p>
+    <div class="lab">
+      <div class="go"><button type="button" id="run">每一種都叫 101 次</button></div>
+      <div class="jobs" id="jobs"></div>
+      <p class="verdict" id="jobs-say" aria-live="polite">還沒跑。</p>
+    </div>
+    <ul>
+      <li><b>看得出來，而且看一眼不用等，就再看一眼。</b>資料夾空了沒，畫面上的字和存好的一不一樣。這種連旗子都不用。看一眼要 await 的話，旗子還是要留著，因為等答案的時候也會有人來叫。</li>
+      <li><b>看不出來，才舉旗子。</b>伺服器的資料換了，手上這份自己不會知道，只能靠有人說。說一百次，也只要記一次。</li>
+      <li><b>通知本身就是內容，一支旗子就不夠。</b>按讚 101 下，每一下都要算，那就排隊。或是先把每一下寫下來，再叫程式去數，就又看得出來了。音量拉桿也帶著內容，可是只有最後的位置算數，記住最後一個值就夠。</li>
+    </ul>
+    <p>webpack 的 watch 剛好兩種都用。有人叫它重編，它看不出來，就靠前面說的那支旗子。編譯到一半有檔案變了，它看得出來，所以不用旗子。它是先放手，再回頭看哪些檔案變過，看到有變就自己再編一次，所以那一眼要等也沒關係。</p>
+    <p>那全部都排隊呢？每叫一次就輪到一次，失敗有接住的話，就不會漏。梗圖這樣做平常也不貴，多出來的只是去看一個空的資料夾，一次大約 0.1 毫秒。換成重抓資料就貴了，叫 101 次，就真的跟伺服器要 101 次。梗圖的代價在 AI 壞掉的時候：叫了 100 次，它照樣試 101 次，每次都是同一張。</p>
+    <p>照這樣說，dukppt 的梗圖是第一種，看一眼資料夾也不用等，<b>旗子其實可以不要</b>。我在副本上把旗子拿掉，改成讀到資料夾空了為止，相關的兩個測試檔 22 個測試全過，其中會叫到分類的有 3 個。它還多接到一種圖：看到一半，有人用檔案總管直接丟一張進去，沒有叫程式。旗子只知道別人告訴它的事，那一張要等下次。</p>
+    <p>再看一眼也有代價。做失敗的那一張還留在原地，沒有配一條「失敗就停」，它會一直試下去。dukppt 本來就有這一條。可是停了以後，看到一半有人叫的那次也不算數，剩下的要等下次。這一點，放對地方的旗子比較好。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">三、旗子要這樣放，</span><span class="ph">才不會漏</span></h2>
+    <ul>
+      <li><b>先放好，再叫。</b>圖複製進資料夾之後才叫。反過來，程式可能在圖放好之前就看完了。</li>
+      <li><b>先放下旗子，再去讀。</b>讀的時候如果要等，反過來就會漏：清單已經拿到了，新的才進來、舉起旗子，接著旗子被放下。</li>
+      <li><b>失敗要在迴圈裡面接住。</b>做到一半有人叫過，接著這一輪失敗，直接跳出去，舉著的旗子就一起丟掉了。接住以後，同一輪裡被叫幾次，都只多試一輪。多試的那一輪裡沒有人再叫，就停。</li>
+      <li><b>最後看那一次，和放手，要在同一步。</b>中間只要隔一個 await，剛好卡在那裡的人看到「還在忙」就走，可是已經沒有人會再看了。不用旗子、改成再看一眼的時候，這條也要守，我那份拿掉旗子的副本就還沒守。</li>
+    </ul>
+    <pre id="copy"><code><span class="dim">// 要用旗子的時候這樣寫。oneRound 是做一輪，showError 是把錯誤告訴人，它自己不能再出錯</span>
+let running = false, again = false
+
+async function refresh() {
+  if (running) { again = true; return }   <span class="dim">// 忙的時候叫，馬上就回去，不會等到做完</span>
+  running = true
+  try {
+    do {
+      again = false
+      <span class="hl">try { await oneRound() } catch (err) { showError(err) }</span>   <span class="dim">// 失敗在這裡接住</span>
+    } while (again)
+  } finally {
+    <span class="hl">running = false</span>   <span class="dim">// 和上面那次看旗子之間，沒有 await</span>
+  }
+}</code></pre>
+    <p>忙的時候叫的人，await 完看到的可能還是舊資料。要讓他也等到做完，就在外面包一層，把正在跑的這一趟還給他：</p>
+    <pre id="wait"><code>let trip = null
+function refreshAndWait() {
+  if (running) { again = true; return trip }
+  trip = refresh()
+  return trip
+}</code></pre>
+    <p>記住的要是 refresh() 還回來的整趟。記成 oneRound() 那一輪，等到的還是舊資料。放手的還是上面那一行，沒有搬家。</p>
+    <p>四條裡的後兩條，dukppt 現在的寫法都差一點。看一張失敗，它就直接收工，舉著的旗子不算數，剩下的圖要等下一次有人叫。放手交給後面的 <code>.finally</code>，它要等目前這一段跑完才輪得到，跟最後一次看旗子之間就有一條縫。</p>
+    <p>這條縫有多大？我讓 AI 的答案和新的圖各等一次真的讀檔，新的圖再隨機晚 0 到 4 個 await，去撞它。兩萬兩千多回合一次都沒撞到，因為它們是兩個不同的事件。只改成等同一次讀檔，三萬六千多回合就漏了七千多次，全是剛好晚 2 個的那些。真的去問 AI，不會這麼剛好。</p>
+    <p>還有一種叫法，每次都會漏：資料夾空的時候叫了一次，同一步裡又放進一張，再叫一次。dukppt 沒有地方這樣叫。上面那段程式，這兩種都不漏。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">怎麼確認真的對</span></h2>
+    <p>同一個函式放在真的資料夾上，裡面三張圖，正在看第一張的時候發生左邊那件事：</p>
+    <div class="tablewrap"><table class="four">
+      <thead><tr><th>看到一半</th><th>只有鎖</th><th>再看一眼</th><th>一支旗子</th><th>每叫一次排一輪</th></tr></thead>
+      <tbody>
+        <tr><td>來 1 張，叫 1 次</td><td class="block">漏 1 張</td><td>不漏，掃 3 輪</td><td>不漏，掃 2 輪</td><td>不漏，掃 2 輪</td></tr>
+        <tr><td>來 10 張，叫 10 次</td><td class="block">漏 10 張</td><td>不漏，掃 3 輪</td><td>不漏，掃 2 輪</td><td>不漏，掃 11 輪</td></tr>
+        <tr><td>來 100 張，叫 100 次</td><td class="block">漏 100 張</td><td class="pass">不漏，掃 3 輪</td><td class="pass">不漏，掃 2 輪</td><td>不漏，掃 101 輪</td></tr>
+        <tr><td>來 100 張，叫 100 次，AI 一直壞</td><td>試 1 次</td><td class="pass">試 1 次</td><td class="pass">試 1 次（上面那種寫法：2 次）</td><td class="block">試 101 次</td></tr>
+        <tr><td>來 1 張，叫 1 次，正在看的那張失敗</td><td class="block">剩 4 張</td><td class="block">剩 4 張</td><td class="block">剩 4 張（上面那種寫法：都分好）</td><td>都分好</td></tr>
+        <tr><td>來 1 張，沒有叫</td><td class="block">漏 1 張</td><td class="pass">不漏</td><td class="block">漏 1 張</td><td class="block">漏 1 張</td></tr>
+      </tbody></table></div>
+    <p>「再看一眼」多掃的那一輪，就是最後確認真的空了的那一次。這裡只算重新找有哪些圖還沒分的次數。問 AI 前後還會讀資料夾，看有哪些分類，沒有算進去。</p>
+    <p>新圖改在看第二張、最後一張的時候才進來，前三列和最後一列都一樣。正在看的那張失敗，就跟時機有關，越晚失敗，剩下的越少。</p>
+    <p>專案自己的測試守著最重要的那一格：第二張正在看的那一刻，放進第三張、再叫一次，要求最後三張都分好。換成只有鎖，它就變紅。</p>
+    <p>記一句話就好：<b>放手之前再看一眼。看不出來，或看一眼要等，才舉旗子。</b></p>
+  </section>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // ===== 分類函式。flag 的 sortAll 和 sortSoon 是程式現在的原樣，lock 和 queue 只改了這兩個 =====
+  var MAKERS = {};
+  MAKERS.flag = function (world) {
+    var picturesIn = world.picturesIn, move = world.move;
+function createSorter({ dir, look }) {
+  async function sortOne(name) {   // 這一段簡化了
+    try { await look(name) } catch (err) { return false }
+    move(name)
+    return true
+  }
+
+  let sorting = null
+  let again = false
+  /** Every loose picture, one at a time; once more when sorting was asked for meanwhile. Stops at the first the AI fails on. */
+  async function sortAll() {
+    do {
+      again = false
+      for (const name of picturesIn(dir)) {
+        if (!(await sortOne(name))) return
+      }
+    } while (again)
+  }
+
+  return function sortSoon() {
+    if (sorting) { again = true; return sorting }
+    sorting = sortAll().finally(() => { sorting = null })
+    return sorting
+  }
+}
+    return createSorter;
+  };
+  MAKERS.lock = function (world) {
+    var picturesIn = world.picturesIn, move = world.move;
+function createSorter({ dir, look }) {
+  async function sortOne(name) {   // 這一段簡化了
+    try { await look(name) } catch (err) { return false }
+    move(name)
+    return true
+  }
+
+  let sorting = null
+  async function sortAll() {
+    for (const name of picturesIn(dir)) {
+      if (!(await sortOne(name))) return
+    }
+  }
+
+  return function sortSoon() {
+    if (sorting) return sorting
+    sorting = sortAll().finally(() => { sorting = null })
+    return sorting
+  }
+}
+    return createSorter;
+  };
+  MAKERS.queue = function (world) {
+    var picturesIn = world.picturesIn, move = world.move;
+function createSorter({ dir, look }) {
+  async function sortOne(name) {   // 這一段簡化了
+    try { await look(name) } catch (err) { return false }
+    move(name)
+    return true
+  }
+
+  let tail = Promise.resolve()
+  async function sortAll() {
+    for (const name of picturesIn(dir)) {
+      if (!(await sortOne(name))) return
+    }
+  }
+
+  return function sortSoon() {
+    const run = tail.then(sortAll)
+    tail = run.catch(() => {})
+    return run
+  }
+}
+    return createSorter;
+  };
+
+  // ===== 放在記憶體裡的資料夾 =====
+  function makeWorld() {
+    var where = new Map();                       // 檔名 → 分好了沒
+    var world = {
+      where: where, rounds: 0,
+      left: function () { return Array.from(where.values()).filter(function (done) { return !done; }).length; },
+      picturesIn: function () { world.rounds += 1; return Array.from(where.keys()).filter(function (n) { return !where.get(n); }).sort(); },
+      drop: function (name) { where.set(name, false); },
+      move: function (name) { where.set(name, true); }
+    };
+    return world;
+  }
+
+  // ===== 第一個示範 =====
+  var WAYS = [
+    ['lock', '只有鎖', 'if (sorting) return sorting'],
+    ['flag', '一支旗子（dukppt）', 'if (sorting) { again = true; return sorting }'],
+    ['queue', '每叫一次排一輪', 'tail = tail.then(sortAll).catch(…)']
+  ];
+  var many = 10, ai = 'ok', busy = false, current = null;   // current 是這一輪三欄各自的狀態，每輪都是新的
+  var views = WAYS.map(function (w) {
+    var card = el('div'); card.appendChild(el('h3', w[1])); card.appendChild(el('span', w[2], 'how'));
+    var dots = el('div', undefined, 'dots'); card.appendChild(dots);
+    var dl = el('dl', undefined, 'nums'), cells = {};
+    [['left', '還在外面'], ['rounds', '掃資料夾'], ['looks', '請 AI 看']].forEach(function (n) { dl.appendChild(el('dt', n[1])); cells[n[0]] = el('dd', '0'); dl.appendChild(cells[n[0]]); });
+    card.appendChild(dl); $('tri').appendChild(card);
+    return { key: w[0], dots: dots, cells: cells };
+  });
+  // 假的 AI：第一張慢慢看，讓新圖有時間進來；後面照張數決定快慢
+  function lookFor(c) {
+    return function (name) {
+      c.looks += 1; c.active += 1; c.now = name; draw(c);
+      var ms = c.looks === 1 ? 1300 : (many > 10 ? 40 : 320), works = ai === 'ok';
+      return wait(ms).then(function () { c.active -= 1; c.now = ''; if (!works) throw new Error('AI'); });
+    };
+  }
+  function newRun() {
+    current = views.map(function (view) {
+      var c = { view: view, world: makeWorld(), looks: 0, active: 0, now: '' };
+      view.dots.textContent = ''; view.dots.className = 'dots' + (many > 10 ? ' many' : '');
+      c.sortSoon = MAKERS[view.key](c.world)({ dir: 'memes', look: lookFor(c) });
+      ['a', 'b', 'c'].forEach(c.world.drop);
+      return c;
+    });
+    current.forEach(draw);
+  }
+  function draw(c) {
+    var n = 0, v = c.view;
+    c.world.where.forEach(function (done, name) {
+      var dot = v.dots.children[n]; if (!dot) { dot = el('i'); v.dots.appendChild(dot); }
+      dot.className = done ? 'done' : (c.now === name ? 'now' : ''); n += 1;
+    });
+    var left = c.world.left();
+    v.cells.left.textContent = left + ' 張'; v.cells.left.className = left ? 'block' : 'pass';
+    v.cells.rounds.textContent = c.world.rounds + ' 輪'; v.cells.looks.textContent = c.looks + ' 次';
+  }
+  async function untilQuiet() {
+    var still = 0;
+    while (still < 6) { await wait(30); current.forEach(draw); still = current.some(function (c) { return c.active; }) ? 0 : still + 1; }
+  }
+  function say(cls, big, small) { var p = $('say'); p.className = 'verdict' + (cls ? ' ' + cls : ''); p.textContent = big; if (small) p.appendChild(el('small', small)); }
+  // 結論照三欄實際剩下的張數寫，不用猜的
+  function by(key) { return current.filter(function (c) { return c.view.key === key; })[0]; }
+  function outside() { return current.reduce(function (sum, c) { return sum + c.world.left(); }, 0); }
+  function outsideText() {
+    return current.filter(function (c) { return c.world.left(); }).map(function (c) { return WAYS.filter(function (w) { return w[0] === c.view.key; })[0][1].replace('（dukppt）', '') + ' ' + c.world.left() + ' 張'; }).join('、');
+  }
+  function firstResult() {
+    var L = by('lock').world, F = by('flag'), Q = by('queue');
+    if (ai !== 'ok') return say('block', '同一張圖，排隊試了 ' + Q.looks + ' 次，旗子試了 ' + F.looks + ' 次。', '還在外面的有：' + outsideText() + '。把 AI 切回「好好的」，再叫一次試試看。');
+    if (!outside()) return say('pass', '三欄都分好了。');
+    say('block', '只有鎖的那一欄漏了 ' + L.left() + ' 張，沒有任何錯誤。', (F.world.left() || Q.world.left() ? '還在外面的有：' + outsideText() + '。' : '另外兩欄都分好了。') + '旗子掃了 ' + F.world.rounds + ' 輪資料夾，排隊掃了 ' + Q.world.rounds + ' 輪。');
+  }
+  function againResult(before) {
+    if (outside()) return say('block', 'AI 壞著，還在外面的有：' + outsideText() + '。', '把 AI 切回「好好的」，再叫一次。');
+    if (!before) return say('pass', '本來就都分好了，再叫一次只是多掃一輪。');
+    say('pass', '再叫一次，剩下的就被撿走了。', '圖一直在資料夾裡沒有不見，再叫一次就接著做。');
+  }
+  function setBusy(v) {
+    busy = v;
+    document.querySelectorAll('#many button, #ai button, #start').forEach(function (b) { b.disabled = v; });
+    $('again').disabled = v;
+  }
+  $('start').addEventListener('click', async function () {
+    if (busy) return;
+    setBusy(true); newRun();
+    say('', '正在看第一張…');
+    current.forEach(function (c) { c.sortSoon(); draw(c); });
+    await wait(650);
+    current.forEach(function (c) { for (var i = 0; i < many; i += 1) { c.world.drop('new-' + String(i).padStart(3, '0')); c.sortSoon(); } draw(c); });
+    say('', '第一張還在看，' + many + ' 張新圖進來了，叫了 ' + many + ' 次。');
+    await untilQuiet(); firstResult(); setBusy(false);
+  });
+  $('again').addEventListener('click', async function () {
+    if (busy) return;
+    var before = outside();
+    setBusy(true); say('', '又叫了一次…');
+    current.forEach(function (c) { c.sortSoon(); });
+    await untilQuiet(); againResult(before); setBusy(false);
+  });
+  function press(id, get, set) {
+    var mark = function () { document.querySelectorAll('#' + id + ' button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === String(get()))); }); };
+    $(id).addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && !busy) { set(b.dataset.v); mark(); } });
+    mark();
+  }
+  press('many', function () { return many; }, function (v) { many = Number(v); newRun(); $('again').disabled = true; say('', '按「開始」。'); });
+  press('ai', function () { return ai; }, function (v) { ai = v; });
+  newRun();
+
+  // ===== 第二個示範：四種工作配四種寫法，真的跑。第一次還在跑的時候，再叫 100 次 =====
+  function step() { return new Promise(function (r) { setTimeout(r, 0); }); }
+  var FOUR = [
+    ['lock', '只有鎖', function (work) { var on = false; return async function () { if (on) return; on = true; await work(); on = false; }; }],
+    ['look', '再看一眼', function (work, more) { var on = false; return async function () { if (on) return; on = true; do { await work(); } while (more()); on = false; }; }],
+    ['flag', '一支旗子', function (work) { var on = false, again = false; return async function () { if (on) { again = true; return; } on = true; do { again = false; await work(); } while (again); on = false; }; }],
+    ['queue', '每叫一次排一輪', function (work) { var tail = Promise.resolve(); return function () { tail = tail.then(work); return tail; }; }]
+  ];
+  // come 是有新東西，work 是做一輪，more 是「從這邊看得出還有事嗎」（看不出來就沒有），off 是差了多少
+  var JOBS = [
+    { name: '分類梗圖', why: '看得出來：分好的圖會離開資料夾', best: 'look', make: function () { var out = 0; return { come: function () { out += 1; }, work: async function () { var list = out; await step(); out -= list; }, more: function () { return out > 0; }, off: function () { return out ? '漏 ' + out + ' 張' : ''; } }; } },
+    { name: '自動存檔', why: '看得出來：拿畫面上的字和存好的比', best: 'look', make: function () { var typed = 0, saved = 0; return { come: function () { typed += 1; }, work: async function () { var now = typed; await step(); saved = now; }, more: function () { return saved !== typed; }, off: function () { return typed - saved ? '少存 ' + (typed - saved) + ' 個字' : ''; } }; } },
+    { name: '重抓資料', why: '看不出來：手上這份舊了，自己不會知道', best: 'flag', make: function () { var server = 0, page = 0; return { come: function () { server += 1; }, work: async function () { var got = server; await step(); page = got; }, off: function () { return server - page ? '停在舊的' : ''; } }; } },
+    { name: '按讚加一', why: '每一下都是內容，少做一次就少一個', best: 'queue', make: function () { var pressed = 0, likes = 0; return { come: function () { pressed += 1; }, work: async function () { await step(); likes += 1; }, off: function () { return pressed - likes ? '只加了 ' + likes : ''; } }; } }
+  ];
+  JOBS.forEach(function (job) {
+    var card = el('div'); card.appendChild(el('h3', job.name)); card.appendChild(el('p', job.why));
+    var dl = el('dl'); job.cells = {};
+    FOUR.forEach(function (w) { dl.appendChild(el('dt', w[1])); job.cells[w[0]] = el('dd', '－'); dl.appendChild(job.cells[w[0]]); });
+    card.appendChild(dl); $('jobs').appendChild(card);
+  });
+  async function tryOne(job, way) {
+    var j = job.make(), runs = 0, cell = job.cells[way[0]];
+    if (way[0] === 'look' && !j.more) { cell.textContent = '沒東西可看'; cell.className = ''; return; }
+    var call = way[2](function () { runs += 1; return j.work(); }, j.more), all = [];
+    for (var i = 0; i < 101; i += 1) { j.come(); all.push(call()); }
+    await Promise.all(all);
+    var off = j.off();
+    cell.textContent = (off || '對') + '，跑 ' + runs + ' 次'; cell.className = (off ? 'block' : 'pass') + (job.best === way[0] ? ' pick' : '');
+  }
+  $('run').addEventListener('click', async function () {
+    $('run').disabled = true; $('jobs-say').className = 'verdict'; $('jobs-say').textContent = '正在跑…';
+    var todo = []; JOBS.forEach(function (job) { FOUR.forEach(function (w) { todo.push(tryOne(job, w)); }); });
+    await Promise.all(todo);
+    $('run').disabled = false; $('jobs-say').className = 'verdict pass'; $('jobs-say').textContent = '四種工作，最省又對的寫法不一樣。';
+    $('jobs-say').appendChild(el('small', '畫底線的是做得對的裡面最省的那一種，次數一樣就挑不用多記東西的。這些次數都是你的瀏覽器剛剛跑出來的。'));
+  });
+})();
+</script>
+</body>
+</html>
