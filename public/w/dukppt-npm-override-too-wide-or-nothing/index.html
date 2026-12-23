@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>npm overrides 寫太寬，多換兩份；寫剛好，一份都沒換</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6; --ink: #14110e; --soft: #5d5348; --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5); --code-bg: #14110e; --code-fg: #efe4d6; --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24); --pass: #1f6b3a; --block: #a32a1c; --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+.ph { display: inline-block; }
+p { margin: 0; }
+a { color: inherit; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; font-variant-ligatures: none; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; font-variant-ligatures: none; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.flow { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.flow li { display: grid; grid-template-columns: 7.2em 1fr; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 15px; line-height: 1.6; }
+.flow li b { font-weight: 900; }
+.flow li.good { border-color: var(--pass); }
+.flow li.bad { border-color: var(--block); }
+@media (max-width: 480px) { .flow li { grid-template-columns: 1fr; gap: 0; } }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); margin-top: 4px; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono, .mono { font-family: var(--font-code); font-size: 13px; font-variant-ligatures: none; }
+td.num { font-family: var(--font-code); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.pass { color: var(--pass); }
+.block { color: var(--block); }
+td .pass, td .block { font-weight: 700; }
+
+/* 這頁多的 */
+.pair { display: flex; flex-wrap: wrap; gap: 14px 28px; }
+.who { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.who li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.5fr); gap: 4px 14px; align-items: baseline; border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; font-size: 15px; line-height: 1.55; }
+.who li.top { border: 0; padding: 0 14px; font-size: 13px; color: var(--soft); font-weight: 700; }
+.who li.good { border-color: var(--pass); }
+.who li.bad { border-color: var(--block); }
+.who b { font-weight: 700; overflow-wrap: anywhere; }
+.who .mono { font-size: 14px; }
+.who em { font-style: normal; font-size: 13px; margin-left: 6px; white-space: nowrap; }
+.axis { display: grid; grid-template-columns: 11.5em 1fr; gap: 6px 12px; align-items: center; font-size: 14px; }
+.axis .bar { position: relative; height: 22px; background: linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / 33.333% 100%; border-right: 1px solid var(--line); }
+.axis .bar i { position: absolute; top: 4px; bottom: 4px; border-radius: 4px; background: var(--soft); opacity: 0.45; min-width: 5px; }
+.axis .hit .bar i, .axis .bar.hit i { background: var(--mark); opacity: 1; box-shadow: 0 0 0 1.5px var(--ink); }
+.axis .key i { background: var(--ink); opacity: 1; }
+.axis .ticks { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); font-size: 12px; color: var(--soft); font-family: var(--font-code); }
+.axis .ticks span:last-child { position: absolute; right: 0; }
+.axis span.mono { overflow-wrap: anywhere; line-height: 1.4; }
+.axis small { color: var(--soft); font-size: 12px; font-family: var(--font-text); }
+@media (max-width: 520px) {
+  .who li { grid-template-columns: 1fr 1fr; }
+  .who li b { grid-column: 1 / -1; }
+  .who li.top { display: none; }
+  .axis { grid-template-columns: 1fr; gap: 2px; }
+  .axis .bar, .axis .ticks { margin-bottom: 8px; }
+  .axis .lbl-empty { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+<section>
+    <h1><span class="ph">npm overrides 寫太寬，</span><span class="ph">多換兩份；</span><span class="ph">寫剛好，一份都沒換</span></h1>
+    <p class="lead">dukppt 是我做的簡報桌面程式，用 electron-builder 打包成安裝檔。打包工具裡有一份 semver 7.7.4（比對版本號的小套件），公告說有漏洞，要換成 7.8.6。我在 package.json 加了一段 <code>overrides</code>，意思是不管別的套件要哪一版，都照我寫的裝。該換的換了，可是另外兩份沒有問題的 semver 也一起被換掉。四分鐘後改成只換那一份。</p>
+    <p>寫這篇的時候，我把當天的步驟拿出來重跑，又撞到第二件事。如果一開始就寫成後來那個「剛好」的樣子，帶著原本的 lock 檔去裝，npm 10 會一份都不換，還說裝好了。lock 就是 package-lock.json，npm 把每個套件實際裝哪一版記在裡面。</p>
+    <p>這篇拆三件事：「底下」是整棵子樹、鍵裡寫的是「誰要的」、npm 說裝好了不等於換好了。</p>
+    <p class="soft">實驗的起點是改之前那一版的 package.json 和 package-lock.json，再換上各種寫法。Node 22.16.0，npm 10.9.2 和 11.21.3。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">先玩一次</span></h2>
+    <p>一開始停在當天的第一版，看下面三個套件各拿到哪一版。接著按「第二版」，結果會讓你以為壞了。再把 npm 換成 11，或把起點換成「空資料夾」。</p>
+    <div class="lab">
+      <div class="ctl"><b>package.json 怎麼寫</b><div class="opts" id="form" role="group" aria-label="package.json 怎麼寫">
+        <button type="button" data-v="none">不寫</button>
+        <button type="button" data-v="nest">第一版：寫在 app-builder-lib 底下</button>
+        <button type="button" data-v="top">寫在最上層</button>
+        <button type="button" data-v="range">第二版：鍵裡帶範圍</button>
+      </div></div>
+      <div class="pair">
+        <div class="ctl"><b>npm</b><div class="opts" id="npm" role="group" aria-label="npm 版本">
+          <button type="button" data-v="10">10.9.2</button><button type="button" data-v="11">11.21.3</button>
+        </div></div>
+        <div class="ctl"><b>從哪裡開始裝</b><div class="opts" id="start" role="group" aria-label="從哪裡開始裝">
+          <button type="button" data-v="lock">帶著原本的 lock</button><button type="button" data-v="fresh">空資料夾，沒有 lock</button>
+        </div></div>
+      </div>
+      <pre><code id="src"></code></pre>
+      <ul class="who" id="who"></ul>
+      <p class="verdict" id="say" aria-live="polite"></p>
+    </div>
+    <p class="soft">這 16 種組合都是真的跑 npm 得到的，頁面只是列出來。每組各用一個新資料夾，只算 lock（<code>--package-lock-only</code>），沒有把套件載下來。「另外六個」要的範圍從 ^7.3.2 到 ^7.6.3，每一種組合都拿到 7.8.6。@electron/get 在樹裡有兩份，表裡是舊的 3.1.0。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">一、「底下」不是下一層，</span><span class="ph">是整棵子樹</span></h2>
+    <p>app-builder-lib 是 electron-builder 裡做事的那個套件。它要的是 <code>~7.7.3</code>，意思是 7.7.3 以上、不到 7.8。修好的版本是 7.8.6，照它的規矩永遠拿不到，所以要用 overrides 硬換。第一版這樣寫，<code>^7.8.6</code> 是 7.8.6 以上、不到 8：</p>
+    <pre><code>"overrides": {
+  <span class="hl">"app-builder-lib": {</span>
+    "semver": "^7.8.6"
+  }
+}</code></pre>
+    <p>讀起來像「app-builder-lib 用的 semver 換掉就好」。npm 文件寫的範圍比這個大：底下的孩子、孫子、曾孫都算。</p>
+    <p>dukppt 的 lock 裡有 332 個套件，從 app-builder-lib 一路往下走得到 247 個（peerDependencies 不算）。要 5 版和要 6 版的那兩個都在裡面。我另外試了最寬的寫法，把 semver 直接放在最上層，<b>兩種裝出來的 lock 檔一個位元組都不差。</b></p>
+    <p>這是故意的。npm 的設計文件寫著，套得太寬多半比套得太窄好。pnpm 的 <code>app-builder-lib&gt;semver</code> 就只管直接的那一層。</p>
+    <p>於是本來只該少一份的 semver，少了三份：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>誰</th><th>它說要</th><th>原本拿到</th><th>第一版之後</th></tr></thead>
+      <tbody>
+        <tr><td>app-builder-lib</td><td class="mono">~7.7.3</td><td class="mono block">7.7.4</td><td class="mono pass">7.8.6</td></tr>
+        <tr><td>tiny-async-pool</td><td class="mono">^5.5.0</td><td class="mono">5.7.3</td><td class="mono block">7.8.6</td></tr>
+        <tr><td>@electron/get 3.1.0</td><td class="mono">^6.2.0</td><td class="mono">6.3.2</td><td class="mono block">7.8.6</td></tr>
+      </tbody></table></div>
+    <p>漏洞公告（GHSA-rfgr-cjwv-66j6）替每一條版本線各列了一個修好的版本：5.7.3、6.3.2、7.8.6。後面兩個套件原本拿到的，剛好就是修好的那版。所以多換的這兩份沒有變得更安全，只是換成一個它們沒說能用的版本。</p>
+    <p>有沒有弄壞東西？我去讀它們怎麼用 semver。tiny-async-pool 只問一句 Node 是不是比 8 舊，@electron/get 只比兩次版本號。同樣的問題拿新舊兩版各問一次，答案都一樣。這是我去翻程式才知道的，npm 不會替你檢查。</p>
+    <p>運氣不好會怎樣？同一天稍晚還要換 minimatch（比對檔名的小套件），用的已經是第二版的寫法。我另外開一個只有 electron-builder 的小專案，試試看第一版的寫法。app-builder-lib 加上它底下，一共六個套件要 minimatch，從 3 版到 10 版都有，全部被換成 11。</p>
+    <p>其中 @electron/asar 是把整個資料夾包成一個檔的工具。它靠 glob 7 找檔案，glob 要的是 minimatch 3 版。我直接叫它包五個檔案，<b>它沒有報錯，包出來的檔只有 28 個位元組，裡面一個檔案都沒有。</b>第二版的寫法是 1,283 個位元組，五個都在。這件事沒有真的發生過。dukppt 只出 Windows 版，electron-builder 打包時會自己列檔案，不走這條路。可是換太多就是這樣，同一棵樹裡有的地方當場報錯，有的地方一個字都不說。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">二、鍵裡寫的是「誰要的」，</span><span class="ph">不是「裝了哪一份」</span></h2>
+    <p>四分鐘後的第二版只有一行：</p>
+    <pre><code>"overrides": {
+  <span class="hl">"semver@~7.7.3"</span>: "^7.8.6"
+}</code></pre>
+    <p>冒號左邊讀作：有人要 semver，而且<b>它自己寫的範圍</b>跟 ~7.7.3 有重疊，就把它要的改成 ^7.8.6。拿來比的是「要什麼」，不是硬碟上那一份是幾版。</p>
+    <p>重疊的意思是，至少有一個版本兩邊都收。把範圍畫成線段，變黃的就是這條規則管到的。換換看左邊的鍵：</p>
+    <div class="lab">
+      <div class="ctl"><b>冒號左邊寫</b><div class="opts" id="key" role="group" aria-label="overrides 的鍵">
+        <button type="button" data-k="*">semver</button>
+        <button type="button" data-k="~7.7.3">semver@~7.7.3</button>
+        <button type="button" data-k="^7.0.0">semver@^7.0.0</button>
+        <button type="button" data-k="^5.0.0">semver@^5.0.0</button>
+      </div></div>
+      <div class="axis" id="axis"></div>
+      <p id="axis-say" aria-live="polite"></p>
+    </div>
+    <p class="soft">這裡只算規則管到誰。最後裝到哪一版要看 npm，下一節就是沒換成的例子。</p>
+    <p>commit 訊息寫的是「只換掉要 ~7.7.3 的那一個」。結果沒錯，但規則其實管到七個人，另外六個本來就拿到 7.8.6，所以看不出差別。</p>
+    <p>npm 11.2 起會再多看一眼手上那一份：它合原本的範圍，又不在你寫的鍵裡，就留著不換，npm ls 也不說話。這裡要是寫成 <code>semver@7.7.3</code>，跟 ~7.7.3 有重疊，可是手上是 7.7.4，就不會換。<b>鍵照抄對方寫的範圍最穩。</b></p>
+  </section>
+
+  <section>
+    <h2><span class="ph">三、npm 說裝好了，</span><span class="ph">不等於換好了</span></h2>
+    <p>當天第二版是接在第一版後面裝的。那時 7.7.4 已經不在 lock 裡，所以很順。我把順序改掉，從最原本的 lock 直接裝第二版，npm 10.9.2 裝完，沒有一句話說覆寫沒生效，結束碼是 0，7.7.4 還在。<b>一開始就寫對，反而什麼都沒發生。</b></p>
+    <p>這不用整個專案，兩個小套件就重現得出來。先裝一次沒有 <code>overrides</code> 的，semver 會有兩份：最上層 7.8.6，tiny-async-pool 底下 5.7.3。再把 package.json 換成這樣，跑一次 npm install：</p>
+    <pre><code>{
+  "dependencies": {
+    "semver": "^7.8.6",
+    "tiny-async-pool": "^1.3.0"
+  },
+  <span class="hl">"overrides"</span>: {
+    "semver@^5.5.0": "^7.8.6"
+  }
+}</code></pre>
+    <pre><code>npm 10.9.2    <span class="hl">up to date</span>          <span class="dim">5.7.3 還在</span>
+npm 11.21.3   removed 1 package   <span class="dim">5.7.3 清掉了</span></code></pre>
+    <p>我在 npm 10.9.2 裡加記錄，看它對 dukppt 那棵樹怎麼想：</p>
+    <ol class="flow">
+      <li class="good"><b>發現</b><span>app-builder-lib 現在該拿 ^7.8.6，手上是 7.7.4，不合格。到這裡都對。</span></li>
+      <li><b>找位子</b><span>最上層本來就有一份 7.8.6。npm 的詳細紀錄寫著 <code>KEEP</code>，意思是用那份就好，不必再裝。</span></li>
+      <li class="bad"><b>清舊的</b><span>底下的 7.7.4 變成重複品，可以清掉。清之前先比兩份身上記的覆寫規則，不一樣就不准清。每一份只記得住一條，後面來要它的人會蓋掉前面的。最上層那份前五次都記對，最後兩個來要它的人把它蓋成「一條都沒中」，要 5 版的 tiny-async-pool 就是其中一個：它自己那份還沒放進來之前，先指到最上層。底下的 7.7.4 記的是 semver@~7.7.3，不一樣，不准清。</span></li>
+      <li class="bad"><b>結束</b><span>舊的留在原地。Node 找套件是從最近的 node_modules 找起，所以 app-builder-lib 用到的還是 7.7.4。</span></li>
+    </ol>
+    <p>npm 11.2.0 改了這一段：套件自己沒有依賴，就不必比。我只把 10.9.2 的這一個判斷照著放寬，7.7.4 就不見了。11.1.0 和 10 系列的 10.9.11 都還是老樣子。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">怎麼確認真的對</span></h2>
+    <p>兩種錯要用兩種查法。安裝的結束碼四種情況都是 0，什麼也看不出來：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>情況</th><th>npm install</th><th>npm ls semver</th><th>lock 裡的 semver</th></tr></thead>
+      <tbody>
+        <tr><td>原本，不寫</td><td class="mono">0</td><td class="mono">0</td><td class="mono">5.7.3　6.3.2　<span class="block">7.7.4</span>　7.8.6</td></tr>
+        <tr><td>第一版</td><td class="mono">0</td><td class="mono">0</td><td class="mono"><span class="block">只剩 7.8.6</span></td></tr>
+        <tr><td>第二版，npm 10.9.2，帶著原本的 lock</td><td class="mono">0</td><td class="mono">1，invalid: semver@7.7.4</td><td class="mono">5.7.3　6.3.2　<span class="block">7.7.4</span>　7.8.6</td></tr>
+        <tr><td>第二版，npm 11.21.3，帶著原本的 lock</td><td class="mono">0</td><td class="mono">0</td><td class="mono"><span class="pass">5.7.3　6.3.2　7.8.6</span></td></tr>
+      </tbody></table></div>
+    <p class="soft">這張表也是只算 lock，沒有真的裝，所以 npm ls 那一欄要加 <code>--package-lock-only</code> 才看得到。第三列我另外真的裝過一次，不加參數，結果一樣：安裝是 0，npm ls 是 1，硬碟上也還是 7.7.4。</p>
+    <ul>
+      <li><b>該換的沒換到</b>，跑 <code>npm ls semver</code>。這次留下來的 7.7.4 不合新的規則，它報 invalid，結束碼是 1。</li>
+      <li><b>不該換的被換了</b>，npm ls 不會說，npm audit 也不管。要看 <code>git diff package-lock.json</code>。第一版的差異是刪掉 33 行，剛好三段，三段都是 semver。想換一份，卻少了三份，一眼就看得出來。</li>
+      <li><b>鍵寫錯，誰都沒中</b>，npm install 和 npm ls 都安靜。加了 overrides，lock 卻一個字都沒動，就是什麼都沒換。</li>
+    </ul>
+    <p>npm 10 的 <code>npm ls</code> 還會兩邊都說錯。開一個新資料夾，dependencies 只寫 tiny-async-pool。先不寫 overrides 裝一次，加上去再裝一次：5.7.3 沒換掉，它說沒事。再開一個空資料夾，一開始就寫好 overrides 才裝：真的換成 7.8.6 了，它反而報 invalid。原因是同一條規則會算好幾次，第二次拿去比的是已經改過的範圍，就對不上了。11.2.0 起固定比原本寫的範圍。所以答案不在 npm ls，在 lock 裡。</p>
+    <p>舊的那份換不掉的時候，照這個順序：</p>
+    <ul>
+      <li><b>先把 npm 升到 11.2 以後，同事和 CI 的也要一起升。</b>semver 這種自己沒有依賴的套件，往新版換，我試了五個，升了都換得掉。只升自己這台不夠。前面的小例子用 npm 11 清乾淨以後，把 lock 拿給還在用 npm 10 的機器，npm install 會把 5.7.3 裝回來，npm ci 會直接失敗。</li>
+      <li><b>還是卡住，就自己動手清。</b>套件自己還有依賴，或是要退回舊版，升了都可能照樣卡住。把 lock 裡舊的那一段，和它在 node_modules 裡的資料夾，一起刪掉，再裝一次。我用 glob 7 和 minimatch 做了一個會卡住的小專案，試到 npm 12.2.3 舊的都還在，這樣清就換了。13 個套件裡只有舊的 minimatch 和它自己的兩個依賴不見，別的都沒動。</li>
+      <li><b>只刪掉整個 lock 檔沒有用。</b>npm 找不到 lock，就拿 node_modules 現在的樣子當起點，舊的那份又被抄回來。</li>
+    </ul>
+    <p>也要老實說這次有多急。公告說的風險，是拿別人給的、沒限制長度的範圍字串去解析，特製的長字串會讓程式卡住很久。打包工具也會解析範圍，讀的是我裝進來的套件寫的，只在我自己打包時跑。所以我當成例行更新，不是救火。</p>
+    <p>記一句話就好：<b>overrides 寫的是規則，lock 記的才是結果，寫完去數 lock。</b></p>
+  </section>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  // 下面三種結果，是 4 種寫法 × 2 個 npm × 2 種起點各跑一次之後，從 lock 檔抽出來的。
+  var SAME = { lib: '7.7.4', pool: '5.7.3', get: '6.3.2' };
+  var ALL = { lib: '7.8.6', pool: '7.8.6', get: '7.8.6' };
+  var ONE = { lib: '7.8.6', pool: '5.7.3', get: '6.3.2' };
+  var RESULT = {
+    none: { '10lock': SAME, '10fresh': SAME, '11lock': SAME, '11fresh': SAME },
+    nest: { '10lock': ALL, '10fresh': ALL, '11lock': ALL, '11fresh': ALL },
+    top: { '10lock': ALL, '10fresh': ALL, '11lock': ALL, '11fresh': ALL },
+    range: { '10lock': SAME, '10fresh': ONE, '11lock': ONE, '11fresh': ONE }
+  };
+  var SRC = {
+    none: '// 沒有 overrides',
+    nest: '"overrides": {\n  "app-builder-lib": {\n    "semver": "^7.8.6"\n  }\n}',
+    top: '"overrides": {\n  "semver": "^7.8.6"\n}',
+    range: '"overrides": {\n  "semver@~7.7.3": "^7.8.6"\n}'
+  };
+  var now = { form: 'nest', npm: '10', start: 'lock' };
+
+  function row(name, want, got, note, cls) {
+    var li = document.createElement('li'); li.className = cls || '';
+    [['b', name], ['span', want], ['span', got]].forEach(function (x, i) {
+      var el = document.createElement(x[0]); el.textContent = x[1]; if (i) el.className = 'mono'; li.appendChild(el);
+      if (i === 2 && note) { var em = document.createElement('em'); em.textContent = note; em.className = cls === 'good' ? 'pass' : cls === 'bad' ? 'block' : ''; el.appendChild(em); }
+    });
+    return li;
+  }
+  function draw() {
+    var r = RESULT[now.form][now.npm + now.start], who = $('who');
+    $('src').textContent = SRC[now.form];
+    who.textContent = '';
+    who.appendChild(row('誰', '它說要', '拿到', '', 'top'));
+    var fixed = r.lib === '7.8.6';
+    who.appendChild(row('app-builder-lib', '要 ~7.7.3', r.lib, fixed ? '換掉了' : '有漏洞的還在', fixed ? 'good' : 'bad'));
+    who.appendChild(row('tiny-async-pool', '要 ^5.5.0', r.pool, r.pool === '7.8.6' ? '也被換掉' : '沒動', r.pool === '7.8.6' ? 'bad' : ''));
+    who.appendChild(row('@electron/get 3.1.0', '要 ^6.2.0', r.get, r.get === '7.8.6' ? '也被換掉' : '沒動', r.get === '7.8.6' ? 'bad' : ''));
+    who.appendChild(row('另外六個', '要 ^7.x', '7.8.6', '本來就是', ''));
+    var say = $('say'), small = document.createElement('small'), big;
+    if (now.form === 'none') { big = '什麼都沒改，有漏洞的 7.7.4 還在。'; small.textContent = '樹裡有四份 semver：5.7.3、6.3.2、7.7.4、7.8.6。'; }
+    else if (r === ALL) { big = '該換的換了，另外多換兩份。'; small.textContent = '樹裡只剩一份 semver。npm install 和 npm ls semver 都說沒問題。' + (now.form === 'top' ? '跟寫在 app-builder-lib 底下的結果一模一樣。' : ''); }
+    else if (r === ONE) { big = '剛好換掉那一份。'; small.textContent = '樹裡有三份 semver：5.7.3、6.3.2、7.8.6。'; }
+    else { big = '一份都沒換，npm install 也沒說。'; small.textContent = '結束碼是 0。要另外跑 npm ls，才會看到 invalid: semver@7.7.4。'; }
+    say.textContent = big; say.appendChild(small); say.className = 'verdict ' + (r === ONE ? 'pass' : 'block');
+    ['form', 'npm', 'start'].forEach(function (g) {
+      $(g).querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === now[g])); });
+    });
+  }
+  ['form', 'npm', 'start'].forEach(function (g) {
+    $(g).addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      var next = { form: now.form, npm: now.npm, start: now.start }; next[g] = b.dataset.v; now = next; draw();
+    });
+  });
+  draw();
+
+  // 範圍當成一段 [最低, 最高)。這裡只處理 ^、~ 和「全部」，跟 semver.intersects 對過答案。
+  function span(range) {
+    if (range === '*') return [0, 999e6];
+    var v = range.slice(1).split('.').map(Number), n = function (a, b, c) { return a * 1e6 + b * 1e3 + c; };
+    return [n(v[0], v[1], v[2]), range[0] === '~' ? n(v[0], v[1] + 1, 0) : n(v[0] + 1, 0, 0)];
+  }
+  function overlap(a, b) { var x = span(a), y = span(b); return Math.max(x[0], y[0]) < Math.min(x[1], y[1]); }
+  // 畫在 5.0 到 8.0 的軸上，一個大版本切成十格小版本
+  function place(range) {
+    var s = span(range), pos = function (n) { var major = Math.floor(n / 1e6), minor = Math.floor(n % 1e6 / 1e3), p = (major - 5 + Math.min(minor, 10) / 10) / 3; return Math.max(0, Math.min(1, p)) * 100; };
+    return [pos(s[0]), pos(s[1])];
+  }
+  var ASKS = [['tiny-async-pool', '^5.5.0', 1], ['@electron/get 3.1.0', '^6.2.0', 1], ['app-builder-lib', '~7.7.3', 1], ['global-agent', '^7.3.2', 1], ['node-gyp 等兩個', '^7.3.5', 2], ['simple-update-notifier', '^7.5.3', 1], ['node-abi 等兩個', '^7.6.3', 2]];
+  var key = '~7.7.3';
+  function line(label, range, cls) {
+    var name = document.createElement('span'), bar = document.createElement('div'), i = document.createElement('i'), p = place(range);
+    name.className = 'mono'; name.textContent = range === '*' ? '全部' : range;
+    var s = document.createElement('small'); s.textContent = ' ' + label; name.appendChild(s);
+    bar.className = 'bar ' + (cls || ''); i.style.left = p[0] + '%'; i.style.width = Math.max(0, p[1] - p[0]) + '%';
+    bar.appendChild(i); $('axis').appendChild(name); $('axis').appendChild(bar);
+  }
+  function drawAxis() {
+    var box = $('axis'); box.textContent = '';
+    var empty = document.createElement('span'); empty.className = 'lbl-empty'; box.appendChild(empty);
+    var t = document.createElement('div'); t.className = 'ticks'; ['5.0', '6.0', '7.0', '8.0'].forEach(function (x) { var s = document.createElement('span'); s.textContent = x; t.appendChild(s); }); box.appendChild(t);
+    line('你寫的鍵', key, 'key');
+    var hit = 0, wrong = 0;
+    ASKS.forEach(function (a) { var h = overlap(a[1], key); if (h) { hit += a[2]; if (a[1][1] !== '7') wrong += a[2]; } line(a[0], a[1], h ? 'hit' : ''); });
+    var lib = overlap('~7.7.3', key);
+    $('axis-say').textContent = '九個要 semver 的人，這條規則管到 ' + hit + ' 個。' + (lib ? '有漏洞的那個在裡面。' : '有漏洞的那個不在裡面。') + (wrong ? '其中 ' + wrong + ' 個要的是 5 或 6，這條規則也會叫它改用 7。' : lib ? '要 5 和 6 的兩個不會被動到。' : '');
+    document.querySelectorAll('#key button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.k === key)); });
+  }
+  $('key').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; key = b.dataset.k; drawAxis(); });
+  drawAxis();
+})();
+</script>
+</body>
+</html>
