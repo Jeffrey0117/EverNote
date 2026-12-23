@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>拆 2900 行的檔案之前，先把它每個回答錄下來</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 17px; color: var(--muted); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.del { color: var(--bad); text-decoration: line-through; }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg label { padding: 7px 14px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + label { background: var(--accent); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--fg); outline-offset: -2px; }
+.btn { font: inherit; font-size: 15px; font-weight: 500; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.mono, th.mono { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+input[type="range"] { accent-color: var(--accent); }
+textarea, input[type="text"] { font-family: var(--font-mono); font-size: 14px; background: var(--code-bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; }
+
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>拆 2900 行的檔案之前，先把它每個回答錄下來</h1>
+    <p class="lead">ReVid 的主程序檔 <code>main.cjs</code> 長到 2902 行，主程序總共註冊 86 個 IPC handler，絕大多數擠在 <code>setupIpcHandlers()</code> 這一個兩千多行的函式裡，而且幾乎沒有測試。要把它拆成十幾個小檔案，先做的不是拆，是錄口供：用一個假的 Electron 把真的 main.cjs 跑起來，把 102 種情況錄下來（大多是 handler 的回答，另外還有註冊名單和啟動時延後的工作），連同組出來的 ffmpeg 指令、發給畫面的訊息，全部存成一個 JSON。拆完之後只問一件事：每個回答都跟錄下來的一字不差嗎？這篇也講這張網子後來被發現的洞。</p>
+  </header>
+
+  <section>
+    <h2>先玩一次：錄、拆、對答案</h2>
+    <p>下面是一個縮小版的 main.js，只錄 4 個情況（scene）。先按「錄下來」，再選一個搬家時常犯的錯，按「搬完對答案」。</p>
+    <div class="controls">
+      <button class="btn primary" id="rec" type="button">1. 錄下來</button>
+      <label for="slip" class="hint">搬家時：</label>
+      <select id="slip" class="btn">
+        <option value="none">照行數原樣搬過去</option>
+        <option value="crf">壓縮那段順手把 -crf 18 改成 20</option>
+        <option value="faststart">漏了一個 -movflags +faststart</option>
+        <option value="fallback">硬體編碼失敗後的退路寫反了</option>
+        <option value="msg">錯誤訊息改了個字</option>
+      </select>
+      <button class="btn" id="cmp" type="button">2. 搬完對答案</button>
+    </div>
+    <div class="box" aria-live="polite">
+      <div id="scenes" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <pre style="max-height:260px;"><code id="diff">（還沒錄）</code></pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>為什麼不是拆完再補測試</h2>
+    <p>拆完再寫測試，測的是新程式符合「我以為它該怎樣」。要防的恰好是另一件事：搬的時候改到了誰都沒想過要檢查的細節，例如 ffmpeg 參數的順序、某個錯誤訊息的字、失敗時退到哪條路。這些細節只有舊程式自己知道，所以要先讓舊程式把它們說出來存下來。這種測試一般叫 golden master 或 characterization test。</p>
+    <p>ReVid 的情況還有兩個難處。<code>electron/</code> 底下的檔案不經過 bundler 編譯，也沒有 lint，搬錯了一個變數名，要到真的跑到那一行才會壞。Electron 本身也不適合在 Node 的測試裡啟動。</p>
+  </section>
+
+  <section>
+    <h2>觀念一：換掉 require('electron')，讓真的 main.cjs 在 Node 裡跑</h2>
+    <p>測試輔助檔 <code>src/utils/mainProcessHarness.mjs</code> 改掉 Node 載入模組的入口，有人 require <code>electron</code> 時，給它一個假的：</p>
+<pre><code>Module._load = function load(request, parent, isMain) {
+    if (request === 'electron') return electron;   <span class="cmt">// 假的</span>
+    ...
+};</code></pre>
+    <p>假的 Electron 會記帳：<code>ipcMain.handle</code> 把 handler 存進一個 Map，對話框把「被問了什麼」記下來再回一個預先寫好的答案，<code>webContents.send</code> 把送給畫面的訊息記下來。沒特別寫的 API 一律是什麼都不做的函式：</p>
+<pre><code>const loose = (known = {}) => new Proxy(known, {
+    get: (target, key) => (key in target ? target[key] : () => undefined)
+});</code></pre>
+    <p>真正會碰外面世界的鄰居模組也換掉。最關鍵的是跑 ffmpeg 那個：保留真模組的其他部分，換掉幾個會真的動手的函式，最重要的是把 <code>runFfmpeg</code> 換成記帳的版本，回傳值從一個排好的隊伍裡拿。這樣測試可以指定「第一次 ffmpeg 失敗」，去走硬體編碼器壞掉、退回軟體編碼的那條路：</p>
+<pre><code>'ffmpeg-runner.cjs': () => ({
+    ...real(),
+    getH264Encoder: async () => state.encoder,
+    runFfmpeg: async (job) => {
+        const at = job.args.indexOf('concat');
+        const listed = at >= 0 ? fs.readFileSync(job.args[job.args.indexOf('-i') + 1], 'utf8') : undefined;
+        state.ffmpeg.push(listed === undefined ? job : { ...job, listed });
+        return state.ffmpegResults.shift() || { code: 0, cancelled: false, stderrTail: '' };
+    }
+}),</code></pre>
+    <p class="src">節錄。合併影片時 ffmpeg 讀的清單檔用完就刪，所以記帳時順手把它的內容讀下來。</p>
+    <p>載入期間連計時器也換掉，啟動時排定的延後工作只記下來不執行。錄到的是四個：2000、5000、8000、8000 ms。</p>
+  </section>
+
+  <section>
+    <h2>觀念二：每個情況錄成一筆，答案要穩定</h2>
+    <p>每個情況是一個 <code>scene(名字, 要做的事)</code>：清空帳本、執行、把回傳值和這段期間的 ffmpeg 指令、送出的訊息、跳出的對話框收起來，跟錄好的那筆比：</p>
+<pre><code>async function scene(name, run) {
+    <span class="cmt">/* ...清空各個帳本... */</span>
+    let result;
+    try { result = await run(); } catch (e) { sceneBroke = true; throw e; }
+    const seen = { result };
+    if (main.state.ffmpeg.length) seen.ffmpeg = [...main.state.ffmpeg];
+    if (main.state.sent.length) seen.sent = [...main.state.sent];
+    const got = stable(seen, main);
+    recorded[name] = got;
+    if (!updating) assert.deepEqual(got, golden[name], `${name} no longer answers as recorded`);
+}</code></pre>
+    <p class="src">src/utils/mainIpcHandlers.test.mjs（節錄、有壓縮）。</p>
+    <p><code>stable()</code> 把每次跑都會不一樣的東西換掉：暫存資料夾換成 <code>&lt;TMP&gt;</code>、反斜線換成 <code>/</code>、13 位數的時間戳換成 <code>&lt;T&gt;</code>、作業系統的錯誤訊息只留代碼（像 <code>ENOENT</code>）。這樣每次跑錄出來都一樣（設計上也是為了換一台電腦還對得上，但沒有在別台驗證過）。</p>
+    <p>錄好的 <code>mainIpc.golden.json</code> 有 2790 行、102 筆。其中一筆是「所有註冊過的頻道」：86 個 <code>handle</code>、7 個 <code>on</code>、重複註冊 0 個。搬完少註冊一個，這筆就會紅。不是每個 handler 都有 scene 真的去呼叫它，有一些只出現在這份頻道名單裡，這部分只保證「還在」，不保證「回答一樣」。</p>
+  </section>
+
+  <section>
+    <h2>結果：拆完，102 筆對上</h2>
+    <p>時間線都在 2026-12-23 早上：05:35 錄口供（f7830f4），05:39 拆檔（7c789d5）。main.cjs 從 2902 行（用 wc -l 算；commit 訊息寫 2903）變 758 行，handler 分到 11 個 <code>ipc-*.cjs</code> 和一個 <code>encode-output.cjs</code>。拆檔的 commit 沒有動到 golden 檔（這點查得到），也就是說它是拿拆之前錄的答案來對；commit 訊息說 102 筆全部跟之前一樣（這篇沒有回到那個版本重跑）。commit 訊息也說程式是「照行數範圍搬過去，不是重打」，唯一的修改是搬出去的 handler 改用 <code>getMainWindow()</code> 拿視窗。</p>
+    <p>拆檔的 commit 還加了第二張網子 <code>mainModulesScope.test.mjs</code>：用 Babel 解析每個 <code>electron/*.cjs</code>，找出沒宣告就用的名字。golden 只看得到有 scene 跑到的那幾行，沒跑到的行裡如果留了一個搬家前的變數名，要靠這個抓。</p>
+  </section>
+
+  <section>
+    <h2>觀念三：錄音帶本身也會被弄壞</h2>
+    <p>要更新錄好的答案，是設 <code>REVID_UPDATE_GOLDEN=1</code> 再跑一次，跑完把這次錄到的全部寫回檔案。複查時發現這裡有個洞，05:53 修好（3dbd2db）：如果只跑了部分測試（加了名稱篩選），或中間有個 scene 爆了，這次只錄到一部分，寫回去的檔案就只剩那一部分。原本錄好的答案就這樣沒了。下一次正常跑，缺的那幾筆會紅；而讓它變綠最順手的方法就是再錄一次，錄到的是「現在」的行為，搬壞的地方也會被當成正確答案收進去。</p>
+<pre><code>after(() => {
+-   if (updating) {
++   if (updating &amp;&amp; sawEveryTest &amp;&amp; !sceneBroke) {
+        fs.writeFileSync(goldenPath, JSON.stringify(recorded, null, 2) + '\n');
++   } else if (updating) {
++       console.error('mainIpc.golden.json left as it was: not every test in this file ran to the end.');
++       process.exitCode = 1;
+    }
+    ...
+});</code></pre>
+    <p class="src">commit 3dbd2db（節錄）。<code>sceneBroke</code> 在 scene 裡執行的那段丟錯時設起來；<code>sawEveryTest</code> 寫在「檔案裡最後一個測試的最後一行」。</p>
+    <p>下面的遊戲區可以試：勾掉幾個測試或讓一個爆掉，看舊規則和新規則各寫出什麼。</p>
+    <div class="box">
+      <div class="controls" id="tests"></div>
+      <div class="controls">
+        <label><input type="checkbox" id="boom"> 讓第 2 個測試中途爆掉</label>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="規則">
+        <input type="radio" name="rule" id="r-old" value="old" checked><label for="r-old">舊：if (updating)</label>
+        <input type="radio" name="rule" id="r-new" value="new"><label for="r-new">新：還要 sawEveryTest &amp;&amp; !sceneBroke</label>
+      </div>
+      <div id="upd" class="mono" aria-live="polite"></div>
+      <p class="hint">示意：真的檔案有 10 個測試、102 筆，這裡併成 4 組，各組筆數是假設的。</p>
+    </div>
+    <p>修好之後還剩三個洞，是我讀程式看出來的，沒有實際跑過：</p>
+    <ul>
+      <li><b>只要篩選條件還包含最後一個測試，舊問題就還在。</b><code>sawEveryTest</code> 看的是位置：最後一個測試跑完就設起來。篩掉中間任何測試、但留著最後一個，檔案照樣被寫成只剩跑過的那幾筆。上面把第 2 或第 3 個勾掉、留著第 4 個就看得到。比較穩的做法是比對這次錄到的名字和原本檔案裡的名字是不是同一組。</li>
+      <li><b>爆在 scene 外面時，<code>sceneBroke</code> 不會設起來。</b>有些測試在 scene 之前要先準備檔案、啟動一個假的上傳伺服器。這幾行出錯，那個測試的 scene 都沒錄到，但只要最後一個測試跑完，檔案照樣被寫成部分。</li>
+      <li><b>反斜線全部換成 <code>/</code>，也讓它分不出兩種寫法。</b>合併影片的清單檔裡，檔名有單引號時要寫成 <code>'\''</code>。錄下來的是 <code>'/''</code>，因為 <code>stable()</code> 把反斜線換掉了。哪天這裡真的被改成斜線，錄好的答案也看不出來。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>檢查</th><th>之前</th><th>之後</th></tr></thead>
+        <tbody>
+          <tr><td>main.cjs 行數</td><td class="mono">2902（7c789d5 前）</td><td class="mono">758（7c789d5）</td></tr>
+          <tr><td>golden 檔被拆檔的 commit 改過嗎</td><td class="mono">2790 行、102 筆</td><td class="mono good">沒改，還是 102 筆</td></tr>
+          <tr><td>註冊的頻道</td><td class="mono">86 handle + 7 on，重複 0</td><td class="mono good">一樣</td></tr>
+          <tr><td>硬體編碼失敗（裁切）</td><td class="mono">兩個 ffmpeg 工作：h264_nvenc，然後 libx264 -crf 18</td><td class="mono good">一樣</td></tr>
+          <tr><td>帶篩選條件更新 golden，沒跑到最後一個測試</td><td class="bad">檔案被寫成只剩跑過的那幾筆</td><td class="good">不寫，印出 left as it was，結束碼 1</td></tr>
+          <tr><td>篩選條件包含最後一個測試</td><td class="bad">寫成部分</td><td class="bad">還是寫成部分（讀程式推論，未實測）</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>commit 訊息另外寫，錄好之後故意改掉 main.cjs 裡的一個參數、一個錯誤訊息、一個分支，測試都會紅。這是作者當時的驗證，這篇沒有重跑。</p>
+  </section>
+
+  <section>
+    <h2>可以帶走的</h2>
+    <ul>
+      <li>重構沒測試的大檔案：先錄下它現在的行為，搬完拿同一份錄音對答案。不要搬完才寫測試。</li>
+      <li>錄的不只回傳值，還有副作用：組出來的指令、送出的訊息、跳出的對話框。搬家最常弄壞的就是這些。</li>
+      <li>會覆寫基準檔的工具，要先證明這次看到了全部，才准寫。</li>
+      <li>為了穩定而做的正規化，也是一個看不見的地方。換掉什麼，就分不出什麼。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  // A tiny main.js. Each handler returns a result and the ffmpeg args it built.
+  function makeMain(slip) {
+    var crf = slip === 'crf' ? '20' : '18';
+    return {
+      compress: function () {
+        var args = ['-i', 'in.mp4', '-c:v', 'libx264', '-crf', crf, '-preset', 'veryfast'];
+        if (slip !== 'faststart') args.push('-movflags', '+faststart');
+        args.push('out.mp4');
+        return { result: { success: true }, ffmpeg: [args] };
+      },
+      'hardware encoder fails': function () {
+        var hw = ['-c:v', 'h264_nvenc', '-cq', '19'], sw = ['-c:v', 'libx264', '-crf', '18'];
+        return { result: { success: true }, ffmpeg: slip === 'fallback' ? [sw, hw] : [hw, sw] };
+      },
+      'extract audio, file missing': function () {
+        return { result: { success: false, error: slip === 'msg' ? 'Input file not found' : 'Input file does not exist' } };
+      },
+      channels: function () {
+        return { result: { handle: ['compress', 'crop', 'extract-audio'], on: ['cancel-ffmpeg'], twice: [] } };   // crop 是「硬體編碼失敗」那個情況呼叫的
+      }
+    };
+  }
+  var golden = null;
+  var scenesEl = document.getElementById('scenes');
+  var diffEl = document.getElementById('diff');
+
+  function run(main) { var o = {}; Object.keys(main).forEach(function (k) { o[k] = main[k](); }); return o; }
+  function show(rows) {
+    scenesEl.innerHTML = '';
+    rows.forEach(function (r) {
+      var d = document.createElement('div');
+      d.className = 'mono ' + (r.ok === true ? 'good' : r.ok === false ? 'bad' : '');
+      d.textContent = (r.ok === true ? '✓ ' : r.ok === false ? '✗ ' : '● ') + r.name + (r.ok === false ? '  no longer answers as recorded' : '');
+      scenesEl.appendChild(d);
+    });
+  }
+  document.getElementById('rec').addEventListener('click', function () {
+    golden = run(makeMain('none'));
+    show(Object.keys(golden).map(function (k) { return { name: k }; }));
+    diffEl.textContent = JSON.stringify(golden, null, 1);
+  });
+  document.getElementById('cmp').addEventListener('click', function () {
+    if (!golden) { diffEl.textContent = '先按「錄下來」。'; return; }
+    var now = run(makeMain(document.getElementById('slip').value));
+    var bad = [];
+    show(Object.keys(golden).map(function (k) {
+      var ok = JSON.stringify(now[k]) === JSON.stringify(golden[k]);
+      if (!ok) bad.push(k);
+      return { name: k, ok: ok };
+    }));
+    diffEl.textContent = bad.length
+      ? bad.map(function (k) { return '— ' + k + '\n錄下的：' + JSON.stringify(golden[k]) + '\n現在的：' + JSON.stringify(now[k]); }).join('\n\n')
+      : '102 筆裡這 4 筆全部一字不差。';
+  });
+
+  // Updating the golden file under the old and the new rule.
+  var TESTS = ['1. 裁切與壓縮（40 筆）', '2. 字幕與轉錄（30 筆）', '3. 檔案與對話框（28 筆）', '4. 視窗訊息（4 筆）'];
+  var SIZES = [40, 30, 28, 4];
+  var testsEl = document.getElementById('tests');
+  TESTS.forEach(function (t, i) {
+    var l = document.createElement('label');
+    l.innerHTML = '<input type="checkbox" checked data-i="' + i + '"> ' + t;
+    testsEl.appendChild(l);
+  });
+  var updEl = document.getElementById('upd');
+  function update() {
+    var ran = Array.from(testsEl.querySelectorAll('input')).map(function (c) { return c.checked; });
+    document.getElementById('boom').disabled = !ran[1];
+    var boom = document.getElementById('boom').checked && ran[1];
+    var rule = document.querySelector('input[name="rule"]:checked').value;
+    var recorded = 0;
+    ran.forEach(function (r, i) { if (r) recorded += (boom && i === 1) ? 12 : SIZES[i]; });
+    var sawEveryTest = ran[3];        // set on the last line of the last test
+    var sceneBroke = boom;
+    var write = rule === 'old' ? true : (sawEveryTest && !sceneBroke);
+    if (write) {
+      var lost = 102 - recorded;
+      updEl.textContent = '寫回 golden 檔：' + recorded + ' 筆' + (lost ? '，原本的 ' + lost + ' 筆不見了' : '，完整');
+      updEl.className = 'mono ' + (lost ? 'bad' : 'good');
+    } else {
+      updEl.textContent = 'mainIpc.golden.json left as it was（sawEveryTest=' + sawEveryTest + '，sceneBroke=' + sceneBroke + '），結束碼 1';
+      updEl.className = 'mono good';
+    }
+  }
+  testsEl.addEventListener('change', update);
+  document.getElementById('slip').addEventListener('change', function () { if (golden) document.getElementById('cmp').click(); });
+  document.getElementById('boom').addEventListener('change', update);
+  document.querySelectorAll('input[name="rule"]').forEach(function (r) { r.addEventListener('change', update); });
+  update();
+})();
+</script>
+</body>
+</html>
