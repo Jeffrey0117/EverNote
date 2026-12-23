@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>點第 40 題卻停錯地方：content-visibility 讓瀏覽器用猜的高度算位置</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6; --ink: #14110e; --soft: #5d5348; --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5); --code-bg: #14110e; --code-fg: #efe4d6; --code-dim: #a3978a;
+  --pass: #1f6b3a; --block: #a32a1c; --mark: #f2c14e;
+  --code-hl: rgba(242, 193, 78, 0.16); --code-del: #f08a7a;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --pass: #6fcf8f; --block: #f08a7a; --mark: #d4a72c; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --pass: #6fcf8f; --block: #f08a7a; --mark: #d4a72c; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+  padding-top: calc(16px + 1.6em);
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+h3 { font-size: 18px; font-weight: 900; margin: 8px 0 0; }
+p { margin: 0; }
+a { color: inherit; text-underline-offset: 3px; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: normal; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; overflow-wrap: normal; }
+pre .dim { color: var(--code-dim); }
+pre mark { background: var(--mark); color: #14110e; border-radius: 3px; padding: 0 2px; }
+/* 整行標記：換行寫在 span 裡面，結束標籤放在下一行開頭，不然每個標記行後面會多一行空白 */
+pre .hl { display: block; margin: 0 -20px; padding: 0 20px; background: var(--code-hl); }
+pre .del { display: block; color: var(--code-del); text-decoration: line-through; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 主題：自動／淺／深 */
+.theme { position: absolute; top: 8px; right: max(8px, env(safe-area-inset-right, 0px)); display: flex; gap: 4px; }
+.theme button { font: inherit; font-size: 13px; font-weight: 700; line-height: 1.4; padding: 3px 10px; border-radius: 999px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; }
+.theme button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.theme button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+
+/* 開頭的數字條 */
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar { display: grid; grid-template-columns: 9em 1fr; gap: 12px; align-items: center; font-size: 14px; }
+.bar span { display: block; min-width: max-content; height: 26px; background: var(--ink); border-radius: 6px; color: var(--paper); font-family: var(--font-code); font-size: 12.5px; line-height: 26px; padding-left: 8px; white-space: nowrap; overflow: hidden; }
+@media (max-width: 480px) { .bar { grid-template-columns: 1fr; gap: 2px; } }
+
+/* 小實驗：幾組選項按鈕，一條由上往下的步驟，最後一格結果 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button { font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.opts button:disabled { opacity: 0.45; cursor: default; }
+.flow { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.flow li { display: grid; grid-template-columns: 5.5em 1fr; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 15px; line-height: 1.6; }
+.flow li b { font-weight: 900; }
+.flow li.stop { border-color: var(--block); }
+@media (max-width: 480px) { .flow li { grid-template-columns: 1fr; gap: 0; } }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); }
+
+/* 重點框、錯對對照 */
+.goal { border: 2px solid var(--ink); border-radius: 14px; padding: 14px 16px; font-weight: 700; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair > div { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; font-size: 15px; line-height: 1.7; }
+.pair h3 { margin: 0 0 4px; font-size: 16px; }
+.pair .bad h3 { color: var(--block); }
+.pair .good h3 { color: var(--pass); }
+@media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono, span.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+
+/* 即時讀數：左邊名稱、右邊值 */
+.readout { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--panel); }
+.readout dt { color: var(--soft); }
+.readout dd { margin: 0; font-family: var(--font-code); font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.readout .pass { color: var(--pass); font-weight: 700; }
+.readout .block { color: var(--block); font-weight: 700; }
+.btn { font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; border-radius: 999px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.src { font-size: 13px; color: var(--soft); }
+
+/* 跳題實驗：一個捲動框，60 張卡片 */
+#box { position: relative; height: 60vh; max-height: 520px; overflow: auto; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); }
+.card { display: block; margin: 0; padding: 12px 12px 10px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.card b { float: left; width: 2.2em; font-variant-numeric: tabular-nums; }
+.card div { box-sizing: border-box; margin-left: 2.2em; overflow: hidden; padding: 4px 8px; border-radius: 6px; background: var(--panel); color: var(--soft); }
+.card.target div { background: var(--mark); color: #14110e; font-weight: 700; }
+/* 要測的規則：離畫面遠的卡片先不排，用猜的高度佔位 */
+.lazy .card { content-visibility: auto; contain-intrinsic-size: auto var(--guess); }
+/* 修法：跳之前，全部排好 */
+.lazy.laid-out .card { content-visibility: visible; }
+.readout:empty { display: none; }
+td code { white-space: nowrap; }
+td.mono { white-space: nowrap; }
+.jumps th, .jumps td { padding-inline: 8px; }
+.wrap th:first-child { white-space: normal; }
+</style>
+</head>
+<body>
+<div class="theme" role="group" aria-label="主題">
+  <button type="button" data-t="auto" aria-pressed="true">自動</button>
+  <button type="button" data-t="light" aria-pressed="false">淺</button>
+  <button type="button" data-t="dark" aria-pressed="false">深</button>
+</div>
+<main>
+  <section>
+    <h1>點第 40 題卻停錯地方：content-visibility 讓瀏覽器用猜的高度算位置</h1>
+    <p class="lead">allbox 的考古題網頁版，一份考卷幾十題。12 月 23 日中午加了一條 CSS，<code>content-visibility: auto</code>，讓瀏覽器只排畫面附近的題目，模擬手機上第一次畫面從 2.3 秒變 1.7 秒。同一條 CSS，也讓「跳到第 40 題」停錯地方。</p>
+    <p>另一個模型審這次改動時抓到這件事。下午的修法是：要跳之前，先把整份排好。JavaScript 加了 11 行（其中 3 行是註解和空行），CSS 多一條規則、改一個數字。這兩個 commit 在 12 月 23 日晚上 8 點左右部署到 allbox.cc。</p>
+    <p class="soft">拆三件事：只排看得到的題目，省了什麼；跳到第 40 題，為什麼會停錯；修法為什麼不是「猜得更準」。</p>
+    <div class="bars" role="group" aria-label="114 學測社會第一次畫面的時間">
+      <div class="bar"><b>每一題都排</b><span style="width:100%">2,308 ms</span></div>
+      <div class="bar"><b>只排看得到的</b><span style="width:75%">1,720 ms</span></div>
+    </div>
+    <p class="soft">allbox 的 114 學測社會考卷，模擬手機：CPU 慢 4 倍、下載 1.6 Mbps。數字取自中午那個 commit 的訊息，當時量的程式沒有放進 repo。我們用 Chromium 161 照同樣的條件重測第一次有內容的畫面（FCP），三次的中位數：每一題都排 2,364 ms，中午的版本 1,764 ms，下午的版本 1,932 ms。另外兩份考卷，中午和下午的版本差不到 50 ms；社會這份差了 168 ms，原因沒有查。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次：跳到第 40 題</h2>
+    <p>框裡有 60 張卡片，高度從 120 到 472 px，中位數約 204 px，跟手機上的 115 學測英文差不多。黃色那張是第 40 題。猜的高度是內容的高度，卡片的內距和線另外佔 23 px。選好設定，按「跳到第 40 題」：停對的話，第 40 題的頂端剛好貼著框的頂端。</p>
+    <div class="lab">
+      <div class="ctl"><b>只排看得到的</b>
+        <div class="opts" data-group="lazy" role="group" aria-label="只排看得到的">
+          <button type="button" data-v="on" aria-pressed="true">開：content-visibility: auto</button>
+          <button type="button" data-v="off" aria-pressed="false">關</button>
+        </div>
+      </div>
+      <div class="ctl"><b>還沒排的卡片，猜多高</b>
+        <div class="opts" data-group="guess" role="group" aria-label="還沒排的卡片，猜多高">
+          <button type="button" data-v="420" aria-pressed="true">420 px（中午的版本）</button>
+          <button type="button" data-v="220" aria-pressed="false">220 px（下午的版本）</button>
+        </div>
+      </div>
+      <div class="ctl"><b>怎麼捲過去</b>
+        <div class="opts" data-group="smooth" role="group" aria-label="怎麼捲過去">
+          <button type="button" data-v="smooth" aria-pressed="true">平滑捲動</button>
+          <button type="button" data-v="instant" aria-pressed="false">直接跳</button>
+        </div>
+      </div>
+      <div class="ctl"><b>修法</b>
+        <div class="opts" data-group="fix" role="group" aria-label="修法">
+          <button type="button" data-v="off" aria-pressed="true">不修</button>
+          <button type="button" data-v="on" aria-pressed="false">跳之前先排好全部</button>
+        </div>
+      </div>
+      <div class="row"><button type="button" class="btn" id="go">跳到第 40 題</button><button type="button" class="btn" id="reset">重來</button></div>
+      <div id="box" tabindex="0" role="region" aria-label="60 張卡片的捲動框"></div>
+      <dl class="readout" id="readout"></dl>
+      <div class="verdict" id="verdict" role="status"></div>
+      <p class="soft" id="support"></p>
+    </div>
+    <p class="soft">這是在你的瀏覽器裡真的捲、真的量。實驗用 <code>scrollTo</code> 捲到第 40 題當下的位置，模擬「目的地算好了，沿途的高度又變了」；修法跟 allbox 一樣，是切換一個 class，先排好，下一個畫格才捲。框裡「直接跳」的數字，別當成真的頁面：框裡會偏幾十到一千多 px；真的頁面用錨點跳，偏多少看瀏覽器，後面有實測。平滑捲動會停錯、加了修法就不再因為猜的高度停錯，這兩件事框裡框外一樣。</p>
+  </section>
+
+  <section>
+    <h2>一、只排看得到的題目</h2>
+    <p>瀏覽器要畫一頁，先要排版：算出每一行字、每一題在哪裡、多高。一份考卷幾十題，手機一打開就全部排一次，很花時間。</p>
+    <p><code>content-visibility: auto</code> 讓瀏覽器跳過離畫面很遠的元素，先不排、不畫。沒排的元素也要佔個位置，捲軸才算得出來，佔多少由 <code>contain-intrinsic-size</code> 決定，這就是「猜的高度」。它是內容的高度，題目的內距另外加：猜 420 px 的題目，實際佔 442 px。前面加 <code>auto</code>，排過一次的元素會記住真的高度，之後就用記住的。</p>
+<pre><code><span class="dim">/* src/client/exam-read.css，12:38 的版本（節錄） */</span>
+<span class="hl">.read fieldset.q { content-visibility: auto; contain-intrinsic-size: auto 420px; overflow-clip-margin: 8px; }
+</span>@media print { .read fieldset.q { content-visibility: visible; } }</code></pre>
+    <p>commit 記錄的效果，都是模擬手機：114 學測社會的第一次畫面 2,308 → 1,720 ms，主執行緒被佔住的時間 1,214 → 618 ms。主執行緒這一項，我們照同樣的條件重測是 222 → 131 ms（下午的版本 36 ms），方向一樣，大小只有 commit 的五分之一左右，原因沒有查。第二次打開時的排版時間，114 學測社會 236 → 48 ms、115 學測英文 373 → 158 ms、115 統測專一 488 → 156 ms；我們重測的數字在後面的表，跟 commit 的不一樣，三份的輕重順序也不同，但三份都少了一半到八成。印的時候每一題都要在，所以 <code>@media print</code> 改回全部排。</p>
+    <p>一路往下讀的時候，題目快進畫面就會排好：Chromium 在題目離畫面還有一個半畫面高的時候就排，WebKit 等題目碰到畫面才排。排過的記住真的高度。題目排好、高度變了，移動的是它下面的東西，正在看的內容在它上面，不會動。往上捲就不一樣：上面還沒排過的題目，排好的那一刻高度變了，正在看的內容會跟著移動。瀏覽器有「捲動錨定」（scroll anchoring）處理這件事：畫面上方的東西變高變矮，它就調整捲軸，讓正在看的那一行留在原地。Chrome、Firefox 有，Safari 從 27.0 才有。</p>
+  </section>
+
+  <section>
+    <h2>二、跳到第 40 題，要先知道上面有多高</h2>
+    <p>考卷頁有很多「跳過去」的連結：題號地圖、「整份答案」；英文帶讀和解法文章裡，也有連回考卷某一題的連結，現在的 repo 裡指到某一題的網址有 166 個，59 個是第 30 題以後。網址後面都接 <code>#q-40</code> 這種錨點。瀏覽器要捲到第 40 題，得先算出它離頁首多遠，也就是它上面的文章、圖片和題目加起來多高。</p>
+    <p>問題就在這裡。115 學測英文的第 40 題上面，有 25 個題目框，大多還沒排，每個都照猜的 420 px 佔 442 px；這份考卷一個題目框真的高度，中位數是 204 px。目的地是用猜的高度算的；平滑捲動開始後，經過的題目一題一題排好、縮回真的高度，頁面在捲的途中變短了，目的地卻已經定了。</p>
+    <p>結果看引擎。我們在 115 學測英文上重測：開了平滑捲動的 Chromium 衝過頭，第 40 題跑到畫面上方四千多 px（兩輪是 4,056 和 4,297）。Playwright 的 WebKit 停在半路，第 40 題的頂端離畫面頂端還有 12,603 px；三種跳法後來又跑了 12 次，每次都停在半路。commit 訊息寫 WebKit「完全沒動」，我們沒看過它停在原地。不播動畫的 Chromium 是直接跳，一開始停對，0.1 秒內附近的題目排好，第 40 題往上移到 89 px，應該是 206。</p>
+    <p>同一個原因，為什麼一邊衝過頭、一邊停在半路？我們把捲動錨定關掉（整頁加 <code>overflow-anchor: none</code>）再跑 9 次，WebKit 每次都捲到照猜的高度算出來的位置，改成衝過頭，跟 Chromium 一樣。所以開著錨定的時候，看起來是捲到一半、上面的題目變矮，錨定調了捲軸，平滑捲動就停在那裡。這是從結果推的，WebKit 裡面怎麼做，我們沒有查。</p>
+    <p>這也代表 iPhone 上兩種都可能。iOS 18 到 26 的 Safari 有 content-visibility，沒有捲動錨定；iOS 27 兩個都有。照上面的結果推，iOS 27 比較可能停在半路，iOS 18 到 26 比較可能衝過頭。兩種我們都沒有拿 iPhone 試。</p>
+    <p>中午那個 commit 寫著，它在 WebKit 和 Chromium 檢查過「第 40 題捲到時看得到、可以作答」。當時的檢查腳本不在 repo 裡：它用程式把第 40 題捲進畫面，再點一個選項。它檢查的是看得到、點得到；點連結、用帶 <code>#q-40</code> 的網址打開，它都沒試。</p>
+  </section>
+
+  <section>
+    <h2>三、要跳的那一刻，不要猜</h2>
+    <p>下午的 commit 也把猜的高度改小了，但讓跳題停對的不是這個。它在要跳的那一刻乾脆不猜：先在 <code>&lt;html&gt;</code> 加一個 class，每一題都改回正常排版，下一個畫格再捲過去。</p>
+<pre><code><span class="dim">/* src/client/exam-read.css，15:10 的版本（節錄，註解拿掉） */</span>
+.read fieldset.q { content-visibility: auto; contain-intrinsic-size: auto <mark>220px</mark>; overflow-clip-margin: 8px; }
+<span class="hl">.laid-out .read fieldset.q { content-visibility: visible; }
+</span>
+<span class="dim">// src/client/exam-read.js（節錄，註解拿掉）</span>
+const layOut = () =&gt; document.documentElement.classList.add('laid-out');
+const jump = () =&gt; {
+  layOut();
+  requestAnimationFrame(() =&gt; document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView());
+};
+<span class="hl">document.addEventListener('click', ({ target }) =&gt; { if (target.closest?.('a[href^="#"]')) layOut(); }, true);
+</span>addEventListener('hashchange', jump);
+if (location.hash.length &gt; 1) jump();</code></pre>
+    <p>點連結的時候：監聽掛在 document 上，最後那個 <code>true</code> 是「捕獲階段」。點擊會從最外層往內傳到連結，再傳回來，捕獲是往內那一段，所以 document 比連結和中間的元素都先收到，就算裡面有程式擋住往外傳也一樣。點擊一發生就先加上 class。瀏覽器要等點擊事件跑完，才跟著連結捲過去；它算目的地的時候，每一題都已經改回正常排版，用的是真的高度（還沒載進來的圖除外）。網址 # 後面那段一變，就會觸發 <code>hashchange</code>，下一個畫格再捲一次。</p>
+    <p>另外兩種情況：用帶 <code>#q-40</code> 的網址打開，程式一載入就排好整份，下一個畫格再捲；按上一頁回到某一題，瀏覽器會先自己捲回去，接著觸發 <code>hashchange</code>，程式下一個畫格再捲一次。</p>
+    <p>猜的高度從 420 改成 220 px，commit 寫的是「接近 204 px 的中位數」。那是 115 學測英文的中位數，而且 204 是整個題目框的高度；220 是內容的高度，加上內距一題佔 242 px，英文這份也多算了 38 px。我們把 35 份網頁版考卷的題目框都量了：學測英文、統測英文、多益這些英文考卷，中位數在 184 到 290 px；學測社會、統測國文和統測專一（商概、數位）在 309 到 368 px，220 猜少了一截。讓跳對的是全部排好，不是猜得準。</p>
+    <p>代價是：用 <code>#q-40</code> 進來的人，這一次要排整份，省下的排版就沒了。多花多少，看瀏覽器之前排過什麼：第一次打開，跟每一題都排差不多或少一點；之前打開過這份考卷、沒帶錨點，再帶 <code>#q-40</code> 進來，反而是每一題都排的將近兩倍，原因我們沒有查清楚。只排看得到的，是把排版往後延：一直沒捲到的題目才算真的省下，一跳，延後的工作就一次付清。跳過一次之後，這一頁就每一題都排，直到重新載入。</p>
+    <div class="goal">content-visibility: auto 適合一路往下捲的內容；要跳到中間，先把上面排好。</div>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>我們拿現在的 build 複製一份，把 CSS 和 JavaScript 換回各個 commit 的樣子，在 390×844 的畫面上量。停對的位置是第 40 題的頂端在畫面頂端往下 206 px：全站的 <code>scroll-padding-top</code> 130 px，加上題目的 <code>scroll-margin-top</code> 76 px；「整份答案」是 190 px。量了三種，都是 Playwright 開的 headless 瀏覽器（不開視窗，由程式操作）：Chromium 145 照預設（平滑捲動不播動畫，等於直接跳）；同一個 Chromium 加上 <code>--enable-smooth-scrolling</code>（會播動畫）；WebKit 27.2。</p>
+    <p class="soft">下表是 115 學測英文。數字是那一題的頂端離畫面頂端幾 px。負的是衝過頭；比該停的位置大好幾千的，是停在半路。每一格上面是中午的版本，下面箭頭後是下午的版本。</p>
+    <div class="tablewrap"><table class="jumps">
+      <thead><tr><th>跳法</th><th>Chromium<br>不播動畫</th><th>Chromium<br>播動畫</th><th>WebKit</th></tr></thead>
+      <tbody>
+        <tr><td>網址帶 <code>#q-40</code>，該停在 206</td><td class="mono"><span class="block">89</span><br>→ <span class="pass">206</span></td><td class="mono"><span class="block">−4,297</span><br>→ 477</td><td class="mono"><span class="block">12,603</span><br>→ 477</td></tr>
+        <tr><td>題號地圖點 50，該停在 206</td><td class="mono"><span class="block">380</span><br>→ <span class="pass">206</span></td><td class="mono"><span class="block">−4,951</span><br>→ 476</td><td class="mono"><span class="block">23,710</span><br>→ 477</td></tr>
+        <tr><td>「整份答案」，該停在 190</td><td class="mono"><span class="pass">190</span><br>→ <span class="pass">190</span></td><td class="mono"><span class="block">−4,840</span><br>→ 587</td><td class="mono"><span class="block">6,625</span><br>→ 587</td></tr>
+        <tr><td>按上一頁回到第 40 題，該停在 206</td><td class="mono"><span class="pass">206</span><br>→ <span class="pass">206</span></td><td class="mono"><span class="pass">206</span><br>→ <span class="pass">206</span></td><td class="mono"><span class="block">−2,358</span><br>→ <span class="pass">206</span></td></tr>
+      </tbody>
+    </table></div>
+    <p class="soft">WebKit 按上一頁，下午的版本先停 477，0.5 秒內再捲到 206。下午的版本再把每張考題圖寫上寬高，三種都停對：<code>#q-40</code> 和第 50 題停在 206，「整份答案」停在 190。WebKit 中午的版本，三種跳法後來又跑了 12 次，每次都停在半路，差多少每次不同；只有最早的一輪三項都衝過頭（−1,411、−1,695、−2,497），跟關掉捲動錨定時量到的差不多，看起來是那一輪剛好沒有做錨定的調整。表裡 WebKit 按上一頁的 −2,358 也是那一輪量的；播動畫的 Chromium 按上一頁那一格，是另一輪量的。</p>
+    <div class="tablewrap"><table class="wrap">
+      <thead><tr><th>排版時間，三次的中位數</th><th>每一題都排</th><th>只排看得到的，<br>加上修法</th></tr></thead>
+      <tbody>
+        <tr><td>114 學測社會，第二次打開</td><td class="mono">270 ms</td><td><span class="pass mono">64 ms</span></td></tr>
+        <tr><td>115 學測英文，第二次打開</td><td class="mono">144 ms</td><td><span class="pass mono">73 ms</span></td></tr>
+        <tr><td>115 統測專一，第二次打開</td><td class="mono">251 ms</td><td><span class="pass mono">48 ms</span></td></tr>
+        <tr><td>114 學測社會，第一次打開</td><td class="mono">1,487 ms</td><td><span class="pass mono">894 ms</span></td></tr>
+      </tbody>
+    </table></div>
+    <div class="tablewrap"><table class="wrap">
+      <thead><tr><th>114 學測社會，網址帶 <code>#q-40</code>，三次的中位數</th><th>每一題都排</th><th>只排看得到的，<br>加上修法</th></tr></thead>
+      <tbody>
+        <tr><td>第一次打開</td><td class="mono">1,704 ms</td><td class="mono">1,420 ms</td></tr>
+        <tr><td>之前用同一個網址打開過</td><td class="mono">347 ms</td><td class="mono">346 ms</td></tr>
+        <tr><td>之前打開過，沒帶錨點</td><td class="mono">335 ms</td><td><span class="block mono">593 ms</span></td></tr>
+      </tbody>
+    </table></div>
+    <p class="soft">排版時間是 headless Chromium 161、CPU 慢 4 倍，從打開到 load 之後 0.8 秒，兩種版本交錯著跑。「第二次打開」是同一個瀏覽器先打開一次，再量第二次；commit 記的那三組數字也是第二次打開。這台電腦量到的數字每一輪會飄，同樣的量法另一輪是 333 對 240 ms，所以只比同一輪裡的兩欄。</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>也查了</th><th>結果</th></tr></thead>
+      <tbody>
+        <tr><td>列印：115 學測英文，頁面上 33 個題目框</td><td>拿掉 <code>@media print</code> 那條，模擬列印時還有 27 個（Chromium）、33 個（WebKit）沒排；有那條：<span class="pass">0 個</span>。Chromium 印出來的 PDF，跟加 content-visibility 之前一樣大（705,924 bytes，17 頁），不同的 46 個 byte 全在檔案的產生時間，和連結裡測試伺服器的網址。</td></tr>
+        <tr><td>allbox 自己的測試</td><td><code>test/speed.test.js</code> 的 6 個測試都過，跟這次有關的是其中 2 個，只檢查 build 出來的 CSS 裡有沒有 <code>content-visibility: auto</code> 和 <code>.laid-out</code> 這兩條；列印那條沒有測，也沒有一個真的開瀏覽器去跳。</td></tr>
+        <tr><td>上面的小實驗</td><td>三種瀏覽器設定（不播動畫的 Chromium、播動畫的 Chromium、WebKit）各跑 10 種組合。加了修法都停在 0 px；只排看得到、猜 420、平滑捲動時，播動畫的 Chromium 衝過頭約 4,400 px，WebKit 停在半路，還差 1 萬 2 千到 1 萬 4 千 px，每次不同。</td></tr>
+      </tbody>
+    </table></div>
+    <p class="soft">下午的 477 px 不是這次造成的：第 40 題上面有一張等捲到附近才下載的圖（<code>loading="lazy"</code>），沒寫寬高，下載完才撐高 271 px。加 content-visibility 之前，WebKit 和播動畫的 Chromium 也停在 477。commit 寫的「Chromium 206 px」，是不播動畫的 Chromium 量到的。</p>
+    <p class="soft">WebKit 是 Playwright 在 Windows 上的 WebKit 27.2，不是 iPhone 上的 Safari；我們沒有拿 iPhone 實測，Firefox 也沒測。「中午的版本」是拿現在的 build 換掉 CSS 和 JavaScript 做出來的，不是當時的 build；平滑捲動每次會差一些，表裡是停下來之後的位置。Chromium 就算拿掉列印那條，PDF 裡的字也都在，只是順序不同；WebKit 的 PDF 我們沒辦法測，只模擬了列印的樣式。</p>
+  </section>
+
+  <section>
+    <h2>還沒蓋到的地方，和為什麼不用別的寫法</h2>
+    <ul>
+      <li><b>讀到一半按重新整理，還是會跑掉。</b> 瀏覽器會把捲軸放回原本的位置，可是重新載入後，上面的題目又變回猜的高度。我們捲到第 40 題再重新整理，兩種瀏覽器都試了：115 學測英文的第 40 題往下掉了 791～1,030 px；114 學測社會的往上跑了約 5,720 px，整題不在畫面裡。加 content-visibility 之前，Chromium 是 0；WebKit 因為圖片沒寫寬高，也會移 271 和 1,351 px。這時往上捲，上面的題目才一題一題排好，在沒有捲動錨定的 iOS 18 到 26，畫面可能會跳；這是推論，沒有測。</li>
+      <li><b>程式還沒跑起來就點的，攔不到。</b> 跳題的程式是 module，要等整頁 HTML 讀完才執行。手機慢的時候，頁面已經看得到、程式還沒跑，這時點題號地圖，就是瀏覽器照猜的高度自己跳。用帶 <code>#q-40</code> 的網址打開也一樣：瀏覽器先照猜的高度自己捲一次，程式跑起來再捲一次，手機慢的話，中間可能看得到它先停錯。</li>
+      <li><b>從搜尋結果點進來、網址帶 <code>#:~:text=</code> 的，修法攔不到。</b> 這種錨點不會出現在 <code>location.hash</code>。我們用現行版本試了，三種瀏覽器設定，第 40 題都還在畫面裡，離畫面頂端 447 到 553 px；補上圖片寬高的版本也還在畫面裡。</li>
+      <li><b>「照題型練」的頁面也套到同一條 CSS，但沒有跳題的程式。</b> 它的綜合測驗文章裡，每個空格都是連到題目的連結（<code>#q-115-11</code> 這種），點了會直接跳，不會先排好。還沒測。</li>
+      <li><b>只把高度猜準，不夠。</b> 上面的小實驗（60 張卡片，中位數 203.5 px，猜 220，一張佔 243 px，已經很接近），不加修法，WebKit 平滑捲動還是停在半路，第 40 題離框頂還有七、八千 px。</li>
+      <li><b>跳的時候不要平滑捲動，也不夠。</b> 中午的版本在不播動畫的 Chromium 裡等於直接跳，<code>#q-40</code> 還是停在 89 px、第 50 題停在 380 px，應該都是 206。</li>
+      <li><b>整個拿掉 content-visibility，就是放棄省下的排版。</b> 不帶錨點的三份考卷，三次的中位數，排版時間少了一半到八成。</li>
+      <li><b>下一步最便宜的：每張圖寫上寬高。</b> 35 份網頁版考卷裡，有 27 份的考題圖沒寫寬高，一共 125 張。115 學測英文補上之後，剩下的 271 px 就沒了，三種瀏覽器設定都停對。只排第 40 題上面的題目、跳完再把 class 拿掉，這兩種寫法都還沒試。</li>
+    </ul>
+    <p>記一句話就好：<b>瀏覽器用猜的高度省下排版，就會用猜的高度算位置。</b></p>
+  </section>
+
+  <section>
+    <h2>資料來源</h2>
+    <ul class="src">
+      <li><a href="https://drafts.csswg.org/css-contain-2/#content-visibility" rel="noopener">CSS Containment Module Level 2：content-visibility</a></li>
+      <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/contain-intrinsic-size" rel="noopener">MDN：contain-intrinsic-size（auto 會用記住的大小）</a></li>
+      <li><a href="https://web.dev/articles/content-visibility" rel="noopener">web.dev：content-visibility</a></li>
+      <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Scroll_anchoring/Overview" rel="noopener">MDN：捲動錨定（scroll anchoring）</a></li>
+      <li><a href="https://webkit.org/blog/18325/webkit-features-for-safari-27-0/" rel="noopener">WebKit：Safari 27.0 的新功能（包含捲動錨定）</a></li>
+      <li><a href="https://caniuse.com/css-overflow-anchor" rel="noopener">caniuse：捲動錨定（overflow-anchor）的支援</a></li>
+    </ul>
+  </section>
+</main>
+<script>
+(() => {
+  const root = document.documentElement;
+  const themeButtons = document.querySelectorAll('.theme button');
+  themeButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.t === 'auto') root.removeAttribute('data-theme');
+      else root.setAttribute('data-theme', button.dataset.t);
+      themeButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+    });
+  });
+
+  // 60 張卡片的真高度（px，含內距和底線）：中位數 203.5，從 120 到 472，跟手機上的 115 學測英文差不多
+  const HEIGHTS = [293, 212, 212, 259, 136, 143, 163, 260, 154, 316, 133, 201, 275, 236, 237, 155, 265, 226, 163, 160, 220, 197, 185, 169, 161, 206, 355, 158, 163, 236, 261, 275, 156, 222, 260, 120, 154, 198, 188, 136, 368, 281, 210, 233, 213, 140, 296, 156, 207, 162, 146, 200, 189, 472, 276, 435, 154, 197, 285, 120];
+  const PAD = 23; // 上下內距 12 + 10，加 1 px 底線：還沒排的卡片高度是猜的高度加這個
+  const GOAL = 40;
+  const box = document.getElementById('box');
+  const readout = document.getElementById('readout');
+  const verdict = document.getElementById('verdict');
+  const supported = typeof CSS !== 'undefined' && CSS.supports('content-visibility', 'auto');
+  const canCheck = typeof Element.prototype.checkVisibility === 'function';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let state = { lazy: 'on', guess: '420', smooth: reduce ? 'instant' : 'smooth', fix: 'off' };
+  let watching = 0;
+  let presses = 0; // 這一批卡片按過幾次「跳到第 40 題」
+
+  // 千位加逗號，負號用減號
+  const px = (n) => `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-US')}`;
+
+  const pair = (dt, dd, cls) => {
+    const a = document.createElement('dt');
+    a.textContent = dt;
+    const b = document.createElement('dd');
+    b.textContent = dd;
+    if (cls) b.className = cls;
+    return [a, b];
+  };
+
+  const build = () => {
+    box.replaceChildren(...HEIGHTS.map((h, i) => {
+      const card = document.createElement('div');
+      card.className = `card${i + 1 === GOAL ? ' target' : ''}`;
+      card.id = `card-${i + 1}`;
+      const n = document.createElement('b');
+      n.textContent = String(i + 1);
+      const body = document.createElement('div');
+      body.style.height = `${h - PAD}px`;
+      body.textContent = `第 ${i + 1} 題，真的高度 ${h} px`;
+      card.append(n, body);
+      return card;
+    }));
+    box.scrollTop = 0;
+  };
+
+  const apply = () => {
+    watching += 1;
+    presses = 0;
+    box.classList.toggle('lazy', state.lazy === 'on');
+    box.classList.remove('laid-out');
+    box.style.setProperty('--guess', `${state.guess}px`);
+    build();
+    readout.replaceChildren();
+    verdict.className = 'verdict';
+    verdict.replaceChildren(document.createTextNode('按「跳到第 40 題」'));
+  };
+
+  const goal = () => document.getElementById(`card-${GOAL}`);
+  const where = () => Math.round(goal().getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientTop);
+  // 前 39 張裡，外框高度還等於佔位值的（從沒排過；contain-intrinsic-size: auto 排過一次就記住真的）
+  const guessed = () => [...box.children].slice(0, GOAL - 1).filter((card) => Math.abs(card.offsetHeight - (Number(state.guess) + PAD)) < 1).length;
+  // 60 張裡，現在內容有排的
+  const laidNow = () => (canCheck ? [...box.children].filter((card) => card.lastElementChild.checkVisibility({ contentVisibilityAuto: true })).length : null);
+
+  const place = (at) => {
+    if (Math.abs(at) <= 2) return '停對了，誤差在 2 px 以內';
+    if (at > box.clientHeight) return `還差 ${px(at)} px，第 40 題還在框的下面`;
+    if (at > 0) return `還差 ${px(at)} px`;
+    if (-at >= goal().offsetHeight) return `衝過頭 ${px(-at)} px，第 40 題整張捲出框外`;
+    return `衝過頭 ${px(-at)} px`;
+  };
+
+  // 原因看的是按下去那一刻的狀態，不是看停在哪裡
+  const AGAIN = '再按一次「跳到第 40 題」：排過的卡片記住了真的高度，會停得比較近。按「重來」會換一批新卡片，從頭再猜。';
+  const why = (right, start, at) => {
+    if (!start.lazy) return right ? '每張卡片一開始就排好了，目的地是用真的高度算的。' : '停錯了，可能是捲動途中有別的操作，例如手指捲了框。';
+    if (start.fix) return right ? '跳之前全部排好了，目的地是用真的高度算的。' : '跳之前全部排好了，還是停錯，可能是捲動途中有別的操作。';
+    if (start.guessed === 0) return right ? '上面 39 張都排過，記住了真的高度，目的地是用真的高度算的。' : '上面 39 張都排過了，還是停錯，可能是捲動途中有別的操作。';
+    const head = `按下去的時候，上面還有 ${start.guessed} 張是猜的`;
+    if (right) return start.again ? `${head}；可是這次要經過的卡片，上一次都排過了，路上高度沒變，所以停對。` : `${head}，這次剛好停對。`;
+    return at > 0
+      ? `${head}，目的地是用這些猜的高度算的。捲到一半，上面的卡片排好，大多比猜的矮，捲動就停在那裡，還沒到第 40 題。${AGAIN}`
+      : `${head}，目的地是用這些猜的高度算的。卡片排好，大多比猜的矮，目的地卻已經算好，所以衝過頭。${AGAIN}`;
+  };
+
+  const say = (final, start) => {
+    const at = where();
+    const right = Math.abs(at) <= 2;
+    const lazy = supported && state.lazy === 'on';
+    const rows = [...pair('狀態', final ? '停下來了' : '移動中'), ...pair('第 40 題離框頂', `${px(at)} px`, right ? 'pass' : 'block')];
+    if (lazy) {
+      rows.push(...pair('前 39 張裡，高度還是猜的', `${guessed()} 張`));
+      const laid = laidNow();
+      if (laid !== null) rows.push(...pair('60 張裡，現在有排的', `${laid} 張`));
+    }
+    readout.replaceChildren(...rows);
+    if (!final) return;
+    verdict.className = `verdict ${right ? 'pass' : 'block'}`;
+    const note = document.createElement('small');
+    note.textContent = why(right, start, at);
+    verdict.replaceChildren(document.createTextNode(place(at)), note);
+  };
+
+  // 跟著框，直到大約 20 個畫格都沒動
+  const follow = (start) => {
+    watching += 1;
+    const id = watching;
+    let last = null;
+    let still = 0;
+    const tick = () => {
+      if (id !== watching) return;
+      still = box.scrollTop === last ? still + 1 : 0;
+      last = box.scrollTop;
+      say(still > 20, start);
+      if (still <= 20) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+
+  const jump = () => {
+    const behavior = state.smooth === 'smooth' ? 'smooth' : 'auto';
+    const lazy = supported && state.lazy === 'on';
+    const fix = lazy && state.fix === 'on';
+    const start = { lazy, fix, guessed: lazy && !fix ? guessed() : 0, again: presses > 0 };
+    presses += 1;
+    verdict.className = 'verdict';
+    verdict.replaceChildren(document.createTextNode('移動中…'));
+    if (state.fix === 'on') box.classList.add('laid-out');
+    // 先排好，下一個畫格才捲。目的地取當下的高度。
+    requestAnimationFrame(() => {
+      box.scrollTo({ top: goal().offsetTop, behavior });
+      follow(start);
+    });
+  };
+
+  document.getElementById('go').addEventListener('click', () => {
+    // 框整個不在畫面裡的話，瀏覽器一張都不會排，先把框捲進來，等兩個畫格讓看得到的卡片排好
+    const r = box.getBoundingClientRect();
+    if (r.bottom > 0 && r.top < innerHeight) {
+      jump();
+      return;
+    }
+    box.scrollIntoView({ block: 'nearest' });
+    requestAnimationFrame(() => requestAnimationFrame(jump));
+  });
+  document.getElementById('reset').addEventListener('click', apply);
+
+  document.querySelectorAll('.lab .opts').forEach((group) => {
+    group.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === state[group.dataset.group])));
+    group.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      group.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      state = { ...state, [group.dataset.group]: button.dataset.v };
+      apply();
+    });
+  });
+
+  document.getElementById('support').textContent = supported
+    ? '你的瀏覽器支援 content-visibility。沒看到差別的話，先按「重來」換一批新卡片（排過的卡片會記住真的高度），再選猜 420 px、平滑捲動，差距最大。'
+    : '你的瀏覽器不支援 content-visibility（Safari 17、Firefox 124 和更早的版本），每張卡片一開始就排好了，怎麼跳都會停對：沒有猜的高度，就不會猜錯。';
+  apply();
+})();
+</script>
+</body>
+</html>
