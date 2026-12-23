@@ -190,6 +190,7 @@ td .pass, td .block { font-weight: 700; }
     </div>
     <p class="soft">這裡只算規則管到誰。最後裝到哪一版要看 npm，下一節就是沒換成的例子。</p>
     <p>commit 訊息寫的是「只換掉要 ~7.7.3 的那一個」。結果沒錯，但規則其實管到七個人，另外六個本來就拿到 7.8.6，所以看不出差別。</p>
+    <p>你自己的 package.json 也列了 semver、範圍又跟鍵重疊的話，npm 會直接停下來，說 <code>EOVERRIDE</code>。把自己那一行也改成 ^7.8.6 就過了。</p>
     <p>npm 11.2 起會<a href="https://github.com/npm/cli/blob/v11.2.0/workspaces/arborist/lib/edge.js#L117-L140" rel="noopener">再多看一眼手上那一份</a>：它合原本的範圍，又不在你寫的鍵裡，就留著不換，npm ls 也不說話。這裡要是寫成 <code>semver@7.7.3</code>，跟 ~7.7.3 有重疊，可是手上是 7.7.4，就不會換。<b>鍵照抄對方寫的範圍最穩。</b></p>
   </section>
 
@@ -233,14 +234,16 @@ npm 11.21.3   removed 1 package   <span class="dim">5.7.3 清掉了</span></code
     <ul>
       <li><b>該換的沒換到</b>，跑 <code>npm ls semver</code>。這次留下來的 7.7.4 不合新的規則，它報 invalid，結束碼是 1。</li>
       <li><b>不該換的被換了</b>，npm ls 不會說，npm audit 也不管。要看 <code>git diff package-lock.json</code>。第一版的差異是刪掉 33 行，剛好三段，三段都是 semver。想換一份，卻少了三份，一眼就看得出來。</li>
-      <li><b>鍵寫錯，誰都沒中</b>，npm install 和 npm ls 都安靜。加了 overrides，lock 卻一個字都沒動，就是什麼都沒換。</li>
+      <li><b>鍵寫錯，誰都沒中</b>，npm install 和 npm ls 都安靜。加了 overrides，lock 卻一個字都沒動，就是什麼都沒換。鍵沒錯還是這樣，就看寫在哪裡：npm 只讀最外層那份 package.json 的 overrides。</li>
     </ul>
     <p>npm 10 的 <code>npm ls</code> 還會兩邊都說錯。開一個新資料夾，dependencies 只寫 tiny-async-pool。先不寫 overrides 裝一次，再把前面小例子那條 <code>semver@^5.5.0</code> 加上去裝一次：5.7.3 沒換掉，它說沒事。再開一個空資料夾，一開始就寫好同一條才裝：真的換成 7.8.6 了，它反而報 invalid。原因跟前面的 simple-update-notifier 一樣，它把規則算了兩次，第二次拿已經改過的範圍去比，就對不上了。11.2.0 起固定比原本寫的範圍。所以答案不在 npm ls，在 lock 裡。</p>
+    <p>數的時候搜尋 <code>node_modules/semver"</code>，最後那個引號也要打。一個結果就是一份，下一行就是版本。只搜 semver 會把「誰要它」的那些行也算進去，而且 app-builder-lib 那一行換完還是寫著 ~7.7.3，那不是沒換到。</p>
     <p>舊的那份換不掉的時候，照這個順序：</p>
     <ul>
       <li><b>先把 npm 升到 11.2 以後，同事和 CI 的也要一起升。</b>semver 這種自己沒有依賴的套件，往新版換，我試了五個，升了都換得掉。只升自己這台不夠。前面的小例子用 npm 11 清乾淨以後，把 lock 拿給還在用 npm 10 的機器，npm install 會把 5.7.3 裝回來，npm ci 會直接失敗。</li>
-      <li><b>還是卡住，就自己動手清。</b>套件自己還有依賴，或是要退回舊版，升了都可能照樣卡住。把 lock 裡舊的那一段，和它在 node_modules 裡的資料夾，一起刪掉，再裝一次。這也要先升上去再做：前面的小例子用 npm 10 清，5.7.3 會原樣長回來。我用 glob 7 和 minimatch 做了一個會卡住的小專案，試到 npm 12.2.3 舊的都還在，這樣清就換了。13 個套件裡只有舊的 minimatch 和它自己的兩個依賴不見，別的都沒動。</li>
-      <li><b>只刪掉整個 lock 檔沒有用。</b>npm 找不到 lock，就拿 node_modules 現在的樣子當起點，舊的那份又被抄回來。</li>
+      <li><b>用了 npm workspaces，就改跑 npm update semver，不要往下做。</b>好幾個小專案共用一份 lock 的時候，npm install 不會去看小專案底下的套件合不合規則。我用 11.21.3 和 12.2.3 裝，都說 up to date，一份都沒換，npm update 就換了。這時候動手清更糟：舊的不見了，新的也沒補進來，npm install 和 npm ls 都說沒事，套件一載入才說找不到 semver。</li>
+      <li><b>還是卡住，就自己動手清。</b>套件自己還有依賴，或是要退回舊版，升了都可能照樣卡住。把 lock 裡舊的那一段，和它在 node_modules 裡的資料夾，一起刪掉，再裝一次。這也要先升上去再做：前面的小例子用 npm 10 清，5.7.3 會原樣長回來。裝之前先跑 <code>node -e "require('./package-lock.json')"</code>，什麼都沒印才往下做。手改很容易多留一個逗號，npm 讀不懂也不說，直接重寫一份 lock，每個套件的 integrity（核對下載內容用的指紋）就全部不見了。我用 glob 7 和 minimatch 做了一個會卡住的小專案，試到 npm 12.2.3 舊的都還在，這樣清就換了。13 個套件裡只有舊的 minimatch 和它自己的兩個依賴不見，別的都沒動。</li>
+      <li><b>只刪掉整個 lock 檔沒有用。</b>npm 找不到 lock，就拿 node_modules 現在的樣子當起點，舊的那份又被抄回來。連 node_modules 一起刪是會換，可是別的也會跟著跳版：我拿一份一年前的 lock 試，505 個套件有 110 個換了版本。npm 10 還留不住，再裝一次，5.7.3 又回來了。</li>
     </ul>
     <p>也要老實說這次有多急。公告說的風險，是拿別人給的、沒限制長度的範圍字串去解析，特製的長字串會讓程式卡住很久。打包工具也會解析範圍，讀的是我裝進來的套件寫的，只在我自己打包時跑。所以我當成例行更新，不是救火。</p>
     <p>記一句話就好：<b>overrides 寫的是規則，lock 記的才是結果，寫完去數 lock。</b></p>
