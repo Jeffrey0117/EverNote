@@ -69,6 +69,7 @@ tags:
 | [Web Audio API 的坑：ScriptProcessor 已死，AudioWorklet 還沒活](/EverNote/posts/web-audio-api-pitfalls) | 音頻擷取的血淚史 |
 | [我我在在測測試](/EverNote/posts/recording-twice-as-long) | 錄到兩倍長的音訊：停止後才完成的 async 留下孤兒音訊節點 |
 | [122 次貼上，0 次還原](/EverNote/posts/clipboard-restore-never-ran) | Electron 剪貼簿改回傳 Promise，還原剪貼簿從沒跑到 |
+| [縮到托盤，它就慢了十倍](/EverNote/posts/tray-app-throttled-by-windows) | Windows 對常駐程式省電節流，辨識從 0.2 秒變 2.1 秒 |
 
 ### 打包發佈
 
