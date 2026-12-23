@@ -56,6 +56,7 @@ tags:
 |------|------|
 | [用 5KB 正規表達式幹掉 500MB 深度學習模型](/EverNote/posts/rule-based-punctuation-restoration) | 規則式標點恢復 |
 | [字典替換：語音辨識的後處理校正](/EverNote/posts/dictionary-replacement) | 熱詞搞不定的用字典補 |
+| [三三三是口吃，三三四是門牌](/EverNote/posts/stutter-or-phone-number) | 去口吃別吃掉號碼，以及否定前瞻的回溯陷阱 |
 
 ### Electron 開發
 
@@ -66,6 +67,15 @@ tags:
 | [為什麼桌面應用不能多開？談 Electron 單實例鎖](/EverNote/posts/why-prevent-multiple-instances) | 多開會炸的原因，以及怎麼防止 |
 | [Electron 視窗控制：置頂與縮小到托盤](/EverNote/posts/electron-window-controls) | always on top、系統托盤 |
 | [Web Audio API 的坑：ScriptProcessor 已死，AudioWorklet 還沒活](/EverNote/posts/web-audio-api-pitfalls) | 音頻擷取的血淚史 |
+
+### 打包發佈
+
+把模型、Python 後端、Electron 包成一個安裝檔。
+
+| 文章 | 內容 |
+|------|------|
+| [同一份 React，我的安裝檔裝了兩次](/EverNote/posts/electron-installer-packed-twice) | 安裝檔瘦 189 MB、打包前檢查缺檔 |
+| [一個打勾符號，讓我的下載腳本只在打包時當掉](/EverNote/posts/python-emoji-crash-when-redirected) | Windows 上 Python 輸出被導走的編碼坑、PyInstaller 多收的檔 |
 
 ### UI/UX 設計
 
