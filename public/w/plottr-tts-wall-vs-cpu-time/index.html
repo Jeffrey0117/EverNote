@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>手動跑 1 分多，拍吧裡要 520 秒：用 CPU 秒數分出在算還是在等</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --s1: #c9b48a; --s2: #8fb3c9; --s3: #b9a3cf; --s4: #9cc79f; --cpu: #23211c;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    --s1: #6e5f42; --s2: #3f5f73; --s3: #5c4a70; --s4: #3f6a45; --cpu: #f2ede6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  --s1: #6e5f42; --s2: #3f5f73; --s3: #5c4a70; --s4: #3f6a45; --cpu: #f2ede6;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 17px; color: var(--muted); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.controls > label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg label { padding: 7px 14px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + label { background: var(--accent); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--fg); outline-offset: -2px; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.mono, th.mono { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+input[type="range"] { accent-color: var(--accent); width: min(260px, 100%); }
+input[type="checkbox"] { accent-color: var(--accent); width: 18px; height: 18px; }
+.out { font-size: 15px; line-height: 1.7; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.swipe { display: none; font-size: 13px; color: var(--muted); }
+@media (max-width: 600px) { .swipe { display: block; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>手動跑 1 分多，拍吧裡要 520 秒：用 CPU 秒數分出在算還是在等</h1>
+    <p class="lead">拍吧的「AI 唸」用一個本機模型照使用者的聲音唸旁白，每唸完一句再用語音辨識聽一次，對不上就重唸，一句最多唸三次。12-09 有一批連續做的短片一直失敗，錯誤是「唸太久了」，也就是一份唸稿工作超過 15 分鐘被停掉。同一支程式手動跑 1 分多，在拍吧裡唸 3 句要 520 秒。那天從傍晚到晚上 6 個 commit：先猜一次、量、修一半、量得更細、最後改結構。這篇拆四件事：手動跑的跟正式的不是同一條路、經過時間和 CPU 秒數怎麼分出在算還是在等、Windows 的優先權會遺傳、準備成本乘上工作數。</p>
+  </header>
+
+  <section>
+    <h2>先玩一次：同一份工作，時間花在哪</h2>
+    <p>下面每一條是那天晚上拍吧裡真的跑過的一份唸稿工作，照計時紀錄分成四段：匯入 Python 套件、載入聲音模型、載入辨識模型、真的唸。先看長度，再打開「疊上 CPU 秒數」。</p>
+    <div class="box">
+      <div class="controls">
+        <label for="cpu"><input type="checkbox" id="cpu"> 疊上 CPU 秒數</label>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span><i style="background:var(--s1)"></i>匯入套件</span>
+        <span><i style="background:var(--s2)"></i>聲音模型</span>
+        <span><i style="background:var(--s3)"></i>辨識模型</span>
+        <span><i style="background:var(--s4)"></i>真的唸</span>
+        <span id="cpuLegend" hidden><i style="background:var(--cpu)"></i>這段用掉的 CPU 秒數</span>
+      </div>
+      <div style="overflow-x:auto;"><svg id="bars" viewBox="0 0 700 300" style="width:100%;min-width:560px;display:block;" role="img" aria-label="每份唸稿工作的時間分段"></svg></div>
+      <p class="swipe">圖比螢幕寬，可以左右滑。</p>
+      <div class="controls">
+        <span>看哪一份</span>
+        <div class="seg" role="radiogroup" aria-label="看哪一份" id="pickRow"></div>
+      </div>
+      <p id="rowOut" class="out" aria-live="polite"></p>
+    </div>
+    <p class="hint">數字來自 12-09 那晚的計時紀錄。原始檔後來被清掉了，這裡用的是當晚除錯時印出來、留在對話紀錄裡的原始行，每一段是相鄰兩行相減。CPU 秒數是 Python 的 <code>time.process_time()</code>，所有執行緒加起來，所以多條執行緒一起算的那段可以比經過時間還長，圖上會畫滿。CPU 秒數是 20:28 才加進紀錄的，所以從 20:42 那份開始。前四份每份都重開一支程式、唸 3 句；最後兩份是改成常駐之後的頭兩份。下面括號裡的說法是我自己訂的粗分：平均超過一顆核心算「多執行緒在算」，0.6 顆以上「大多在算」，0.2 顆以上「有算也有等」，再低就是「大多在等」。</p>
+  </section>
+
+  <section>
+    <h2>觀念一：手動跑的，跟正式的不是同一條路</h2>
+    <p>第一個修正是猜的。手動單獨跑一句要 85 秒，推測是每次啟動都去 Hugging Face 檢查模型有沒有更新，所以在唸稿程式開頭加了：三個模型的本機快取資料夾都在，就不連網。</p>
+<pre><code><span class="cmt"># 12-09 模型都下載過就不連 Hugging Face: 每次啟動檢查更新要多 50 秒, 網路卡的時候會一路等到 15 分鐘逾時,</span>
+<span class="cmt"># 唸稿是一個接一個排, 一支卡住後面全部跟著等。實測同一句 85 秒 → 29 秒。第一次用 (還沒下載) 照舊連線。</span>
+...
+    os.environ.<span class="hl">setdefault</span>("HF_HUB_OFFLINE", "1")</code></pre>
+    <p class="src">python/voice_say.py（節錄），commit 4f9ab1b（17:44）加的。省略的兩行在檢查三個模型的本機快取資料夾是不是都在。</p>
+    <p>手動跑從 85 秒變 26 秒（程式註解寫 29 秒）。可是拍吧從 11-28 開始，叫這支程式時就已經帶著同一個設定：</p>
+<pre><code>      env: { ...process.env, <span class="hl">HF_HUB_OFFLINE: '1'</span>, PYTHONIOENCODING: 'utf-8' },   <span class="cmt">// 不連網檢查模型更新 (第一次會多等兩分多鐘)</span></code></pre>
+    <p class="src">src/services/voice.ts，這一行從 fb5cdce（11-28）就有。</p>
+    <p><code>setdefault</code> 碰到已經設好的值什麼都不做。所以這個修正只修到手動跑的那條路，拍吧裡一點都沒變。兩個多小時後的 commit 寫得很老實：「拍吧裡唸 3 句要 520 秒，同一支手動跑 1 分多」，然後改成先量再說。</p>
+    <p>同一支程式，手動跑和服務裡跑，差別在怎麼被叫起來的：環境變數、父程序是誰、優先權、當下記憶體裡快取了什麼。拿手動跑來驗收修正，證明的只有手動那條路。</p>
+  </section>
+
+  <section>
+    <h2>觀念二：經過時間和 CPU 秒數放在一起看</h2>
+    <p>91062d3 讓唸稿程式每一步寫一行計時，8cbeb2a 再多記一個數字：這支程式到目前為止實際用掉的 CPU 秒數。</p>
+<pre><code>def tlog(msg):
+    ...
+        <span class="cmt"># cpu = 這支程式實際用掉的 CPU 秒數: 跟經過時間差很多 = 在等 (讀檔/被擋), 差不多 = 在算</span>
+        _LOG.write(f"{time.strftime('%m-%d %H:%M:%S')} +{<span class="hl">time.time() - _T0</span>:6.1f}s cpu={<span class="hl">time.process_time()</span>:6.1f}s {msg}\n")</code></pre>
+    <p class="src">python/voice_say.py（節錄）。<code>_T0</code> 在匯入大套件之前就記下，所以第一行的秒數包含匯入的時間。</p>
+    <p>經過時間只說「慢」，CPU 秒數說「慢在哪一種」。CPU 秒數接近經過時間，這段時間大多在算，要快就得改算法或換硬體。CPU 秒數遠小於經過時間，這支程式大部分時間沒在用 CPU：在等讀檔、等記憶體換頁、等鎖，或根本沒被排到 CPU。CPU 秒數是所有執行緒的總和，所以它只說平均用了幾顆核心，不說每一秒在做什麼。</p>
+    <p>那天晚上慢的三份，從開始到模型載入階段結束要 459 到 580 秒，CPU 只用了 27 到 32 秒，平均大約 0.05 到 0.06 顆核心。真的唸那段 62.8 秒用了 62.5 CPU 秒，平均差不多用滿一顆。同一晚 20:42 那份就快：載入 24.8 秒，CPU 用了 18.6 秒。所以慢的是載入，而且載入的大部分時間，這支程式沒在用 CPU。</p>
+    <p>等什麼，commit 的判斷是電腦記憶體吃緊，模型一直被換出去又換回來，在等硬碟。那晚 22:18 有一份剛匯入完、接著要載模型，22:19 量了整台電腦：程式向系統要的記憶體加起來 71GB，實體記憶體只有 32GB；每秒換頁 3,228 頁；硬碟忙碌時間 108%（有排隊的時候這個數字會超過 100%）。整台電腦確實在大量換頁，但這些是整台的數字，唸稿程式自己有多少時間在等硬碟沒有單獨量，所以「慢在等硬碟」還是推論，只是有了旁證。CPU 秒數低也分不出「在等硬碟」和「想跑但排不到 CPU」。優先權太低是後一種常見的原因，當晚其實更早就先處理了，就是下一件事。</p>
+  </section>
+
+  <section>
+    <h2>觀念三：Windows 的優先權會遺傳</h2>
+    <p>第一筆計時紀錄出來，光匯入套件就 178.6 秒。拍吧是用部署工具 CloudPipe 部署和啟動的。CloudPipe 為了讓建置不跟其他程式搶 CPU，會把部署時開的 shell 降成「低於一般」，它的註解也寫了：在 Windows 上，「低於一般」的父程序開出來的子程序會繼承這個等級。當晚 20:08 讀了那支匯入 178.6 秒的唸稿程式，優先權是 6，也就是「低於一般」（一般是 8）。6e386f9 推論這是從部署工具經過拍吧一路遺傳下來的，所以在開唸稿程式之後把它拉回一般：</p>
+<pre><code>    if (p.pid) { try { <span class="hl">setPriority(p.pid, constants.priority.PRIORITY_NORMAL)</span> } catch { /* 改不了就照舊 */ } }</code></pre>
+    <p class="src">src/services/voice.ts，6e386f9 加的。</p>
+    <p>遺傳這件事我在本機用 Node 試過：把自己降成「低於一般」，開出來的子程序也是「低於一般」，對它呼叫 <code>setPriority</code> 就回到一般。拍吧裡也看得到：6e386f9 上線後，20:22 開的那支讀出來是 8，匯入只要 11.7 秒。</p>
+    <p>但光靠它不夠。20:22 那支匯入快了，兩個模型卻還要 69.5 和 234.9 秒。再往後幾份，照程式都會被拉回一般，匯入卻有時 18.8 秒、有時 100 到 201 秒，快慢差到十倍，可見剩下的慢主要不是優先權決定的。計時紀錄沒有記實際的優先權，改不了的時候程式也會安靜跳過，所以除了 20:22 那支，其他幾份有沒有真的拉回來沒有直接看到。拍吧本身的優先權當時也沒有讀，「從部署工具一路遺傳下來」是從部署工具的程式推出來的。</p>
+  </section>
+
+  <section>
+    <h2>觀念四：準備成本乘上工作數</h2>
+    <p>到這裡事情很清楚：每份工作都開一支新的 Python，重新載入大約 2GB 的模型。載入順的時候 25 秒，慢的時候 7 分半到快 10 分鐘，占了每份工作 88% 到 93% 的時間，真的唸只要一分鐘左右。156efad 改成常駐：唸稿程式開一次，模型載一次，之後每份工作直接唸。</p>
+    <div class="box">
+      <div class="controls">
+        <label for="jobs">連續幾份工作 <input type="range" id="jobs" min="1" max="80" step="1" value="10"> <b id="jobsOut" class="mono"></b></label>
+      </div>
+      <div class="controls">
+        <span>載入一次要</span>
+        <div class="seg" role="radiogroup" aria-label="載入一次要多久">
+          <input type="radio" name="load" id="l25" value="24.8"><label for="l25">24.8 秒（順）</label>
+          <input type="radio" name="load" id="l68" value="67.7" checked><label for="l68">67.7 秒（12-14）</label>
+          <input type="radio" name="load" id="l520" value="505.9"><label for="l520">505.9 秒（慢）</label>
+        </div>
+      </div>
+      <div style="overflow-x:auto;"><svg id="cmp" viewBox="0 0 700 120" style="width:100%;min-width:560px;display:block;" role="img" aria-label="每份重開和常駐的總時間"></svg></div>
+      <p class="swipe">圖比螢幕寬，可以左右滑。</p>
+      <p id="cmpOut" class="out" aria-live="polite"></p>
+    </div>
+    <p class="hint">簡化的算法：每份工作唸 18.9 秒（12-14 三句一份的中位數），每份重開 = 份數 × (載入 + 唸)，常駐 = 載入一次 + 份數 × 唸，沒有算閒置關掉再重開。三個載入時間都是紀錄裡真的出現過的。</p>
+    <p>常駐的難處不在「開著」，在什麼時候該關、壞了怎麼辦。協定很簡單，stdin 一行一份工作，每份最後印 <code>end ok</code> 或 <code>end fail</code>，唸失敗就整支結束：</p>
+<pre><code>def serve():
+    ...
+    models = None
+    for line in sys.stdin:
+        ...
+        try:
+            req = json.loads(line)
+            ...
+            models = <span class="hl">models or load_models()</span>
+            run_job(*models, req["job"], req["out"])
+            print(<span class="hl">"end ok"</span>, flush=True)
+        except Exception as e:  # noqa: BLE001
+            ...
+            print(f"end fail {type(e).__name__}: {str(e)[:200]}".replace("\n", " "), flush=True)
+            <span class="hl">sys.exit(1)</span></code></pre>
+    <p class="src">python/voice_say.py 的 serve（節錄）。</p>
+    <p><code>models or load_models()</code> 讓模型在第一份工作進來時才載，之後一直沿用。唸失敗就印 <code>end fail</code>、整支結束，打算讓下一份工作開一支新的。</p>
+    <p>拍吧這邊管三種狀況。閒置 15 分鐘（<code>IDLE_MS</code>）就關掉，把顯卡讓出來：</p>
+<pre><code>    this.idleTimer = setTimeout(() =&gt; {
+      this.idleTimer = null
+      const w = this.worker
+      if (!w) return
+      w.dead = true; this.worker = null   <span class="cmt">// 先拿掉, 關閉途中進來的工作會開新的一支</span>
+      w.p.stdin?.end()
+    }, this.deps.idleMs ?? IDLE_MS)
+    this.idleTimer.<span class="hl">unref</span>?.()</code></pre>
+    <p class="src">src/services/voice.ts 的 armIdle。</p>
+    <p>一份工作超過 15 分鐘（<code>RUN_TIMEOUT_MS</code>），先標成死的、拿掉，再砍：</p>
+<pre><code>      const timer = setTimeout(() =&gt; {
+        <span class="hl">w.dead = true; if (this.worker === w) this.worker = null</span>   <span class="cmt">// 下一支開新的, 不要寫給正在被關的</span>
+        w.p.kill(); finish(new Error('唸太久了'))
+      }, RUN_TIMEOUT_MS)</code></pre>
+    <p class="src">src/services/voice.ts 的 exec（節錄）。</p>
+    <p>逾時那段的重點是先把這支標成死的、從 <code>this.worker</code> 拿掉。<code>kill</code> 送出去之後程序不會馬上消失，如果它還掛在 <code>this.worker</code> 上，下一份工作會被寫進這支快死的程序。stdin、stdout 這種一行一行的協定沒有工作編號，它臨死前吐出來的 <code>end ok</code> 也分不出是哪一份的。標成死的以後，下一份一定開新的一支。<code>unref</code> 讓閒置計時器不會單獨撐著整個程式不結束。</p>
+    <p>唸失敗那條路少了這一步：收到 <code>end fail</code> 只回報失敗，要等程序真的結束、<code>close</code> 事件來了才標成死的。工作是一份接一份排的，後面如果還有排隊的，下一份很可能在這段空檔被寫進這支正在結束的程序，跟著失敗。測試沒抓到，因為假的程序一印完 <code>end fail</code> 就同步結束，沒有空檔。這一點到現在還沒改。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>項目</th><th class="mono">修正前</th><th class="mono">修正後</th></tr></thead>
+        <tbody>
+          <tr><td>拍吧叫唸稿程式時的 HF_HUB_OFFLINE（第一個修正）</td><td class="mono">'1'（11-28 起就有）</td><td class="mono">'1'，拍吧裡沒有變</td></tr>
+          <tr><td>拍吧裡唸稿程式的優先權（當晚實際讀到）</td><td class="mono bad">6，低於一般（20:08 那支，匯入 178.6 秒）</td><td class="mono good">8，一般（20:22 那支，匯入 11.7 秒）</td></tr>
+          <tr><td>父程序「低於一般」時開出來的子程序（本機實測）</td><td class="mono bad">PRIORITY_BELOW_NORMAL</td><td class="mono good">setPriority 後 PRIORITY_NORMAL</td></tr>
+          <tr><td>一般優先權之後的匯入時間（第二個修正）</td><td class="mono">178.6 秒</td><td class="mono bad">11.7、18.8、100.5、150.0、201.4、164.3 秒</td></tr>
+          <tr><td>模型載入階段：經過 / CPU</td><td class="mono bad">459.2 / 26.8、505.9 / 32.4、579.6 / 27.7 秒</td><td class="mono good">常駐後整批只載一次</td></tr>
+          <tr><td>真的唸：經過 / CPU（21:32 那份）</td><td class="mono">62.8 / 62.5 秒</td><td class="mono">CPU 用得滿，不是這次要修的</td></tr>
+          <tr><td>一份工作從頭到尾</td><td class="mono bad">522.0、559.2、623.6 秒（每份都重開）</td><td class="mono good">常駐上線後第一份 87.0 秒（其中載入 64.7 秒），第二份 16.5 秒（12-09 22:35、22:36）</td></tr>
+          <tr><td>12-14 一整晚</td><td class="mono">每份都要重載</td><td class="mono good">載入 1 次（67.7 秒），連續 77 份；三句一份的中位數 18.9 秒（47 份）</td></tr>
+          <tr><td>tests/voice.test.ts</td><td class="mono">12 個</td><td class="mono">14 個全過（兩份只開一支、閒置會關、失敗後下一份照樣唸）；假的程序失敗時馬上結束，真的程序結束前那段空檔沒測到</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>12-14 那晚的紀錄裡，常駐之後平常一步兩三秒（中位數 2.5 秒），還是有 15 段超過 30 秒、CPU 秒數不到經過時間兩成。最長的一段是閒置 230 秒後的第一句，經過 448.4 秒，CPU 只用了 5.0 秒。原因沒有查，但從 CPU 秒數看得出這些時間它幾乎沒在用 CPU。所以計時紀錄在修好之後沒有拿掉。</p>
+    <p>有一件事沒做好：這份紀錄寫在暫存的聲音資料夾。每次有新工作，拍吧會把超過 30 分鐘沒更新的檔案清掉，計時紀錄也算在內。12-09 那晚的原始檔已經不在了，這篇用的是當晚除錯時印出來、留在對話紀錄裡的原始行，沒辦法從公開的程式庫重建。</p>
+  </section>
+
+  <section>
+    <h2>可以帶走的</h2>
+    <ul>
+      <li><b>驗收修正前，先確認正式環境怎麼叫起那支程式。</b>環境變數、父程序、優先權，手動跑的跟服務裡的可能都不一樣。</li>
+      <li><b>計時紀錄順手記 CPU 秒數。</b>Python 是 <code>time.process_time()</code>，Node 是 <code>process.cpuUsage()</code>。經過時間說慢；CPU 秒數遠小於經過時間，就是這支程式大部分時間沒在用 CPU，該去找它在等什麼。</li>
+      <li><b>Windows 的優先權會遺傳。</b>有人在等結果的子程序，開起來之後明確設好優先權。</li>
+      <li><b>準備成本比工作本身大，就改常駐。</b>同時把閒置、失敗、逾時三種狀況寫清楚。逾時和失敗都要先讓舊的那支不能再被認領，再收尾；測試的假程序也要留一段「還沒結束」的空檔，不然測不到這一步。</li>
+      <li><b>量測的紀錄要放在清理碰不到的地方。</b>放在會被清掉的地方，下次要用的時候可能已經沒了。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(name, attrs, text) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  // 計時紀錄的原始行 (經過秒數, CPU 秒數), 每一段 = 跟上一行相減
+  var RUNS = [
+    { id: 'r1', name: '20:42', note: '每份重開', seg: [[18.8, 10.8], [4.3, 5.2], [1.7, 2.6], [47.5, 37.4]] },
+    { id: 'r2', name: '21:32', note: '每份重開', seg: [[100.5, 12.6], [110.1, 7.0], [248.6, 7.2], [62.8, 62.5]] },
+    { id: 'r3', name: '21:44', note: '每份重開', seg: [[150.0, 15.6], [82.0, 8.7], [273.9, 8.1], [53.3, 62.3]] },
+    { id: 'r4', name: '22:05', note: '每份重開', seg: [[201.4, 14.1], [76.6, 7.5], [301.6, 6.1], [44.0, 38.5]] },
+    { id: 'r5', name: '22:35', note: '常駐第一份', seg: [[28.5, 10.7], [21.3, 6.3], [14.9, 6.1], [22.3, 39.2]] },
+    { id: 'r6', name: '22:36', note: '常駐第二份', seg: [[0, 0], [0, 0], [0, 0], [16.5, 36.9]] },
+  ];
+  var NAMES = ['匯入套件', '聲音模型', '辨識模型', '真的唸'];
+  var COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
+  var svg = document.getElementById('bars'), cpuIn = document.getElementById('cpu'), rowOut = document.getElementById('rowOut');
+  var pick = document.getElementById('pickRow');
+  RUNS.forEach(function (r, i) {
+    var inp = document.createElement('input');
+    inp.type = 'radio'; inp.name = 'row'; inp.id = 'row-' + r.id; inp.value = String(i); if (i === 1) inp.checked = true;
+    var lab = document.createElement('label'); lab.htmlFor = inp.id; lab.textContent = r.name;
+    pick.appendChild(inp); pick.appendChild(lab);
+    inp.addEventListener('change', drawBars);
+  });
+  function total(r) { return r.seg.reduce(function (a, s) { return a + s[0]; }, 0); }
+  function cpuTotal(r) { return r.seg.reduce(function (a, s) { return a + s[1]; }, 0); }
+  function drawBars() {
+    clear(svg);
+    var showCpu = cpuIn.checked;
+    document.getElementById('cpuLegend').hidden = !showCpu;
+    var X0 = 120, W = 520, MAX = 623.6, H = 30, GAP = 16;
+    function x(t) { return X0 + t / MAX * W; }
+    var sel = Number(document.querySelector('input[name="row"]:checked').value);
+    RUNS.forEach(function (r, i) {
+      var y = 14 + i * (H + GAP);
+      svg.appendChild(el('text', { x: 0, y: y + 13, 'font-size': 13, style: 'fill:var(--fg);font-weight:' + (i === sel ? 700 : 400) }, r.name));
+      svg.appendChild(el('text', { x: 0, y: y + 28, 'font-size': 11, style: 'fill:var(--muted)' }, r.note));
+      var t = 0;
+      r.seg.forEach(function (s, k) {
+        if (s[0] <= 0) return;
+        var w = Math.max(1, x(t + s[0]) - x(t));
+        svg.appendChild(el('rect', { x: x(t), y: y, width: w, height: H, style: 'fill:' + COLORS[k] }));
+        if (showCpu) {
+          var cw = Math.max(1, Math.min(1, s[1] / s[0]) * w);
+          svg.appendChild(el('rect', { x: x(t), y: y + H / 2 - 4, width: cw, height: 8, rx: 2, style: 'fill:var(--cpu)' }));
+        }
+        t += s[0];
+      });
+      svg.appendChild(el('text', { x: x(t) + 6, y: y + 20, 'font-size': 12, style: 'fill:var(--fg)' }, t.toFixed(1) + ' 秒'));
+      if (i === sel) svg.appendChild(el('rect', { x: X0 - 3, y: y - 3, width: x(t) - X0 + 6, height: H + 6, rx: 4, style: 'fill:none;stroke:var(--accent);stroke-width:2' }));
+    });
+    var r = RUNS[sel], parts = [];
+    r.seg.forEach(function (s, k) {
+      if (s[0] <= 0) return;
+      var ratio = s[1] / s[0];
+      var verdict = ratio > 1.05 ? '<span class="good">多執行緒在算</span>' : ratio >= 0.6 ? '<span class="good">大多在算</span>' : ratio >= 0.2 ? '有算也有等' : '<span class="bad">大多在等</span>';
+      parts.push(NAMES[k] + ' ' + s[0].toFixed(1) + ' 秒，CPU ' + s[1].toFixed(1) + ' 秒（平均 ' + ratio.toFixed(2) + ' 顆核心，' + verdict + '）');
+    });
+    rowOut.innerHTML = '<b>' + r.name + '（' + r.note + '）</b>：總共 ' + total(r).toFixed(1) + ' 秒，CPU ' + cpuTotal(r).toFixed(1) + ' 秒。<br>' + parts.join('<br>');
+  }
+  cpuIn.addEventListener('change', drawBars);
+  drawBars();
+
+  // ---- 每份重開 vs 常駐 ----
+  var JOB = 18.9;
+  var jobsIn = document.getElementById('jobs'), cmp = document.getElementById('cmp'), cmpOut = document.getElementById('cmpOut');
+  function fmt(sec) { return sec >= 3600 ? (sec / 3600).toFixed(1) + ' 小時' : sec >= 120 ? (sec / 60).toFixed(1) + ' 分鐘' : sec.toFixed(1) + ' 秒'; }
+  function drawCmp() {
+    var n = Number(jobsIn.value), load = Number(document.querySelector('input[name="load"]:checked').value);
+    document.getElementById('jobsOut').textContent = n + ' 份';
+    var restart = n * (load + JOB), resident = load + n * JOB;
+    clear(cmp);
+    var X0 = 90, W = 540;
+    function x(t) { return X0 + t / restart * W; }
+    [['每份重開', restart, n], ['常駐', resident, 1]].forEach(function (row, i) {
+      var y = 14 + i * 50;
+      cmp.appendChild(el('text', { x: 0, y: y + 18, 'font-size': 13, style: 'fill:var(--fg)' }, row[0]));
+      var loads = row[2], loadW = loads * load;
+      cmp.appendChild(el('rect', { x: X0, y: y, width: Math.max(1, x(loadW) - X0), height: 26, style: 'fill:var(--bad)', opacity: 0.75 }));
+      cmp.appendChild(el('rect', { x: x(loadW), y: y, width: Math.max(1, x(row[1]) - x(loadW)), height: 26, style: 'fill:var(--good)', opacity: 0.75 }));
+      cmp.appendChild(el('text', { x: Math.min(x(row[1]) + 6, 640), y: y + 18, 'font-size': 12, style: 'fill:var(--fg)' }, fmt(row[1])));
+    });
+    var share = n * load / restart;
+    cmpOut.innerHTML = '紅色是載入，綠色是真的唸。每份重開：載入 ' + n + ' 次，總共 <b class="bad">' + fmt(restart) + '</b>，'
+      + Math.round(share * 100) + '% 在載入。常駐：載入 1 次，總共 <b class="good">' + fmt(resident) + '</b>。';
+  }
+  jobsIn.addEventListener('input', drawCmp);
+  document.querySelectorAll('input[name="load"]').forEach(function (r) { r.addEventListener('change', drawCmp); });
+  drawCmp();
+})();
+</script>
+</body>
+</html>
