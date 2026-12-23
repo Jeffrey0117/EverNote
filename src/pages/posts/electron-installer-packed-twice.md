@@ -208,6 +208,6 @@ React 被裝兩次，app 照跑。
 - **後端 exe 也能瘦** — PyInstaller 打完之後，[OpenCC](https://github.com/BYVoid/OpenCC)（簡繁轉換）和 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)（語音辨識引擎）帶了一堆編譯用的 `.lib`、標頭檔和命令列工具，刪掉省 8 MB
 - **下載腳本在 Windows 上被 ✅ 弄當** — 輸出被導到檔案時，Python 預設編碼印不出 emoji，要設 `PYTHONUTF8`
 
-這些之後再寫，這篇先到這。
+這兩件寫在續篇：[一個打勾符號，讓我的下載腳本只在打包時當掉](/EverNote/posts/python-emoji-crash-when-redirected)。
 
 GitHub Repo: [Jeffrey0117/SpeakSlow](https://github.com/Jeffrey0117/SpeakSlow)
