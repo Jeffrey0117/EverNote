@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>「已存檔」三個字，什麼時候才算數</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 17px; color: var(--muted); }
+h3 { font-size: 17px; margin: 28px 0 8px; }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; font-variant-ligatures: none; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg label { padding: 7px 14px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + label { background: var(--accent); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--fg); outline-offset: -2px; }
+.btn { font: inherit; font-size: 15px; font-weight: 500; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn:disabled { opacity: .4; cursor: default; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; }
+td.mono { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+.sim { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .sim { grid-template-columns: 1fr; } }
+.pane { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.panehead { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); flex-wrap: wrap; }
+.chip { font-size: 13px; padding: 1px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.chip[data-state="saved"] { color: var(--good); border-color: var(--good); }
+.chip[data-state="dirty"], .chip[data-state="new"] { color: var(--accent); border-color: var(--accent); }
+.chip[data-state="failed"] { color: var(--bad); border-color: var(--bad); }
+.chip[data-state="oldsaved"] { color: var(--good); border-color: var(--good); }
+textarea { font-family: var(--font-mono); font-size: 13.5px; line-height: 1.6; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); resize: vertical; min-height: 172px; width: 100%; font-variant-ligatures: none; }
+textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.disk { min-height: 172px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.disk .fffd { color: var(--bad); background: var(--bad-soft); font-weight: 600; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; cursor: pointer; }
+.check input { margin-top: 6px; }
+.ask { border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.ask[hidden] { display: none; }
+.truth { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 640px) { .truth { grid-template-columns: 1fr; } }
+.truth div { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 15px; }
+.truth .liar { border-color: var(--bad); background: var(--bad-soft); }
+.log { font-size: 14px; }
+.log li.badline { color: var(--bad); }
+.log li.goodline { color: var(--good); }
+
+.bytes { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; font-family: var(--font-mono); }
+.byte { padding: 6px 8px; border: 1px solid var(--line); background: var(--bg); font-size: 14px; }
+.byte.c1 { border-bottom: 3px solid var(--accent); }
+.byte.c2 { border-bottom: 3px solid var(--good); }
+.gap { width: 10px; display: flex; justify-content: center; }
+.gap.cut::before { content: ""; width: 3px; background: var(--bad); border-radius: 2px; }
+.mini th { white-space: normal; width: 42%; }
+.mini td { font-size: 16px; }
+.fffdtxt { color: var(--bad); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>「已存檔」三個字，什麼時候才算數</h1>
+    <p class="lead">SimPPT 是在瀏覽器裡寫的 Markdown 簡報工具。存檔有三條路：交給 SimPPT 自帶的一支小伺服器（server.js，Node 寫的），由它寫進 decks/ 資料夾裡的檔；由瀏覽器直接寫進你挑的那個檔；瀏覽器不能直接寫檔時，只能下載一份。編輯器右上角有一小塊，寫這份簡報存在哪、存了沒。</p>
+    <p class="lead">2026-11-13 的 commit 5894bd9 把存檔整個重寫，規則只有一句：寫進去，再讀回來比，一樣才說「已存檔」。這個 commit 同時換了整個介面，一共 +1127／−266 行；存檔這部分是新的 lib/deck-store.mjs（96 行）、兩份新測試（217 行）、server.js 改了 31 行，加上 index.html 裡的存檔流程。</p>
+    <p class="lead">這篇拆四件事：「有沒有存」要拿編輯器的字跟上次確認過的檔案內容比出來，不要靠一個旗標設來設去；讀回來比，要在手上有原文的那一端比，伺服器自己比，抓不到網路把一個中文字切成兩半；寫之前先確認檔案還是你上次看到的那份；新規矩上線七分鐘，就讓舊版記下的簡報存不回自己的檔。</p>
+  </header>
+
+  <section>
+    <h2>先玩一次：按了存檔，它真的存了嗎</h2>
+    <p>「編輯器」那一格是你打字的地方，「硬碟上的 decks/talk.md」那一格是檔案裡現在的內容。上面切換「改寫前」（5894bd9 之前的程式）和「現在」。每做一步，下面寫兩件事：編輯器以為怎樣、實際上怎樣，兩邊對不上就標紅。照這三個順序各試一次：先選「改寫前」做一遍，再切到「現在」做一遍（一切換就會從頭開始）。每個順序開始前先按「重來」：</p>
+    <ol>
+      <li>在「編輯器」那一格打幾個字，按「去播放再回來」，再按「回首頁」。</li>
+      <li>在「編輯器」那一格打幾個字，按「別的程式改了這個檔」，再按「存檔」。</li>
+      <li>勾「網路把一個字切成兩段」，在「編輯器」那一格打幾個字，再按「存檔」。</li>
+    </ol>
+    <div class="controls">
+      <div class="seg" role="radiogroup" aria-label="哪一版的存檔">
+        <input type="radio" name="mode" id="m-old" value="old"><label for="m-old">改寫前</label>
+        <input type="radio" name="mode" id="m-new" value="new" checked><label for="m-new">現在</label>
+      </div>
+      <button class="btn" id="reset" type="button">重來</button>
+    </div>
+    <div class="box">
+      <div class="sim">
+        <div class="pane">
+          <div class="panehead"><span>編輯器</span><span id="chip" class="chip" data-state="saved"></span></div>
+          <textarea id="ed" spellcheck="false" aria-label="簡報內容"></textarea>
+        </div>
+        <div class="pane">
+          <div class="panehead"><span>硬碟上的 decks/talk.md</span></div>
+          <pre class="disk" aria-label="檔案內容"><code id="disk"></code></pre>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn" id="a-save" type="button">存檔</button>
+        <button class="btn" id="a-play" type="button">去播放再回來</button>
+        <button class="btn" id="a-home" type="button">回首頁</button>
+        <button class="btn" id="a-other" type="button">別的程式改了這個檔</button>
+      </div>
+      <label class="check"><input type="checkbox" id="cut"> <span>網路把一個字切成兩段（伺服器照 2026-12-23 改寫前的寫法，一段一段當文字接）</span></label>
+      <div id="ask" class="ask" hidden>
+        <span>decks/talk.md 在別的地方被改過了（例如另一個編輯器）。按「確定」用你現在的內容蓋過去；按「取消」先不存，你的內容還在編輯器裡。</span>
+        <div class="controls"><button class="btn" id="ask-yes" type="button">確定</button><button class="btn" id="ask-no" type="button">取消</button></div>
+      </div>
+      <div class="truth">
+        <div id="believes-box">編輯器以為：<b id="believes"></b></div>
+        <div id="actual-box">實際上：<b id="actual"></b></div>
+      </div>
+      <ol id="log" class="log" aria-live="polite"></ol>
+    </div>
+    <p class="src">「現在」用的 <code>fileState</code>、<code>remoteChange</code>、<code>sameText</code> 是從 index.html 的 save-logic 原樣貼過來的，右上角的字也是原本那張對照表。存檔的步驟照 <code>saveDeck</code> 和 <code>writeDeck</code> 的順序寫成小模型：伺服器先比對、寫進去、自己讀回來比；瀏覽器再抓一次來比。硬碟在這裡是一個字串。「別的程式改了這個檔」和存檔失敗之後，「現在」會模擬編輯器每 2 秒一次的檢查（這裡等 0.7 秒）。確認框的字照抄真的編輯器。「網路把一個字切成兩段」固定切在第一個中文字中間，用瀏覽器的 <code>TextDecoder</code> 一段一段解碼，結果跟 Node 的 <code>body += chunk</code> 一樣（下面有對照）。「改寫前」照 5894bd9 之前的 <code>saveDeck</code>、<code>enterEditor</code> 和伺服器 <code>/__save</code> 寫成模型，那時候的編輯器在編輯時不會去檢查檔案有沒有被改。</p>
+  </section>
+
+  <section>
+    <h2>觀念一：「已存檔」要用比的，不要用設的</h2>
+    <p>改寫前，「有沒有未存的變更」是一個旗標 <code>edDirty</code>：打字時設成 true，存完設成 false。問題是設成 false 的地方不只存檔。每次進編輯器都會設：</p>
+<pre><code>const enterEditor = (text) => {
+  ...
+  edText.value = text
+  <span class="hl">edDirty = false</span></code></pre>
+    <p class="src">5894bd9 之前的 index.html，enterEditor（節錄）。從播放、講者模式回來，或套用 AI 改好的內容，都走這裡。</p>
+    <p>從播放回來時，傳進來的是你剛改過、還沒存的那份，旗標卻被設成「沒有修改」。接著按回首頁，程式只在 <code>edDirty</code> 是 true 時才問「有未儲存的變更，確定回首頁？」，所以不問，直接回首頁，瀏覽器裡記著的這份編輯狀態（重新整理或下次打開時接著用的那份）也一起清掉。存檔那邊也一樣，不管是交給伺服器寫、由瀏覽器直接寫進你挑的那個檔，還是只下載一份，最後都接到同一段：</p>
+<pre><code>      } else {
+        downloadMd(text)
+      }
+      state.sourceText = text
+      <span class="hl">edDirty = false</span>
+      appendHistory(text, state.mdPath)
+      setStatus(`已儲存 ✓ ${state.deckUrl || state.mdPath || '簡報.md'} ${new Date().toLocaleTimeString()}`, true)</code></pre>
+    <p class="src">5894bd9 之前的 saveDeck 結尾。下載也會走到「已儲存 ✓」。</p>
+    <p>現在多記一份 <code>cleanText</code>：編輯器確認過、檔案裡現在的內容。進編輯器的時候、存完的時候，不再直接說「沒改過」，拿編輯器裡的字跟它比：</p>
+<pre><code>edText.value = text
+<span class="hl">edDirty = !SaveLogic.sameText(text, state.cleanText)</span></code></pre>
+    <p class="src">現在的 enterEditor（節錄）。</p>
+    <p>打字那邊沒改：一打字就記成「有改」，打一個字再刪掉，也算有未存的變更。這個方向錯了只是多問你一次，不會掉東西，所以不用比。</p>
+    <p><code>cleanText</code> 換成新內容的時機只有這幾個：打開一份簡報（開新簡報時是範本的內容）、重新整理後從瀏覽器記著的編輯狀態接回來、從硬碟抓回別處改過的新版，還有存完。存檔那條路要每一步都過了才換，包含最後讀回來比對（只能下載一份的那條例外，後面講）。換完再算一次 dirty，所以存檔途中又打的字，照樣算沒存：</p>
+<pre><code>} finally {
+  if (saved) {
+    ...
+    <span class="hl">state.cleanText = text</span>
+    <span class="hl">edDirty = edText.value !== text</span></code></pre>
+    <p>右上角那幾個字由一個六行的函式決定，寫的順序就是優先順序：</p>
+<pre><code><span class="cmt">// The one word that says where this deck stands. `hasTarget` = it has a file to be saved to.</span>
+const fileState = ({ saving = false, failed = false, dirty = false, hasTarget = false }) => {
+  if (saving) return 'saving'
+  if (failed) return 'failed'
+  if (!hasTarget) return 'new'
+  return dirty ? 'dirty' : 'saved'
+}</code></pre>
+    <p class="src">index.html 的 save-logic。對應的字是 存檔中…、存檔失敗、尚未存檔、有未存的變更、已存檔。</p>
+    <p>存檔中最優先。失敗了，就算你繼續打字，也一直顯示「存檔失敗」，直到下一次按存檔沒有失敗（存成功，或你自己取消），或離開編輯器再進來（例如去播放再回來）。沒有檔案可存的時候（瀏覽器不能直接寫檔，只能下載一份）是「尚未存檔」，因為沒有一個寫得回去的檔。這裡有一個例外要老實講：下載完，編輯器還是把下載的那份當成存過，<code>cleanText</code> 換成它，回首頁不會再問。這條路沒有讀回來比對。</p>
+    <p>旗標只要有一條路忘了設回去，畫面就在說謊；拿字去比，就沒有「忘了設回去」這種事。可是比對只看得到拿來比的那兩份，拿來比的東西本身就錯了，比出來也會說一樣。下一節的伺服器就是這樣。</p>
+  </section>
+
+  <section>
+    <h2>觀念二：讀回來比，要在手上有原文的那一端比</h2>
+    <p>現在存到 SimPPT 的伺服器，會讀回來比兩次（沒有伺服器、用瀏覽器直接寫你電腦上的檔時，只有瀏覽器比一次）。伺服器寫完，自己把檔案讀回來，跟它收到的字比：</p>
+<pre><code>if (<span class="hl">fs.readFileSync(full, 'utf8') !== text</span>) throw fail('EVERIFY', 'the file on disk does not match')</code></pre>
+    <p class="src">lib/deck-store.mjs 的 writeDeck。<code>text</code> 是伺服器收到的字。</p>
+    <p>瀏覽器收到「好了」之後，再去抓一次那個檔，跟編輯器裡的字比：</p>
+<pre><code>const serverCopyMatches = async (rel, text) => {
+  const res = await fetch(`${encodePath(rel)}?t=${Date.now()}`, { cache: 'no-store' })
+  return res.ok && <span class="hl">(await res.text()) === text</span>
+}
+
+const saveToServer = async (rel, text, opts) => {
+  await postDeck(rel, text, opts)
+  if (!await serverCopyMatches(rel, text)) throw new Error('saved copy does not match')
+}</code></pre>
+    <p class="src">index.html。<code>cache: 'no-store'</code> 加上網址後面的時間，確保抓的是硬碟上現在的檔，不是瀏覽器留著的那份。</p>
+    <h3>例子：網路把一個中文字切成兩半</h3>
+    <p>看起來重複：伺服器不是已經比過了？2026-12-23 整理伺服器程式時修掉的一個 bug，正好是伺服器那一次比不出來的例子（寫這篇的時候，這次整理還沒推上 GitHub，公開的程式停在 7d7e23d）。改之前，<code>/__save</code> 是這樣收請求的：</p>
+<pre><code>if (req.method === 'POST' &amp;&amp; urlPath === '/__save') {
+  let body = ''
+  req.on('data', (chunk) => { <span class="hl">body += chunk</span> })
+  req.on('end', () => {
+    try {
+      const { path: rel, text, create, expect } = JSON.parse(body)
+      const saved = writeDeck(ROOT, rel, text, { create: create === true, expect })</code></pre>
+    <p class="src">2026-12-23 改寫前的 server.js（7d7e23d），/__save（節錄）。</p>
+    <p>請求的內容不一定一次到，可能分好幾段。<code>body += chunk</code> 把每一段各自當成 UTF-8 文字解開，再接起來。中文字在 UTF-8 是三個位元組，切點如果剛好落在一個字中間，前半和後半都不是完整的字，各自變成 <span class="fffdtxt">�</span>（U+FFFD，解不出來時放的替代字元）。自己切切看：</p>
+    <div class="box">
+      <div class="seg" role="radiogroup" aria-label="切在哪裡" id="cutseg"></div>
+      <div class="bytes" id="bytes" aria-hidden="true"></div>
+      <div class="tablewrap">
+        <table class="mini">
+          <tbody>
+            <tr><th>第一段的位元組</th><td class="mono" id="p1"></td></tr>
+            <tr><th>第二段的位元組</th><td class="mono" id="p2"></td></tr>
+            <tr><th>一段一段解碼再接起來（<code>body += chunk</code>）</th><td id="r-old"></td></tr>
+            <tr><th>位元組接起來再解碼（<code>Buffer.concat(chunks)</code>）</th><td id="r-new"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p>壞掉的是伺服器收到的那串字本身。<code>writeDeck</code> 把它寫進去、讀回來、跟它比：一樣。所以伺服器回 200，還說寫了幾個位元組。我把改寫前的伺服器（7d7e23d）開在暫存資料夾，用 TCP 把一個存檔請求分兩次送，切在「簡」字中間：回 <code>200 {"ok":true,…,"bytes":53}</code>，原文其實是 47 個位元組，檔案裡是「<span class="fffdtxt">���</span>報很好用」。一樣的請求送給改寫後的伺服器：47 個位元組，一字不差。</p>
+    <p>能發現的只有瀏覽器那一次：它手上有原本要寫的字，抓回來一比就知道不一樣，於是右上角顯示「存檔失敗」，另外下載一份當備份，<code>cleanText</code> 不動。伺服器那一行讀回比對，抓得到「寫進去的跟讀回來的不一樣」，抓不到「收到的就是錯的」。它也沒有測試：我在暫存資料夾把它拿掉，deck-store 的測試照樣 10/10 通過。</p>
+    <p>還有一個小地方，在上面的遊戲區也看得到。存檔失敗之後，檔案裡是剛才那份壞掉的內容，跟 <code>cleanText</code> 對不上，編輯器會以為是別人改的。你有未存的變更時，每 2 秒那次檢查只提示「檔案在別處有新版」；再按一次存檔，會跳出「在別的地方被改過了」，說的原因不對，但沒有悄悄蓋掉，按「確定」就是重存一次。你沒改字就按了存檔的話，編輯器還是覺得「沒有未存的變更」：回首頁不會問，每 2 秒那次檢查也會直接把壞掉的那份換進編輯器，狀態列留一顆「復原」，失敗時下載的備份也還在。原因都一樣：失敗時 <code>cleanText</code> 不動，而編輯器判斷「檔案有沒有被別人改」，拿來比的就是它（讀程式；判斷那一步用頁面上那份 <code>remoteChange</code> 跑過）。</p>
+    <p>什麼時候會切，由連線決定。這台電腦上（Node 22.16，同一台機器用 <code>fetch</code> 送）量到的是：65KB 以內一次到；128KB 分兩段，<code>body += chunk</code> 壞 2 個字；300KB 分五段，壞 7 個字。經過代理或真的網路會怎麼切，這篇沒有量。</p>
+    <p>那次改動的說明沒寫是怎麼發現的，只說原本讀請求的程式手寫了五次，其中存檔和 AI 修改是一段一段讀的。我對過那五段：三段先把位元組接起來再解碼，兩段是 <code>body += chunk</code>。改寫後，五個端點和 <code>/api</code> 都走同一個 <code>readBody</code>：</p>
+<pre><code><span class="cmt">// The pieces are joined as bytes before anything reads them as text — a character cut in two</span>
+<span class="cmt">// by the network arrives whole.</span>
+export const readBody = (req, limit = Infinity) => new Promise((resolve, reject) => {
+  const chunks = []
+  let size = 0
+  req.on('data', (chunk) => {
+    size += chunk.length
+    if (size &lt;= limit) chunks.push(chunk)
+  })
+  req.on('error', reject)
+  req.on('end', () => {
+    const over = size > limit
+    resolve({ over, size, bytes: over ? Buffer.alloc(0) : <span class="hl">Buffer.concat(chunks)</span> })
+  })
+})</code></pre>
+    <p class="src">lib/http-body.mjs。它的測試把「簡報很好用」從前三個字的中間切開（第 1、2、4、5、7、8 個位元組之後），每一刀都要拿回完整的五個字。</p>
+    <p>寫這篇時我順手查了同一個專案：讀 AI（<code>claude</code> 指令）輸出的地方（lib/run-claude.mjs），到 2026-12-23 還是 <code>stdout += chunk</code>，同一種寫法。這種毛病不會只有一處，找到一處就值得全專案搜一次 <code>+= chunk</code>。</p>
+  </section>
+
+  <section>
+    <h2>觀念三：寫之前，先確認檔案還是你上次看到的那份</h2>
+    <p>改寫前，伺服器存檔的最後就是這三行：</p>
+<pre><code>fs.writeFileSync(full, text, 'utf8')
+res.writeHead(200, { 'Content-Type': 'application/json' })
+res.end('{"ok":true}')</code></pre>
+    <p class="src">5894bd9 之前的 server.js，/__save 的最後三行。</p>
+    <p>那個檔是不是別份簡報、是不是剛被別的程式改過，都直接蓋。現在所有寫入都走 <code>writeDeck</code>，每一種寫法各帶一個條件：</p>
+<pre><code>export const writeDeck = (root, rel, text, { create = false, expect } = {}) => {
+  ...
+  if (create) {
+    try {
+      fs.writeFileSync(full, text, { encoding: 'utf8', <span class="hl">flag: 'wx'</span> })
+    } catch (err) {
+      if (err.code === 'EEXIST') throw fail('EEXIST', 'a deck with this name already exists')
+      throw err
+    }
+  } else {
+    if (typeof expect === 'string' &amp;&amp; fs.existsSync(full) &amp;&amp; <span class="hl">!sameText(fs.readFileSync(full, 'utf8'), expect)</span>) {
+      throw fail('ECHANGED', 'the file was changed by something else')
+    }
+    replaceFile(full, text)
+  }
+  if (fs.readFileSync(full, 'utf8') !== text) throw fail('EVERIFY', 'the file on disk does not match')
+  return { path: toRel(root, full), bytes: Buffer.byteLength(text, 'utf8') }
+}</code></pre>
+    <p class="src">lib/deck-store.mjs 的 writeDeck，開頭三行省略。</p>
+    <ul>
+      <li>新簡報用 <code>create</code>。<code>'wx'</code> 的意思是「檔案已經存在就失敗」，由作業系統在開檔那一刻判斷，不是先查再寫。撞名回 409，取名的對話框留著讓你改名；真的要蓋，對話框裡有一顆「蓋掉原本那份」。只有一個例外：同一個對話框剛建好、但讀回來沒過的那個檔，重試時直接覆寫，不算撞名。</li>
+      <li>存回原本的檔，帶 <code>expect</code>：編輯器上次確認過的內容，也就是 <code>cleanText</code>。檔案跟它不一樣，代表你打開之後有別人改過，回 409，編輯器跳出來問要不要蓋；按取消不算失敗，你的字還在編輯器裡。兩種情況不比：檔案已經不在了（直接重建一份），或編輯器不知道檔案原本是什麼（<code>cleanText</code> 是 null，就不帶 <code>expect</code>）。比的時候不管換行是 CRLF 還是 LF，因為瀏覽器的 textarea 會把 CRLF 換成 LF，不忽略的話，剛打開的 Windows 檔案會被當成被改過。</li>
+      <li>蓋過舊檔的時候，先寫到旁邊的暫存檔再改名蓋過去，不會留下寫一半的檔（新檔沒有舊內容可以弄壞，用 <code>'wx'</code> 直接寫）。Windows 上別的程式（防毒、編輯器）抓著檔案時改名會失敗，所以改名最多試 5 次，每次失敗等 40 毫秒；還是不行才直接寫進去，這時暫存檔留到寫完才刪，硬碟上一直有一份完整的。</li>
+    </ul>
+    <p>這一關是存的那一刻才比。平常編輯器開著伺服器上的檔時，每 2 秒也會看一次那個檔：你沒有未存的變更，就直接換成新版；有的話只提示「檔案在別處有新版」，不動你的字（由 <code>remoteChange</code> 決定）。</p>
+    <p>有三件事要老實講。這是先比、再寫，不是鎖：比完到改名之間如果剛好有人寫進來，還是抓不到，那段時間很短，也沒看過發生。從編輯器存回去的檔一律是 LF。還有，這一節講的都是存到 SimPPT 伺服器的路；沒開伺服器、用瀏覽器直接寫你電腦上的檔時，寫之前不比，寫完一樣讀回來比。</p>
+    <p>AI 透過 API 或 MCP 一頁一頁改簡報，用的是同一個想法，只是帶的不是全文：每次讀都會拿到一個 <code>version</code>（全文換成 LF 之後算 SHA-1，取前 12 個字），寫的時候帶回來（不帶就不檢查），簡報在這中間被改過，就回 409 ECHANGED，什麼都不寫。「刪第 3 頁」只對它讀到的那一版有意義。</p>
+  </section>
+
+  <section>
+    <h2>觀念四：新規矩上線七分鐘，舊版記下的簡報存不回去</h2>
+    <p>5894bd9 在 2026-11-13 14:24 commit。七分鐘後，14:31，下一個 commit 77bfe4c 修了一件事：從舊版記下的編輯狀態還原回來的簡報，存不回自己的檔。</p>
+    <p>前面說過，SimPPT 會把編輯狀態記在瀏覽器裡（localStorage），下次打開接著用。5894bd9 開始多記一欄 <code>deckUrl</code>，也就是「這份是伺服器上哪個檔」，還原時這樣讀：</p>
+<pre><code>state.deckUrl = <span class="hl">s.deckUrl || ''</span></code></pre>
+    <p class="src">5894bd9 的 index.html，還原瀏覽器記著的編輯狀態（節錄）。</p>
+    <p>舊版記下的編輯狀態根本沒有這一欄，讀出來是空字串，編輯器就當它是一份新簡報。接下來每一步都照新規矩走：新簡報按 Ctrl+S 跳出取名對話框；對話框預設的名字是原本的檔名，換成路徑就是那個檔；新簡報只能用 <code>create</code> 寫；檔案已經在了，回 EEXIST；對話框說：「已經有『talk.md』了，換個名字（原本那份不會被蓋掉）」。每一條規矩單獨看都對，合起來是：你的檔，你存不回去。</p>
+    <p>77bfe4c 把「沒有這一欄」和「這一欄是空的」分開：</p>
+<pre><code><span class="cmt">// 舊版存的現場沒有 deckUrl 欄位；那時 mdPath 在 decks/ 底下就代表它是 server 上的那個檔</span>
+state.deckUrl = <span class="hl">typeof s.deckUrl === 'string'</span>
+  ? s.deckUrl
+  : (/^decks\//.test(state.mdPath) ? state.mdPath : '')</code></pre>
+    <p>註解裡的「現場」就是瀏覽器記著的這份編輯狀態。欄位是字串，就算是空的，也是新版寫的，照它。沒有這一欄是舊版寫的，就用舊版自己的規則推回來：路徑在 <code>decks/</code> 底下，就是伺服器上那個檔。同一個 commit 也在取名對話框加了「蓋掉原本那份」，要蓋的時候自己選。commit 沒寫這是怎麼發現的，能確定的只有那七分鐘。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>前四列是把兩個版本的程式從 git 取出來放在暫存資料夾，各開一個只聽本機的伺服器，真的送請求，再看硬碟上的檔。第五列和最後一列是跑測試，第六、七列是直接呼叫 <code>fileState</code>。標了（讀程式）的是看程式推出來的，沒有實際操作。</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>情況</th><th>改之前</th><th>改之後</th></tr></thead>
+        <tbody>
+          <tr><td>新簡報取了一個已經有人用的名字</td><td class="bad">5894bd9 之前：200，原本那份「別人的簡報」被蓋掉</td><td class="good">409 EEXIST，原本那份一字不動</td></tr>
+          <tr><td>編輯器打開之後，別的程式改了檔案，再存檔</td><td class="bad">5894bd9 之前：200，別人的修改被蓋掉</td><td class="good">409 ECHANGED，檔案還是別人改過的那份</td></tr>
+          <tr><td>存檔請求分兩次送，切在「簡」字中間</td><td class="bad">2026-12-23 改寫前：200，說寫了 53 個位元組，檔案裡 3 個 �</td><td class="good">200，47 個位元組，一字不差</td></tr>
+          <tr><td>這台電腦上，多大的請求會被分段</td><td>65KB 以內一段；128KB 兩段、壞 2 字；300KB 五段、壞 7 字</td><td class="good">接起來再解碼：每一種大小都 0 個 �</td></tr>
+          <tr><td>拿掉伺服器那一行讀回比對（EVERIFY）</td><td>—</td><td>deck-store 測試還是 10/10；整個 test 資料夾沒有一個測試提到它</td></tr>
+          <tr><td>只能下載一份的時候，右上角寫什麼</td><td class="bad">已儲存 ✓（讀程式）</td><td class="good"><code>fileState({ hasTarget: false })</code> 是 new，尚未存檔</td></tr>
+          <tr><td>存檔失敗後繼續打字</td><td>—</td><td class="good"><code>fileState({ failed: true, dirty: true, hasTarget: true })</code> 是 failed，失敗蓋過未存</td></tr>
+          <tr><td>去播放再回來，然後回首頁</td><td class="bad">edDirty 被設成 false，回首頁不問（讀程式）</td><td class="good">重新比對，還是「有未存的變更」，回首頁會問（讀程式）</td></tr>
+          <tr><td>舊版記下的編輯狀態（沒有 deckUrl）還原後按 Ctrl+S</td><td class="bad">5894bd9：當成新簡報，撞名，存不回去（讀程式）</td><td class="good">77bfe4c：decks/ 底下就是那個檔，直接存回去（讀程式）</td></tr>
+          <tr><td><code>node test/save-logic.test.mjs</code> 等四份</td><td>—</td><td class="good">save-logic 17/17、deck-store 10/10、deck-api 19/19、http-body 6/6</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>上面切字的小工具用的是瀏覽器的 <code>TextDecoder</code>。我在 Node 裡用 <code>body += chunk</code> 對「簡報」的五個切點各跑一次（3、2、0、3、2 個 �），跟 <code>TextDecoder</code> 一段一段解出來的結果逐字相同。</p>
+  </section>
+
+  <section>
+    <h2>可以帶走的</h2>
+    <ul>
+      <li>一個狀態如果是「設」出來的，總有一條路忘了設回去。能用比的就用比的：記住上次確認過的那份，每次拿現在的去比。</li>
+      <li>讀回來比，要在手上有原文的那一端比。伺服器只知道它收到什麼，瀏覽器知道使用者要存什麼。</li>
+      <li>不要把每一段各自當成完整的文字解開，一個字可能跨兩段。先把位元組接完再解碼；真的要邊收邊解，就用會記住半個字的解碼器（<code>TextDecoder</code> 的 stream 模式、Node 的 <code>setEncoding</code>）。</li>
+      <li>寫檔之前帶著「我上次看到的」去比，對不上就問人，不要默默蓋掉。</li>
+      <li>存下來的資料多了一欄以後，舊資料的「沒有這一欄」跟新資料的「這一欄是空的」是兩件事。新的安全規則上線前，先想舊資料走進來會怎樣。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+// 從 SimPPT 的 index.html（<script id="save-logic">）原樣貼過來的三個函式
+const SaveLogic = (() => {
+  'use strict'
+
+  // The file changed somewhere else (an AI through the API, another editor). What to do about it:
+  // 'load' the new text, 'offer' it (the editor has unsaved changes), or 'none'.
+  // remote = what the file holds now; clean = what the editor believes the file holds;
+  // seen = a remote text that was already offered, so the same one is not offered twice.
+  // asked = when this copy of the file was asked for; wrote = when the editor last saved.
+  // A copy asked for before our own save is older than what we just wrote — not news.
+  const remoteChange = ({ remote, clean, dirty = false, seen = null, asked = 0, wrote = 0 }) => {
+    if (wrote > 0 && wrote >= asked) return 'none'
+    if (typeof remote !== 'string' || typeof clean !== 'string' || sameText(remote, clean)) return 'none'
+    if (!dirty) return 'load'
+    return sameText(remote, seen) ? 'none' : 'offer'
+  }
+
+  // The one word that says where this deck stands. `hasTarget` = it has a file to be saved to.
+  const fileState = ({ saving = false, failed = false, dirty = false, hasTarget = false }) => {
+    if (saving) return 'saving'
+    if (failed) return 'failed'
+    if (!hasTarget) return 'new'
+    return dirty ? 'dirty' : 'saved'
+  }
+
+  // Same text, line endings aside? A textarea turns CRLF into LF, so a plain === would
+  // call a freshly opened Windows file "changed". Not a string on either side = not the same.
+  const sameText = (a, b) =>
+    typeof a === 'string' && typeof b === 'string'
+    && a.replace(/\r\n?/g, '\n') === b.replace(/\r\n?/g, '\n')
+
+  return { fileState, sameText, remoteChange }
+})()
+</script>
+<script>
+(function () {
+  'use strict'
+  var DECK = '# 開場\n\n簡報很好用，存檔要可靠。\n\n---\n\n## 今天講三件事\n\n---\n\n# 小結\n'
+  var OTHER = '\n---\n\n# 同事加的一頁\n'
+  var FILE_STATE_TEXT = { new: '尚未存檔', dirty: '有未存的變更', saving: '存檔中…', saved: '已存檔', failed: '存檔失敗' }
+
+  var ed = document.getElementById('ed')
+  var chip = document.getElementById('chip')
+  var diskEl = document.getElementById('disk')
+  var cut = document.getElementById('cut')
+  var ask = document.getElementById('ask')
+  var logEl = document.getElementById('log')
+  var believes = document.getElementById('believes')
+  var actual = document.getElementById('actual')
+  var believesBox = document.getElementById('believes-box')
+  var actualBox = document.getElementById('actual-box')
+  var S = null
+  var pollTimer = null
+  var ACTIONS = ['a-save', 'a-play', 'a-home', 'a-other'].map(function (id) { return document.getElementById(id) })
+
+  function mode() { return document.querySelector('input[name="mode"]:checked').value }
+  function clock() { return new Date().toLocaleTimeString('zh-TW', { hour12: false }) }
+  function fffd(t) { return Array.from(t).filter(function (c) { return c === '\uFFFD' }).length }
+
+  // 送出去的字在伺服器那端變成什麼：切在第一個中文字中間，兩段各自解碼再接起來
+  function received(text) {
+    if (!cut.checked) return text
+    var bytes = new TextEncoder().encode(text)
+    var at = -1
+    for (var i = 0; i < bytes.length; i += 1) { if (bytes[i] >= 0xE0) { at = i + 1; break } }
+    if (at < 0) return text
+    return new TextDecoder().decode(bytes.subarray(0, at)) + new TextDecoder().decode(bytes.subarray(at))
+  }
+
+  function say(msg, kind) {
+    S.log.push({ msg: msg, kind: kind || '' })
+    S.log = S.log.slice(-8)
+  }
+
+  function reset() {
+    clearTimeout(pollTimer)
+    S = { disk: DECK, clean: DECK, dirty: false, typed: false, failed: false, savedAt: '', oldStatus: '', seen: null, wrote: 0, otherEdit: false, log: [] }
+    ed.value = DECK
+    cut.checked = false
+    ask.hidden = true
+    say(mode() === 'old' ? '改寫前：打開 decks/talk.md。' : '現在：打開 decks/talk.md，cleanText 記下檔案的內容。')
+    draw()
+  }
+
+  function draw() {
+    var text = ed.value
+    if (mode() === 'new') {
+      var st = SaveLogic.fileState({ saving: false, failed: S.failed, dirty: S.dirty, hasTarget: true })
+      chip.dataset.state = st
+      chip.textContent = FILE_STATE_TEXT[st] + (st === 'saved' && S.savedAt ? ' ' + S.savedAt : '')
+    } else {
+      chip.dataset.state = S.oldStatus ? 'oldsaved' : 'old'
+      chip.textContent = '狀態列：' + (S.oldStatus || '只寫快捷鍵說明')
+    }
+    diskEl.innerHTML = ''
+    Array.from(S.disk).forEach(function (c) {
+      if (c === '\uFFFD') {
+        var b = document.createElement('span'); b.className = 'fffd'; b.textContent = c; diskEl.appendChild(b)
+      } else {
+        diskEl.appendChild(document.createTextNode(c))
+      }
+    })
+    ACTIONS.forEach(function (b) { b.disabled = !ask.hidden })
+    believes.textContent = S.dirty ? '有未存的變更' : '檔案跟我一樣，沒有未存的變更'
+    var same = text === S.disk
+    var n = fffd(S.disk)
+    actual.textContent = same ? '檔案跟編輯器一字不差' : '檔案跟編輯器不一樣' + (n ? '（檔案裡有 ' + n + ' 個 �）' : '')
+    var liar = !S.dirty && !same
+    believesBox.classList.toggle('liar', liar)
+    actualBox.classList.toggle('liar', liar)
+    logEl.innerHTML = ''
+    S.log.forEach(function (l) {
+      var li = document.createElement('li'); li.textContent = l.msg
+      if (l.kind) li.className = l.kind
+      logEl.appendChild(li)
+    })
+  }
+
+  function saveOld() {
+    var text = ed.value
+    var got = received(text)
+    var lostOther = S.otherEdit
+    S.disk = got
+    S.otherEdit = false
+    S.dirty = false
+    S.typed = false
+    S.oldStatus = '已儲存 ✓ ' + clock()
+    say('伺服器：照收到的寫進去，回 200。瀏覽器：收到 200 就寫「已儲存 ✓」，edDirty 設成 false，沒有讀回來。')
+    if (lostOther) say('別的程式剛才的修改被蓋掉了，沒有任何提示。', 'badline')
+    if (got !== text) say('檔案裡現在有 ' + fffd(got) + ' 個 �，畫面還是說「已儲存 ✓」。', 'badline')
+  }
+
+  function saveNew(force) {
+    var text = ed.value
+    if (!force && !SaveLogic.sameText(S.disk, S.clean)) {
+      say('伺服器：檔案跟編輯器上次確認的（expect）不一樣，回 409 ECHANGED，什麼都沒寫。編輯器先問你。')
+      ask.hidden = false
+      draw()
+      document.getElementById('ask-yes').focus()
+      return
+    }
+    ask.hidden = true
+    var got = received(text)
+    S.disk = got
+    S.otherEdit = false
+    S.typed = false
+    say('伺服器：寫到暫存檔再改名，讀回來跟「我收到的」比：一樣，回 200。')
+    if (got !== text) {
+      S.failed = true
+      say('瀏覽器：再抓一次檔案，跟編輯器裡的比：不一樣。右上角改成「存檔失敗」，另外下載一份當備份，cleanText 不動。', 'badline')
+      // 真的編輯器每 2 秒看一次檔案；存壞的那份跟 cleanText 不一樣，下一輪就會看到
+      clearTimeout(pollTimer)
+      pollTimer = setTimeout(poll, 700)
+      return
+    }
+    S.failed = false
+    S.clean = text
+    S.dirty = ed.value !== text
+    S.wrote = Date.now()
+    S.savedAt = clock()
+    say('瀏覽器：再抓一次檔案，跟編輯器裡的比：一樣。cleanText 往前走，右上角寫「已存檔」。', 'goodline')
+  }
+
+  function poll() {
+    if (mode() !== 'new' || !ask.hidden) return
+    var r = SaveLogic.remoteChange({ remote: S.disk, clean: S.clean, dirty: S.dirty, seen: S.seen, asked: Date.now(), wrote: S.wrote })
+    if (r === 'load') {
+      ed.value = S.disk
+      S.clean = S.disk
+      S.dirty = false
+      S.typed = false
+      S.otherEdit = false
+      var broken = fffd(S.disk) > 0
+      say('編輯器定時看一次檔案：有新版，你沒有未存的變更，remoteChange 回 load，直接換成新版。', broken ? '' : 'goodline')
+      if (broken) say('換進來的其實是剛才存壞的那份。真的編輯器會在狀態列留一顆「復原」，按了回到原本的字；失敗時下載的備份也還在。', 'badline')
+    } else if (r === 'offer') {
+      S.seen = S.disk
+      say('編輯器定時看一次檔案：有新版，但你有未存的變更，remoteChange 回 offer：只提示「檔案在別處有新版」，不換你的字。' + (fffd(S.disk) ? '（這份「新版」其實是剛才存壞的那份）' : ''))
+    }
+    draw()
+  }
+
+  document.getElementById('a-save').addEventListener('click', function () {
+    if (!ask.hidden) return
+    if (mode() === 'old') saveOld(); else saveNew(false)
+    draw()
+  })
+  document.getElementById('ask-yes').addEventListener('click', function () {
+    say('你按了「確定」：這次不帶 expect，用你的內容蓋過去。')
+    saveNew(true)
+    draw()
+    document.getElementById('a-save').focus()
+  })
+  document.getElementById('ask-no').addEventListener('click', function () {
+    ask.hidden = true
+    // saveDeck 的 finally：這一次沒有失敗（是你取消的），所以上一次的「存檔失敗」也一起拿掉
+    S.failed = false
+    say('你按了「取消」：先不存，檔案沒動，你的字還在編輯器裡，右上角是「' + FILE_STATE_TEXT[SaveLogic.fileState({ failed: false, dirty: S.dirty, hasTarget: true })] + '」。')
+    draw()
+    document.getElementById('a-save').focus()
+  })
+  document.getElementById('a-play').addEventListener('click', function () {
+    if (!ask.hidden) return
+    if (mode() === 'old') {
+      S.dirty = false
+      S.oldStatus = ''
+      say('回到編輯器：enterEditor 直接把 edDirty 設成 false。', S.disk !== ed.value ? 'badline' : '')
+    } else {
+      S.dirty = !SaveLogic.sameText(ed.value, S.clean)
+      S.failed = false
+      S.savedAt = ''
+      say('回到編輯器：拿編輯器的字跟 cleanText 比，' + (S.dirty ? '不一樣，還是有未存的變更。' : '一樣。'))
+    }
+    draw()
+  })
+  document.getElementById('a-home').addEventListener('click', function () {
+    if (!ask.hidden) return
+    if (S.dirty) {
+      say('先問你：「有未儲存的變更，確定回首頁？」這裡當作你按了取消，留在編輯器。', 'goodline')
+    } else {
+      var differs = ed.value !== S.disk
+      var typedLost = differs && S.typed
+      var broken = fffd(S.disk)
+      ed.value = S.disk
+      S.clean = S.disk
+      S.failed = false
+      S.typed = false
+      S.otherEdit = false
+      if (typedLost) say('沒問就回首頁，瀏覽器記著的編輯狀態也清掉了。再打開這份：編輯器裡是檔案的內容，剛才打的字不見了。', 'badline')
+      else if (differs && broken) say('沒問就回首頁。再打開這份：編輯器裡換成檔案現在的內容，也就是剛才存壞的那份（' + broken + ' 個 �）；失敗時下載的備份還在。', 'badline')
+      else if (differs) say('沒有未存的變更，直接回首頁。再打開這份：編輯器裡換成檔案現在的內容（別的程式改過的那份）。')
+      else say('沒有未存的變更，直接回首頁；再打開還是一樣的內容。')
+    }
+    draw()
+  })
+  document.getElementById('a-other').addEventListener('click', function () {
+    if (!ask.hidden) return
+    S.disk = S.disk.replace(/\n*$/, '\n') + OTHER
+    S.otherEdit = true
+    say('別的程式（例如另一個編輯器）把檔案改了：最後多了一頁「同事加的一頁」。')
+    draw()
+    clearTimeout(pollTimer)
+    if (mode() === 'new') pollTimer = setTimeout(poll, 700)
+  })
+  ed.addEventListener('input', function () {
+    S.dirty = true
+    S.typed = true
+    draw()
+  })
+  document.getElementById('reset').addEventListener('click', reset)
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="mode"]'), function (r) {
+    r.addEventListener('change', reset)
+  })
+  cut.addEventListener('change', draw)
+  reset()
+
+  // ---- 切字的小工具 ----
+  var WORD = '簡報'
+  var wordBytes = new TextEncoder().encode(WORD)
+  var segEl = document.getElementById('cutseg')
+  var bytesEl = document.getElementById('bytes')
+  function hex(arr) { return Array.from(arr).map(function (b) { return b.toString(16).toUpperCase().padStart(2, '0') }).join(' ') || '（空）' }
+  function showText(td, t) {
+    td.innerHTML = ''
+    Array.from(t).forEach(function (c) {
+      if (c === '\uFFFD') { var s = document.createElement('span'); s.className = 'fffdtxt'; s.textContent = c; td.appendChild(s) }
+      else td.appendChild(document.createTextNode(c))
+    })
+    var n = fffd(t)
+    td.appendChild(document.createTextNode(n ? '（' + n + ' 個 �）' : '（完整）'))
+  }
+  function drawCut(at) {
+    bytesEl.innerHTML = ''
+    Array.from(wordBytes).forEach(function (b, i) {
+      if (i > 0) { var g = document.createElement('span'); g.className = 'gap' + (i === at ? ' cut' : ''); bytesEl.appendChild(g) }
+      var s = document.createElement('span'); s.className = 'byte ' + (i < 3 ? 'c1' : 'c2'); s.textContent = b.toString(16).toUpperCase(); bytesEl.appendChild(s)
+    })
+    var a = wordBytes.subarray(0, at), b = wordBytes.subarray(at)
+    document.getElementById('p1').textContent = hex(a)
+    document.getElementById('p2').textContent = hex(b)
+    showText(document.getElementById('r-old'), new TextDecoder().decode(a) + new TextDecoder().decode(b))
+    showText(document.getElementById('r-new'), new TextDecoder().decode(wordBytes))
+  }
+  for (var k = 1; k < wordBytes.length; k += 1) {
+    var id = 'cut-' + k
+    var input = document.createElement('input'); input.type = 'radio'; input.name = 'cutat'; input.id = id; input.value = String(k)
+    if (k === 1) input.checked = true
+    var label = document.createElement('label'); label.htmlFor = id; label.textContent = '切在第 ' + k + ' 個之後'
+    input.addEventListener('change', function (e) { drawCut(Number(e.target.value)) })
+    segEl.appendChild(input); segEl.appendChild(label)
+  }
+  drawCut(1)
+})()
+</script>
+</body>
+</html>
