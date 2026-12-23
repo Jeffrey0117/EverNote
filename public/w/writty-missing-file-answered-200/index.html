@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>樣式檔不見了，Chrome 說載好了</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+ul { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 10px; }
+a { color: inherit; text-underline-offset: 4px; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+code, pre { font-variant-ligatures: none; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b, .ctl > label { font-size: 13px; font-weight: 700; color: var(--soft); }
+.ctl input[type="range"] { width: 100%; margin: 0; accent-color: var(--ink); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .go { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"], .go { background: var(--ink); color: var(--paper); }
+.go { align-self: flex-start; font-size: 16px; padding: 8px 20px; }
+.opts button:focus-visible, .go:focus-visible, input:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+/* 假的網頁：外面沒有樣式，樣式檔在的時候才加上去 */
+.mini { background: #fff; color: #1c1c1c; border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; min-height: 244px; overflow: hidden; color-scheme: light; font: 16px/1.4 "Times New Roman", PMingLiU, serif; }
+.mini * { all: revert; }
+.mini img { display: block; }
+.mini.styled { background: #eef3f6; padding: 16px 20px; font-family: var(--font-text); }
+.mini.styled h3 { font-size: 21px; font-weight: 900; margin: 0 0 8px; color: #17425c; }
+.mini.styled p { font-size: 15px; margin: 8px 0 10px; }
+.mini.styled img { border-radius: 8px; }
+.mini.styled input { font-size: 14px; font-weight: 700; color: #fff; background: #17425c; border: 0; border-radius: 999px; padding: 6px 16px; }
+.mini.plainfont h3 { font-family: PMingLiU, "Songti TC", "Noto Serif TC", serif; font-weight: 400; }
+.mini.blank * { display: none; }
+.keep { display: inline-block; }
+#addresses td + td { white-space: nowrap; }
+#addresses code { overflow-wrap: normal; }
+.looks { font-size: 13px; font-weight: 700; color: var(--soft); }
+.who { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.who li { display: grid; grid-template-columns: 9em minmax(0, 1fr) 6.5em; gap: 2px 14px; padding: 10px 0; border-top: 1px solid var(--line); align-items: baseline; font-size: 15px; line-height: 1.6; }
+.who .name { color: var(--soft); font-weight: 700; font-size: 13px; }
+.who .said { overflow-wrap: anywhere; }
+.who .line { font-family: var(--font-code); font-size: 13px; }
+.who .mark { font-weight: 700; font-size: 13px; text-align: right; color: var(--soft); }
+.who .mark.none { color: var(--block); }
+.who .mark.told { color: var(--pass); }
+@media (max-width: 620px) { .who li { grid-template-columns: 1fr auto; } .who .said { grid-column: 1 / -1; grid-row: 2; } }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 480px) { th, td { padding: 9px 7px; font-size: 14px; } }
+.pass { color: var(--pass); font-weight: 700; }
+.block { color: var(--block); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>樣式檔不見了，<span class="keep">Chrome 說載好了</span></h1>
+    <p class="lead">writty 是我寫小說用的小工具，用瀏覽器開，跑在自己的電腦上。它的伺服器有一條規則：找不到的網址，就拿首頁來回答。樣式檔不見的時候，它也拿首頁來回答，還說 200。Chrome 拿到一份不是樣式的東西，照樣說載好了，一行錯誤都沒有。</p>
+    <p>這篇拆三件事：那條規則怎麼把「沒有」說成「有」；同樣是不見，腳本會喊，樣式檔在 Chrome 裡不會；只看狀態碼的檢查，為什麼抓不到。</p>
+    <p class="soft">這是 2026 年 12 月 23 日檢查程式碼時看出來的，當天修好，沒有真的出過事。下面的反應，是拿新舊兩版的伺服器和 Chrome 158 一個一個試出來的。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次：拿掉一個檔案</h2>
+    <p>網頁用 Vite 打包好以後，是一份首頁，加上 assets 資料夾裡的腳本、樣式檔、圖片、字型。拿掉其中一個，再打開網頁，看有誰會告訴你。</p>
+    <p>瀏覽器載完一個檔案，會通知載它的那個標籤，例如 <code>&lt;link&gt;</code>。成功是 load，失敗是 error。</p>
+    <div class="lab">
+      <div class="ctl"><b>不見的是</b><div class="opts" role="group" aria-label="不見的是哪個檔案">
+        <button type="button" data-kind="nothing">沒有，都在</button>
+        <button type="button" data-kind="stylesheet">樣式檔</button>
+        <button type="button" data-kind="module">腳本</button>
+        <button type="button" data-kind="image">圖片</button>
+        <button type="button" data-kind="font">字型</button></div></div>
+      <div class="ctl"><b>伺服器</b><div class="opts" role="group" aria-label="伺服器是哪一版">
+        <button type="button" data-ver="old">修正前</button>
+        <button type="button" data-ver="now">修正後</button></div></div>
+      <div class="ctl"><b>你看到的網頁</b>
+        <div class="mini" id="mini" inert><h3>最後一班渡輪</h3><p>她把字條翻過來，背面還有一行。</p><img id="boat" alt="渡輪的圖"><p><input type="button" value="下一章" tabindex="-1"></p></div>
+        <span class="looks" id="looks"></span></div>
+      <ul class="who" id="who"></ul>
+      <p id="say" aria-live="polite"></p>
+    </div>
+    <p class="soft">網頁的樣子是畫出來示意的，四個地方的反應是實測的。字型是樣式檔叫來的，沒有自己的標籤。</p>
+  </section>
+
+  <section>
+    <h2>一、「找不到」有兩種</h2>
+    <p>有些網頁換頁的時候，網址會變，伺服器上卻沒有那個檔案。例如 <code>/chapter/3</code>，是網頁自己看網址，決定要畫第 3 章。重新整理的時候，伺服器找不到它，要是只回一句 404，人就打不開了。所以很多人會替伺服器加一條規則：找不到，就給首頁。writty 只有一個網址，其實用不到，我照慣例也寫了：</p>
+    <pre><code><span class="dim">// 修正前的 server/http.js，簡化過，註解是我加的</span>
+const isFile = inside &amp;&amp; existsSync(wanted) &amp;&amp; statSync(wanted).isFile();
+<span class="dim">// 找不到，就拿首頁</span>
+const file = isFile ? wanted : path.join(root, 'index.html');
+<span class="dim">// 不管拿的是哪一個，都說 200</span>
+<span class="hl">res.writeHead(200, { 'content-type': TYPES[path.extname(file)] });</span></code></pre>
+    <p>可是「找不到」有兩種。<code>/chapter/3</code> 本來就沒有檔案，給首頁是對的。assets 裡的樣式檔是應該有，卻不見了。這條規則分不出來，兩種都說 200，內容都是首頁。</p>
+    <p>修正後，先問是哪一種：</p>
+    <pre><code><span class="dim">// 修正後，簡化過。built 是「網址在 assets 底下」</span>
+<span class="hl">if (built &amp;&amp; !isFile)</span> {
+  res.writeHead(404, { 'content-type': 'text/plain' });
+  res.end('not found');
+  return;
+}</code></pre>
+    <p>Vite 打包出來的腳本和樣式檔，預設都放在 assets 底下，writty 自己沒有那樣的網址。所以那裡面找不到，就是不見了，老實說 404。</p>
+    <p>分界也可以畫在別的地方，例如看網址有沒有副檔名，或看瀏覽器說它要的是哪一種東西。看資料夾最簡單，可是管不到外面：少了一張 <code>/logo.png</code>，現在還是會拿到首頁。writty 其實只要 <code>/</code> 給首頁就夠了，這次沒有改。</p>
+  </section>
+
+  <section>
+    <h2>二、同樣是不見，<span class="keep">有的會喊，</span><span class="keep">有的不會</span></h2>
+    <p>舊的伺服器給的都是同一份首頁，差別在瀏覽器以為自己拿到什麼。舊式腳本是沒寫 <code>type="module"</code> 的那種：</p>
+    <div class="tablewrap"><table id="noise">
+      <thead><tr><th>它以為是</th><th>標籤收到</th><th>Chrome 的主控台寫</th></tr></thead>
+      <tbody>
+        <tr><td>腳本</td><td>error</td><td>…responded with a MIME type of <b>"text/html"</b></td></tr>
+        <tr><td>舊式腳本</td><td>load</td><td>Unexpected token <b>'&lt;'</b></td></tr>
+        <tr><td>字型</td><td>沒有標籤</td><td>…invalid sfntVersion: <b>1008821359</b></td></tr>
+        <tr><td>圖片</td><td>error</td><td><span class="block">一行都沒有</span></td></tr>
+        <tr><td>樣式檔</td><td><span class="block">load</span></td><td><span class="block">一行都沒有</span></td></tr>
+      </tbody></table></div>
+    <p>前三種會喊，可是沒有一個說檔案不見了。線索倒是都在裡面：<code>text/html</code> 是首頁的類型，<code>&lt;</code> 是首頁的第一個字，1008821359 這個數字換成文字是 <code>&lt;!do</code>，首頁的前四個字。<b>看到這幾句，先打開那個網址。出來的是首頁，就是那裡沒有這個檔案，</b>不用先去改伺服器的類型設定。</p>
+    <p>樣式檔最安靜，標籤收到的還是 load。照<a href="https://html.spec.whatwg.org/multipage/links.html#link-type-stylesheet">網頁的規格</a>，回來的類型不是 <code>text/css</code> 就算失敗，該發 error。各家瀏覽器共用的測試<a href="https://wpt.fyi/results/html/semantics/document-metadata/the-link-element/stylesheet-bad-mime-type.html">也考這一題</a>，2026 年 12 月的結果，Firefox 和 Safari 過了，Chrome 和 Edge 沒過。伺服器要是多送一行 <code>X-Content-Type-Options: nosniff</code>，這兩家也會喊：標籤收到 error，主控台寫 <b>Refused to apply style</b>。writty 沒有送。</p>
+    <p>你用的是哪一種，可以當場試。這一頁自己就是一份 HTML，按下去，叫你的瀏覽器把它當成別的東西載一次：</p>
+    <div class="lab">
+      <div class="opts" role="group" aria-label="把這一頁當成什麼載">
+        <button type="button" data-as="stylesheet">當成樣式檔載</button>
+        <button type="button" data-as="module">當成腳本載</button></div>
+      <p id="mine" aria-live="polite">按上面任何一個。想看主控台有沒有話，先按 F12 打開它。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>三、只看<span class="keep">狀態碼，</span><span class="keep">會以為都在</span></h2>
+    <p>部署完，可以把首頁提到的檔案一個一個問過，每個都回 200 就算過。我寫了一支來試，先拿掉樣式檔再跑：舊的伺服器每個都回 200，檢查說都在。換成 <code class="keep">curl -f</code> 去問，結束碼是 0，也是沒事的意思。修正後，兩種都抓得到。</p>
+    <p>伺服器要是改不了，就多看一眼類型。要的是樣式檔，回來的是 <code>text/html</code>，就是沒拿到。自己的網站可以這樣試，編一個不存在的檔名去問：</p>
+    <pre><code><span class="dim"># Windows 的 PowerShell 裡，要打 curl.exe</span>
+curl -i https://你的網站/assets/gone.css</code></pre>
+    <p>要是第一行寫 200，類型是 <code>text/html</code>，底下接著首頁的內容，就跟舊版的 writty 一樣。</p>
+    <p>這條規則不只 writty 有。<code>vite preview</code>（我試的是 8.4.3 版），瀏覽器來要腳本，不見會回 404；樣式檔和圖片不見，回的是首頁和 200。它的說明寫著<a href="https://vite.dev/guide/static-deploy.html">只給你在自己電腦上看打包的結果</a>，不是正式的伺服器，可是少打包了一個樣式檔，這時候它不會說。Cloudflare Pages 沒有放 404.html 的時候，也是給首頁，<a href="https://developers.cloudflare.com/pages/configuration/serving-pages/">說明裡有解法</a>：在 assets 資料夾裡放一份 404.html。不要放在最外面，不然 <code>/chapter/3</code> 也會變成 404。它預設會多送 nosniff 那一行，所以在那裡 Chrome 會喊。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>同一組網址，新舊兩版的伺服器各問一次：</p>
+    <div class="tablewrap"><table id="addresses">
+      <thead><tr><th>網址</th><th>修正前</th><th>修正後</th></tr></thead>
+      <tbody>
+        <tr><td><code>/</code></td><td>200 首頁</td><td>200 首頁</td></tr>
+        <tr><td><code>/chapter/3</code></td><td>200 首頁</td><td>200 首頁</td></tr>
+        <tr><td><code>/assets/<wbr>app.css</code>，在</td><td>200 樣式檔</td><td>200 樣式檔</td></tr>
+        <tr><td><code>/assets/<wbr>gone.css</code>，<span class="keep">不見了</span></td><td><span class="block">200 首頁</span></td><td><span class="pass">404</span></td></tr>
+        <tr><td><code>/logo.png</code>，<span class="keep">不見了</span></td><td><span class="block">200 首頁</span></td><td><span class="block">200 首頁</span></td></tr>
+      </tbody></table></div>
+    <p>修正附了一條測試，拿去跑舊版是紅的，寫著 <code>200 !== 404</code>。</p>
+    <p>網頁沒有因此變好看。我把真的 writty 拿掉樣式檔，再換成拿掉腳本，各截一張圖。一個沒有樣式，一個整頁空白，修正前後一模一樣。變的只有一件事：有沒有人說檔案不見了。</p>
+    <p>說 404 也有代價。用 Vite 打包的網頁，有的功能點了才載入。我在 Chrome 裡試過，只讓那個功能的樣式檔不見：舊的伺服器說 200，功能照樣跑，只是沒樣式；新的說 404，Vite 當成載入失敗，整個功能不跑。我還是選會喊的那種。</p>
+    <p>記一句話就好：<b>什麼都給首頁的那條規則，要先講好哪些它不給。</b></p>
+  </section>
+</main>
+<script>
+(function () {
+  // What the two servers say about a file under assets/ that is gone. Checked against both real servers.
+  function answer(ver) {
+    return ver === 'old' ? { status: 200, type: 'text/html', body: '首頁' } : { status: 404, type: 'text/plain', body: 'not found' };
+  }
+  // What Chrome 158 did with that answer: the event on the tag, and what it wrote in the console.
+  var ODD = {
+    stylesheet: { event: 'load', line: '' },
+    module: { event: 'error', line: 'Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html".' },
+    image: { event: 'error', line: '' },
+    font: { event: null, line: 'Failed to decode downloaded font' }
+  };
+  function chrome(kind, reply) {
+    return reply.status === 404 ? { event: ODD[kind].event === null ? null : 'error', line: '404 (Not Found)' } : ODD[kind];
+  }
+
+  var LOOKS = { nothing: '正常的樣子', stylesheet: '沒有樣式', module: '整頁空白', image: '圖片破了', font: '標題換成別的字型' };
+  var WRONG_WORDS = { module: '說成類型不對', font: '說成解不開' };
+  var OLD_SAYS = {
+    stylesheet: '四個地方都說沒事，跟檔案都在的時候一樣，網頁卻沒有樣式。',
+    module: '有兩個出聲，可是沒有一個說檔案不見了。',
+    image: '只有標籤知道失敗了，沒說為什麼。',
+    font: '只有主控台出聲，說的是字型解不開。'
+  };
+  var SEA = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="150" height="56" viewBox="0 0 150 56"><rect width="150" height="56" fill="#cfe3ee"/><path d="M0 40h150v16H0z" fill="#5b93b1"/><path d="M42 32h64l-9 12H51z" fill="#17425c"/><path d="M56 22h34v10H56z" fill="#fff"/><path d="M76 12h7v10h-7z" fill="#c8553d"/></svg>');
+
+  function $(id) { return document.getElementById(id); }
+  function make(tag, text, name) { var el = document.createElement(tag); el.textContent = text; if (name) el.className = name; return el; }
+
+  // One line for each place that could have told you.
+  function places(kind, ver) {
+    if (kind === 'nothing') return [
+      { name: '伺服器回答', said: '200，內容是那個檔案' }, { name: '載它的標籤', said: 'load，載好了' },
+      { name: 'Chrome 的主控台', said: '一行都沒有' }, { name: '只看狀態碼的檢查', said: '過了，檔案都在' }
+    ];
+    var reply = answer(ver), seen = chrome(kind, reply), gone = reply.status === 404;
+    return [
+      { name: '伺服器回答', said: gone ? '404，not found' : '200，內容是首頁', mark: gone ? 'told' : 'none' },
+      { name: '載它的標籤', said: seen.event === 'load' ? 'load，載好了' : seen.event === 'error' ? 'error，載入失敗' : '字型沒有自己的標籤', mark: seen.event === 'load' ? 'none' : seen.event ? '只說失敗' : '' },
+      { name: 'Chrome 的主控台', said: seen.line ? seen.line + (gone ? '，還有它的網址' : '') : '一行都沒有', code: !!seen.line && !gone, mark: gone ? 'told' : seen.line ? WRONG_WORDS[kind] : 'none' },
+      { name: '只看狀態碼的檢查', said: gone ? '沒過' : '過了，檔案都在', mark: gone ? 'told' : 'none' }
+    ];
+  }
+  var MARKS = { none: '沒說', told: '說不見了' };
+  var state = { kind: 'stylesheet', ver: 'old' };
+  function draw() {
+    $('mini').className = 'mini ' + ({ nothing: 'styled', stylesheet: '', module: 'blank', image: 'styled', font: 'styled plainfont' })[state.kind];
+    $('boat').src = state.kind === 'image' ? 'data:image/png,gone' : SEA;
+    $('looks').textContent = LOOKS[state.kind];
+    $('who').textContent = '';
+    places(state.kind, state.ver).forEach(function (place) {
+      var row = make('li', '');
+      row.appendChild(make('span', place.name, 'name'));
+      row.appendChild(make('span', place.said, place.code ? 'said line' : 'said'));
+      row.appendChild(make('span', MARKS[place.mark] || place.mark || '', 'mark' + (MARKS[place.mark] ? ' ' + place.mark : '')));
+      $('who').appendChild(row);
+    });
+    $('say').textContent = state.kind === 'nothing' ? '四個地方都說沒事。記住這幾句，再拿掉樣式檔看一次。' : state.ver === 'old' ? OLD_SAYS[state.kind] : '網頁還是一樣壞，可是有人告訴你了，還說得出是哪個檔案。';
+    ['kind', 'ver'].forEach(function (key) {
+      document.querySelectorAll('[data-' + key + ']').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-' + key) === state[key])); });
+    });
+  }
+  ['kind', 'ver'].forEach(function (key) {
+    document.querySelectorAll('[data-' + key + ']').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var value = b.getAttribute('data-' + key);
+        state = key === 'kind' ? { kind: value, ver: state.ver } : { kind: state.kind, ver: value };
+        draw();
+      });
+    });
+  });
+  draw();
+
+  // The second one is no model: it asks the reader's browser to load this very page as something else.
+  var asked = 0;
+  function ask(as) {
+    asked += 1;
+    var mine = asked, address = '?as=' + as + '-' + mine, el = document.createElement(as === 'module' ? 'script' : 'link');
+    function tell(event) {
+      var rules = event === 'load' && el.sheet ? el.sheet.cssRules.length : 0;
+      if (mine === asked) $('mine').textContent = '你的瀏覽器說 ' + event + (event === 'load' ? '，載好了。可是它拿到 ' + rules + ' 條樣式。' : '，載入失敗。規格要的就是這樣。');
+      el.remove();
+    }
+    el.onload = function () { tell('load'); };
+    el.onerror = function () { tell('error'); };
+    if (as === 'module') { el.type = 'module'; el.src = address; } else { el.rel = 'stylesheet'; el.href = address; }
+    document.querySelectorAll('[data-as]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-as') === as)); });
+    $('mine').textContent = '在載了。';
+    document.head.appendChild(el);
+  }
+  document.querySelectorAll('[data-as]').forEach(function (b) { b.addEventListener('click', function () { ask(b.getAttribute('data-as')); }); });
+})();
+</script>
+</body>
+</html>
