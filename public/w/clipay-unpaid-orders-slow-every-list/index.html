@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>沒付錢的訂單，也會讓整站變慢</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.ctl[aria-disabled="true"] { opacity: 0.4; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .act { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:disabled { cursor: default; }
+.opts button:focus-visible, .act:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stats div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); min-width: 0; }
+.stats small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.stats span { font-family: var(--font-code); font-size: 15px; font-weight: 700; }
+.stats .jump { color: var(--block); }
+.stats .still { color: var(--pass); }
+@media (max-width: 620px) { .stats { grid-template-columns: 1fr 1fr; } }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+/* 這幾頁共用的小零件 */
+.stats.three { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 620px) { .stats.three { grid-template-columns: 1fr; } }
+input[type="range"] { width: 100%; accent-color: var(--ink); }
+input[type="text"] { font-family: var(--font-code); font-size: 14px; width: 100%; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.bad { color: var(--block); font-weight: 700; }
+.good { color: var(--pass); font-weight: 700; }
+.lane { display: flex; flex-direction: column; gap: 4px; }
+td.mono { white-space: nowrap; }
+.lane .cap { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 700; flex-wrap: wrap; }
+.bar { display: flex; height: 38px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); }
+.bar span { height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+.legend b { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; }
+.k-list { background: var(--pass); } .k-wait { background: var(--block); } .k-script { background: var(--mark); } .k-conf { background: var(--soft); }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.steps span { font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); line-height: 1.6; }
+.steps .give { background: var(--pass); color: var(--paper); border-color: transparent; }
+.steps .over { background: var(--block); color: var(--paper); border-color: transparent; }
+.when { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } @media (max-width: 620px) { .when { grid-template-columns: 1fr; } }
+input[type="datetime-local"] { font-family: var(--font-code); font-size: 14px; width: 100%; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; background: var(--panel); min-height: 58px; }
+.card small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+<section>
+    <h1>沒付錢的訂單，也會讓整站變慢</h1>
+    <p class="lead">Clipay 是我做的翻譯字幕市集。登入的人按「購買」不付錢，每按一次就多一筆訂單。按 2,000 次，所有人看到的合集清單從 15 毫秒變成 287 毫秒，重開機也不會好。</p>
+    <p>這篇拆三件事：一次清單到底讀了幾列、免費的動作為什麼要有上限、測試為什麼要查「怎麼讀」而不是查「花幾毫秒」。</p>
+    <p class="soft">15 和 287 來自修正那次的 commit 紀錄。其他毫秒數是我把新舊兩版程式各跑一次量的，用的是自己造的假資料，文中會標。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次：一個人一直按購買</h2>
+    <p>拉動按了幾次，再一個一個打開修正。清單上有 30 個合集，每個 5 支片，跟我量的時候一樣。</p>
+    <div class="lab">
+      <label class="ctl"><b>同一個人按了 <span id="nv"></span> 次，都沒付錢</b>
+        <input type="range" id="n" min="0" max="4000" step="50" value="2000"></label>
+      <div class="ctl"><b>怎麼按</b><div class="opts" role="group" aria-label="怎麼按">
+        <button type="button" data-how="same" aria-pressed="true">一直按同一包</button>
+        <button type="button" data-how="turn" aria-pressed="false">30 包輪流按</button></div></div>
+      <div class="ctl"><b>修正</b><div class="opts" role="group" aria-label="打開哪些修正">
+        <button type="button" data-fix="index" aria-pressed="false">加索引</button>
+        <button type="button" data-fix="reuse" aria-pressed="false">重用沒付的訂單</button>
+        <button type="button" data-fix="cap" aria-pressed="false">一天最多 20 筆</button></div></div>
+      <div class="stats three" aria-live="polite">
+        <div><small>資料庫裡多了幾筆訂單</small><span id="orders"></span></div>
+        <div><small>開一次清單，讀幾列明細</small><span id="rows"></span></div>
+        <div><small>清單要多久（約）</small><span id="ms"></span></div>
+      </div>
+      <p class="soft" id="say"></p>
+    </div>
+    <p class="soft">訂單數照程式的規則算，讀幾列是乘出來的，毫秒是從我量到的五個點連線估的。只算一天之內。</p>
+  </section>
+
+  <section>
+    <h2>一、慢的不是那張表，是乘法</h2>
+    <p>清單上每支片都要顯示「賣了幾份」。所以每一列都帶著一個小查詢：</p>
+    <pre><code><span class="dim">// server/store.js，節錄</span>
+(select count(*) from order_items oi
+   join orders o on o.id = oi.order_id
+  <span class="hl">where oi.draft_id = d.id</span> and o.status = 'paid') as sold</code></pre>
+    <p>訂單明細的主鍵是 <code>(order_id, draft_id)</code>。要找「某支片的明細」，<code>draft_id</code> 排在後面，用不上這個順序，只能從頭看到尾。</p>
+    <p>看一遍不慢。可是清單有 150 支片，就要看 150 遍。2,000 筆訂單、每筆 5 支片，明細是 10,000 列。<b>150 乘 10,000，開一次清單讀 150 萬列</b>，而且這些訂單一筆都沒付錢，最後數出來都是 0。</p>
+    <p>這次一共加了三個索引，最關鍵的是這個。加上之後，每支片只讀跟自己有關的那幾列。同樣的資料，150 萬列變成 1 萬列。</p>
+    <pre><code>create index if not exists idx_items_draft on order_items (draft_id)</code></pre>
+    <p>有一個順序要注意。舊的資料庫沒有 <code>bundle_id</code> 這個欄位，是啟動時補上的。跟它有關的索引要排在補欄位<b>之後</b>才建，不然舊資料庫一開就出錯，新資料庫卻看不出來。</p>
+  </section>
+
+  <section>
+    <h2>二、索引只讓它慢得比較慢</h2>
+    <p>把上面的索引打開、其他關掉，再把次數拉到最右邊。清單還是會越來越久，因為訂單還在長。<b>索引改的是每筆訂單的代價，沒有改訂單可以有幾筆。</b></p>
+    <p>沒付錢的訂單不用成本，數量就是按的人決定的。所以另外做兩件事。</p>
+    <p><b>第一，再按一次就回同一筆。</b>同一個人、同一包、一天內、還沒付，而且價錢和內容都沒變，就把原本那筆拿出來用。賣家換過字幕就不算同一筆，因為舊訂單記的是舊版本。</p>
+    <pre><code><span class="dim">// server/store-bundles.js，節錄</span>
+const bundle = checkTakeable(buyerId, bundleId);
+<span class="hl">const open = openOrder(buyerId, bundle);</span>
+<span class="hl">if (open) return open;</span>
+const unpaid = one("select count(*) as n from orders where buyer_id = ? and status in ('pending', 'failed') and created_at &gt;= ?",
+  buyerId, now() - DAY_MS).n;
+<span class="hl">if (unpaid &gt;= MAX_UNPAID_ORDERS)</span> fail('還沒付款的訂單太多了，請先付款或明天再試', 429);</code></pre>
+    <p><b>第二，一個人一天最多留 20 筆沒付的。</b>付款失敗的也算進去，不然讓它失敗再按一次就繞過去了。先查有沒有能重用的，再查上限，所以到了 20 筆的人還是能回去付之前那幾筆。</p>
+    <p>這個上限管的是一天。真的付了錢的訂單本來就會一直變多，所以索引和上限兩個都要。</p>
+  </section>
+
+  <section>
+    <h2>三、重用會帶來新的卡住</h2>
+    <p>以前每按一次都是新訂單，付款失敗了，再按就好。改成重用之後，如果那筆付款在金流那邊已經失敗，每次按都會拿到同一筆壞掉的，<b>這個人一整天都買不了這一包</b>。</p>
+    <p>金流服務遇到這種情況會回 409。所以收到 409 就把那筆關掉，開一筆新的，只試一次。關掉的那筆一樣算在 20 筆裡，已經到頂的人還是要等：</p>
+    <pre><code><span class="dim">// server/routes-bundles.js，節錄</span>
+try {
+  return await startPayment(user, orderId);
+} catch (err) {
+  <span class="hl">if (err.upstreamStatus !== 409) throw err;</span>
+  store.closeOrder(orderId);
+  return startPayment(user, order());
+}</code></pre>
+    <p>欄位叫 <code>upstreamStatus</code>，不叫 <code>status</code>。這個專案裡，錯誤帶著 <code>status</code> 就會直接變成回給訪客的狀態碼。別人家的 409 不該變成我們的 409。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>我把修正前後兩版各跑一次，直接往資料庫塞沒付錢的訂單，量清單查詢，每格跑 15 次取中間那次，單位毫秒：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>沒付的訂單</th><th>修正前</th><th>加索引後</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">0</td><td class="mono">3.7</td><td class="mono">3.5</td></tr>
+        <tr><td class="mono">500</td><td class="mono">20.1</td><td class="mono"><span class="pass">4.7</span></td></tr>
+        <tr><td class="mono">1 000</td><td class="mono">39.7</td><td class="mono"><span class="pass">6.1</span></td></tr>
+        <tr><td class="mono">2 000</td><td class="mono"><span class="block">68.8</span></td><td class="mono"><span class="pass">10.3</span></td></tr>
+        <tr><td class="mono">4 000</td><td class="mono"><span class="block">135.7</span></td><td class="mono"><span class="pass">15.5</span></td></tr>
+      </tbody></table></div>
+    <p>再呼叫真正的購買函式 2,000 次，看留下幾筆：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>怎麼按</th><th>修正前</th><th>修正後</th></tr></thead>
+      <tbody>
+        <tr><td>同一包按 2,000 次</td><td class="mono"><span class="block">2 000 筆</span></td><td class="mono"><span class="pass">1 筆</span></td></tr>
+        <tr><td>30 包輪流按，共 2,000 次</td><td class="mono"><span class="block">2 000 筆</span></td><td class="mono"><span class="pass">20 筆</span></td></tr>
+      </tbody></table></div>
+    <p><b>測試不量毫秒。</b>毫秒會跟著電腦忙不忙跳，資料少的時候有沒有索引也看不出差別。測試問的是資料庫打算怎麼讀：</p>
+    <pre><code>explain query plan select count(*) from order_items oi where oi.draft_id = ?
+<span class="dim">-- 修正前：SCAN oi ...           從頭看到尾</span>
+<span class="dim">-- 修正後：SEARCH oi USING ...   只找需要的</span></code></pre>
+    <p>測試還會先造一個沒有這些索引和欄位的舊資料庫，打開一次，再問同樣的問題。</p>
+    <p>最後把修正一個一個拿掉，每次都有測試變紅：拿掉索引紅 1 個，拿掉重用紅 3 個，拿掉上限紅 1 個。</p>
+    <p>記一句話就好：<b>免費的動作只要會留下東西，就要問兩次。每一筆讓別人付多少，還有，它最多可以有幾筆。</b></p>
+  </section>
+</main>
+<script>
+(function () {
+var BEFORE = [[0, 3.7], [500, 20.1], [1000, 39.7], [2000, 68.8], [4000, 135.7]];
+  var AFTER = [[0, 3.5], [500, 4.7], [1000, 6.1], [2000, 10.3], [4000, 15.5]];
+  var how = 'same', fix = { index: false, reuse: false, cap: false };
+  function at(points, x) {
+    for (var i = 1; i < points.length; i++) {
+      var a = points[i - 1], b = points[i];
+      if (x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+    }
+    return points[points.length - 1][1];
+  }
+  function kept(presses) {
+    var n = fix.reuse ? Math.min(presses, how === 'same' ? 1 : 30) : presses;
+    return fix.cap ? Math.min(n, 20) : n;
+  }
+  function draw() {
+    var presses = Number(document.getElementById('n').value), orders = kept(presses);
+    // 150 drafts shown; each order has 5 rows. Without the index every draft reads all rows, with it only its own.
+    var rows = fix.index ? orders * 5 : 150 * orders * 5, ms = at(fix.index ? AFTER : BEFORE, orders);
+    document.getElementById('nv').textContent = presses.toLocaleString('en-US');
+    document.getElementById('orders').textContent = orders.toLocaleString('en-US');
+    document.getElementById('rows').textContent = rows.toLocaleString('en-US');
+    var el = document.getElementById('ms');
+    el.textContent = ms.toFixed(1) + ' ms';
+    el.className = ms > 15 ? 'jump' : 'still';
+    var bounded = fix.cap || fix.reuse, say;
+    if (presses === 0) say = '還沒有人按，清單就是原本的速度。';
+    else if (!fix.index && !bounded) say = '每按一次，每個訪客開清單都要多讀 750 列。';
+    else if (fix.index && !bounded) say = '每筆便宜很多，但是按越多還是越慢。';
+    else if (!fix.index) say = '筆數被擋住了。可是真的有很多人付錢買的時候，明細一樣會變多，沒有索引一樣會慢。';
+    else say = '每筆便宜，筆數也有頂。這個人今天再怎麼按，清單都幾乎沒有感覺。';
+    document.getElementById('say').textContent = say;
+  }
+  document.getElementById('n').addEventListener('input', draw);
+  document.querySelectorAll('[data-how]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      how = b.dataset.how;
+      document.querySelectorAll('[data-how]').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      draw();
+    });
+  });
+  document.querySelectorAll('[data-fix]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      fix[b.dataset.fix] = !fix[b.dataset.fix];
+      b.setAttribute('aria-pressed', String(fix[b.dataset.fix]));
+      draw();
+    });
+  });
+  draw();
+})();
+</script>
+</body>
+</html>
