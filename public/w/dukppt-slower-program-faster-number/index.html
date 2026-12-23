@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>程式變慢了，量出來卻快了十倍</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6; --ink: #14110e; --soft: #5d5348; --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5); --code-bg: #14110e; --code-fg: #efe4d6; --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24); --pass: #1f6b3a; --block: #a32a1c; --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+.ph { display: inline-block; }
+p { margin: 0; }
+a { color: inherit; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; font-variant-ligatures: none; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; font-variant-ligatures: none; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.flow { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.flow li { display: grid; grid-template-columns: 7.2em 1fr; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 15px; line-height: 1.6; }
+.flow li b { font-weight: 900; }
+.flow li.good { border-color: var(--pass); }
+.flow li.bad { border-color: var(--block); }
+@media (max-width: 480px) { .flow li { grid-template-columns: 1fr; gap: 0; } }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); margin-top: 4px; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono, .mono { font-family: var(--font-code); font-size: 13px; font-variant-ligatures: none; }
+td.num { font-family: var(--font-code); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.pass { color: var(--pass); }
+.block { color: var(--block); }
+td .pass, td .block { font-weight: 700; }
+
+/* 這頁多的 */
+.slide { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 14px; }
+.slide b { font-size: 13px; color: var(--soft); } .slide output { font-family: var(--font-code); font-weight: 700; font-size: 14px; }
+.slide input { grid-column: 1 / -1; width: 100%; accent-color: var(--ink); margin: 4px 0; height: 26px; }
+.slide input:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.bars { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 4px 0; }
+.bars i { display: block; height: 10px; border-radius: 0 3px 3px 0; background: var(--ink); opacity: 0.55; min-width: 3px; }
+.bars i.mid { opacity: 1; background: var(--mark); outline: 2px solid var(--ink); }
+.bars i.lost { background: repeating-linear-gradient(135deg, var(--block) 0 3px, transparent 3px 7px); opacity: 1; border: 1px solid var(--block); }
+.bars s { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--block); }
+.scale { position: relative; display: flex; justify-content: space-between; font-family: var(--font-code); font-size: 12px; color: var(--soft); }
+.scale .mid { position: absolute; left: 48.8%; transform: translateX(-50%); }
+.big { font-family: var(--font-code); font-size: clamp(26px, 7vw, 38px); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.printed { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
+.printed small { font-size: 13px; color: var(--soft); }
+.go { display: flex; flex-wrap: wrap; gap: 8px; }
+.go button { font: inherit; font-size: 15px; font-weight: 900; padding: 8px 20px; border-radius: 999px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer; }
+.go button:disabled { opacity: 0.4; cursor: default; } .go button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.stage { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stage textarea { font-family: var(--font-code); font-size: 13px; width: 100%; height: 74px; resize: none; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); padding: 8px; }
+.stage .page { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); height: 74px; padding: 8px; font-size: 13px; overflow: hidden; display: flex; gap: 8px; }
+.stage .page p { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; } .stage .page img { width: 40px; height: 40px; border-radius: 4px; background: var(--line); }
+.clock { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.clock > div { display: grid; grid-template-columns: 8.5em 1fr 5.5em; gap: 2px 10px; align-items: center; }
+.clock .bar { height: 12px; background: var(--line); border-radius: 3px; overflow: hidden; } .clock .bar i { display: block; height: 100%; background: var(--ink); width: 0; }
+.clock span.ms { font-family: var(--font-code); font-size: 13px; text-align: right; font-weight: 700; }
+@media (max-width: 480px) { .clock > div { grid-template-columns: 1fr auto; } .clock .bar { grid-column: 1 / -1; order: 3; } }
+</style>
+</head>
+<body>
+<main>
+<section>
+    <h1><span class="ph">程式變慢了，</span><span class="ph">量出來卻快了十倍</span></h1>
+    <p class="lead">我在一個小頁面量「圖要多久才回來」，量 12 次，由快排到慢，取中間值，也就是第 7 個。一半的圖等 50 毫秒，一半等 700，印出 706.7 毫秒。把 700 改成 1500，印出 67.7。圖明明更慢了，數字卻好看了十倍。</p>
+    <p>原因一句話：等超過 900 毫秒就放棄，放棄的那幾次沒有進清單。剩下的全是快的，中間值就變漂亮了。</p>
+    <p>這套量法是從 dukppt 的測速工具搬來的。dukppt 是我做的簡報程式，那支工具會開起真的程式，打 12 個字，每打一個就量投影片多久才跟著變。它等投影片最多 3 秒，等圖最多 5 秒，放棄的時候寫法一樣。</p>
+    <p>這篇拆三件事：沒跑完的那幾次去哪了、應該把它們排在哪裡、碼錶要停在哪一刻。</p>
+    <p class="soft">這是寫這篇的時候才發現的。量的時候電腦很忙，毫秒數只跟同一次實驗比。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">先玩一次</span></h2>
+    <p>一條橫線是等一次圖，越長等越久。有一半很快，另一半現在是 700 毫秒。把第一條滑桿慢慢往右拉，讓程式越來越慢，看印出來的數字。</p>
+    <div class="lab">
+      <label class="slide" for="slow"><b>慢的那一半要等多久</b><output id="slow-out"></output><input type="range" id="slow" min="100" max="1900" step="50" value="700"></label>
+      <label class="slide" for="limit"><b>等到多久就放棄</b><output id="limit-out"></output><input type="range" id="limit" min="300" max="2000" step="50" value="900"></label>
+      <div class="ctl"><b>放棄的那幾次怎麼算</b><div class="opts" id="how" role="group" aria-label="放棄的那幾次怎麼算">
+        <button type="button" data-v="drop">拿掉（工具原本的寫法）</button>
+        <button type="button" data-v="last">當成最慢，排在最後</button>
+        <button type="button" data-v="refuse">少一次就不給數字</button>
+      </div></div>
+      <div><div class="bars" id="bars" aria-hidden="true"></div><div class="scale"><span>0</span><span class="mid">1000</span><span>2000 毫秒</span></div></div>
+      <div class="printed"><small>印出來的中間值</small><span class="big" id="big"></span><small id="seen"></small></div>
+      <p class="verdict" id="say" aria-live="polite"></p>
+    </div>
+    <p class="soft">黃色那條是被選中的中間值，斜線的是放棄的，虛線是放棄的時間。快的六次用的是實測的原始數字，慢的六次是你拉的數字，加上實測多出來的零頭。慢的只要佔一半以上，差別就會這麼大，我挑的是剛好一半。慢的只有三分之一的時候，中間值幾乎不動，只有「跑完幾次」看得出來。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">一、沒跑完的那幾次，</span><span class="ph">安靜地不見了</span></h2>
+    <p>dukppt 那支工具的量法是打一個字，盯著投影片，變了就記時間。總不能一直等，所以 3 秒沒變就放棄：</p>
+    <pre><code><span class="dim">// dukppt 的測速工具，節錄。打一個字之前先盯著投影片</span>
+const changed = new Promise((resolve) =&gt; {
+  …                                     <span class="dim">// 投影片變了，resolve(true)</span>
+  setTimeout(() =&gt; { …; <span class="hl">resolve(false)</span> }, 3000)
+})
+…
+const saw = await changed
+…                                       <span class="dim">// 先叫瀏覽器把版面排好</span>
+<span class="hl">if (saw)</span> shown.push(performance.now() - start)</code></pre>
+    <p>放棄沒有錯，錯在最後一行：放棄的那次沒有留下任何東西。12 次裡放棄 4 次，清單就只剩 8 個，後面取中間值的函式不知道少了誰。</p>
+    <p>這樣算出來的數字有個怪脾氣：<b>程式越慢，被丟掉的通常越多，它越不容易變難看。</b>有一種例外：瀏覽器一口氣忙到投影片換好，中間沒有停。像是慢在處理打字的函式裡，投影片也在裡面就換好了。那段時間它沒空放棄，數字會照實變大。</p>
+    <p>我拿 dukppt 的副本試，故意讓每三次打字有一次不更新投影片。同一支工具照樣跑完，也沒有報錯。印出來的都是幾毫秒，跟沒弄壞的疊在一起，光看大小看不出哪一個壞了。</p>
+    <p>工具其實知道少了。它回傳的東西裡有一格叫 <code>keysSeen</code>，弄壞的版本是 8。可是外面那層挑欄位印的時候，沒有挑到它。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">二、排在最後面，</span><span class="ph">不要拿掉</span></h2>
+    <p>沒跑完的那次不是沒有消息，它說的是「至少有這麼慢」。中間值只看順序，不用知道最慢的到底多慢。所以把放棄的當成無限大，排在最後面就好。</p>
+    <p>12 次取的是第 7 個。漏 5 次以內，算出來的跟真的中間值一模一樣。漏 6 次以上，排到中間的就是無限大，老實說「超過上限」。</p>
+    <p>這有兩個前提。每一次願意等的時間要一樣長，跑完了但超過的也算放棄，這樣放棄的才一定比跑完的慢。放棄的那次也要真的停掉，不然它遲到的結果會算到下一次頭上。</p>
+    <p class="soft">課本的中位數是第 6、7 個的平均，工具只拿第 7 個。開頭那兩次量測照課本算，是 394.2 變成 67.3，一樣是慢了反而好看。</p>
+    <p>我讓電腦擲數字，每一列擲兩萬組，每組 12 次，最多等 5000 毫秒。快慢拉得很開，同一組裡最慢的常常是最快的十幾倍。表裡的毫秒數都是平均，換一種擲法數字會變：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>真的中間值</th><th>12 次平均漏幾次</th><th>拿掉，印出來</th><th>排在最後，印出來</th></tr></thead>
+      <tbody>
+        <tr><td class="num">578</td><td class="num">0.1</td><td class="num">570</td><td>跟真的一樣</td></tr>
+        <tr><td class="num">3,454</td><td class="num">3.4</td><td class="num block">2,317</td><td>跟真的一樣，有 9% 說「超過上限」</td></tr>
+        <tr><td class="num">6,952</td><td class="num">7.0</td><td class="num block">3,077</td><td>81% 說「超過上限」，其他跟真的一樣</td></tr>
+        <tr><td class="num">23,099</td><td class="num">11.2</td><td class="num block">3,703<br>（46% 的組沒有數字）</td><td class="pass">全部說「超過上限」</td></tr>
+      </tbody></table></div>
+    <p class="soft">想重做的話，每一次等多久是「中心 × Math.exp(0.9 × 標準常態亂數)」，四列的中心是 500、3,000、6,000、20,000。</p>
+    <p>真的慢了 40 倍，拿掉的算法只要還印得出數字，就只從 570 走到 3,703。</p>
+    <p>寫的時候小心一件事。JavaScript 的無限大經過 JSON 會變成 null，null 排序的時候當成 0，最慢的那次就變成最快的：</p>
+    <pre><code>const saved = JSON.stringify([4.2, Infinity, 4.1])   <span class="dim">// "[4.2,null,4.1]"</span>
+JSON.parse(saved).sort((a, b) =&gt; a - b)              <span class="dim">// [null, 4.1, 4.2]</span></code></pre>
+    <p>還有一種情況更簡單：打一個字本來就一定要出現，漏一次就是壞了，不必算中間值，直接停下來。我在副本補了一行，弄壞的版本就不給數字了，只說 12 次裡投影片只變了 8 次。</p>
+    <pre><code><span class="dim">// 補在拿到結果的地方，page 是工具回傳的那包東西</span>
+if (page.keysSeen !== 12) throw new Error(`the slide changed for only ${page.keysSeen} of 12 letters`)</code></pre>
+  </section>
+
+  <section>
+    <h2><span class="ph">三、碼錶停在哪一刻，</span><span class="ph">量到的就是哪一件事</span></h2>
+    <p>12 次都跑完，數字還是可能太好看，因為碼錶停得太早。工具記三個時刻：處理打字的函式做完了、投影片的內容變了、投影片上的圖又出現了。使用者在等的是第四個：畫面真的畫出來。選一種程式，在你的瀏覽器裡當場量 12 次：</p>
+    <div class="lab">
+      <div class="ctl"><b>這個程式慢在哪裡</b><div class="opts" id="prog" role="group" aria-label="程式慢在哪裡">
+        <button type="button" data-v="after">投影片變了之後，還有 200 毫秒別的事</button>
+        <button type="button" data-v="handler">處理函式要做 20 毫秒</button>
+        <button type="button" data-v="later">投影片晚 80 毫秒才變</button>
+        <button type="button" data-v="picture">圖要 300 毫秒才回來</button>
+      </div></div>
+      <div class="stage"><textarea id="box" aria-label="打字的地方" readonly></textarea><div class="page" id="page"><p id="line"></p><img id="pic" alt=""></div></div>
+      <div class="go"><button type="button" id="type">打 12 個字</button></div>
+      <div class="clock" id="clock"></div>
+      <p id="clock-say" aria-live="polite">還沒量。</p>
+    </div>
+    <p class="soft">這是真的在量，每台電腦的數字會有一點不同。第四個碼錶等字和圖都到了，再用瀏覽器下一次更新畫面的時機估。圖很慢的時候，字其實早就先出現了。量的時候請留在這一頁，切走的分頁瀏覽器不會畫。</p>
+    <p>選第一種的時候，在我的電腦上前三個碼錶都說不到 1 毫秒，第四個說 201。前三個沒有算錯，只是停在別的事情上。Google 評網頁反應快不快的 INP，停的也是下一次畫面。不過晚一點才出現的字和圖，它不算。</p>
+    <p>dukppt 的三個數字幾乎一樣，有兩個原因。它在處理打字的函式裡就把投影片的內容換好了，圖又是同一張，瀏覽器不用重新拿。哪天改成晚一點才換，或是圖每次都要重拿，三個數字就會分開。</p>
+  </section>
+
+  <section>
+    <h2><span class="ph">怎麼確認真的對</span></h2>
+    <p>量東西的工具也要考試。做法是拿一個故意弄壞的程式給它量，看它會不會叫：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>拿去量的程式</th><th>投影片有變的次數</th><th>三個數字（毫秒）</th><th>有沒有叫</th></tr></thead>
+      <tbody>
+        <tr><td>沒弄壞</td><td class="mono">12 / 12</td><td class="mono">4.8　4.9　4.9</td><td>不用叫</td></tr>
+        <tr><td>每三次打字，有一次不更新</td><td class="mono block">8 / 12</td><td class="mono">3.3　3.3　3.8</td><td class="block">沒有，結束碼 0</td></tr>
+        <tr><td>只有第一次會更新</td><td class="mono block">1 / 12</td><td class="mono">2.7　7.8　3007.4</td><td class="block">沒有，第三個數字自己露餡</td></tr>
+        <tr><td>每三次打字，有一次不更新，工具補了那一行</td><td class="mono block">8 / 12</td><td class="mono">不印</td><td class="pass">有，結束碼 1</td></tr>
+      </tbody></table></div>
+    <p>三個數字照順序是函式做完、投影片變了、圖出現。第三列的 3007.4 是等圖的那個碼錶：後面 11 次都先等 3 秒，放棄了，舊的圖還在，就算等到了。漏得少，它一樣看不出來。這幾列是分開跑的，毫秒數不要互相比，看的是有沒有叫。</p>
+    <p>小頁面那組我隔一陣子又整組重跑，706.4 變成 65.5，一樣是慢了反而好看。</p>
+    <p>記一句話就好：<b>中間值旁邊，一定要印「幾次裡跑完幾次」。</b></p>
+  </section>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+  // 跟工具裡的算法一樣：排好順序，拿第 n / 2 個
+  function middle(list) { return list.slice().sort(function (a, b) { return a - b; })[Math.floor(list.length / 2)]; }
+  function round1(n) { return Math.round(n * 10) / 10; }
+
+  // ===== 第一個示範 =====
+  var FAST = [64.2, 66.9, 67.7, 73.6, 76.1, 65.3];      // 實測的原始值
+  var EXTRA = [15.7, 6.7, 7.1, 7.4, 17.1, 19.2];        // 實測 700 毫秒那六次多出來的零頭
+  var FULL = 2050, how = 'drop';
+  function draw() {
+    var slow = Number($('slow').value), limit = Number($('limit').value), all = [];
+    for (var i = 0; i < 6; i += 1) all.push(FAST[i], slow + EXTRA[i]);
+    var done = all.filter(function (v) { return v <= limit; }), lost = all.length - done.length;
+    var kept = how === 'drop' ? done : all.map(function (v) { return v <= limit ? v : Infinity; });
+    var refuse = how === 'refuse' && lost > 0;
+    var got = refuse || !kept.length ? null : middle(kept);
+    $('slow-out').textContent = slow + ' 毫秒'; $('limit-out').textContent = limit + ' 毫秒';
+    var bars = $('bars'); bars.textContent = ''; var marked = false;
+    all.forEach(function (v) {
+      var bar = el('i', undefined, v > limit ? 'lost' : ''); bar.style.width = (100 * Math.min(v, limit) / FULL) + '%';
+      if (!marked && v === got) { bar.className = 'mid'; marked = true; }
+      bars.appendChild(bar);
+    });
+    var line = el('s'); line.style.left = (100 * limit / FULL) + '%'; bars.appendChild(line);
+    var truth = round1(middle(all));
+    $('big').textContent = refuse ? '不給數字' : got === Infinity ? '超過 ' + limit : String(round1(got));
+    $('seen').textContent = '12 次裡跑完 ' + done.length + ' 次' + (how === 'drop' ? '（這一行工具沒有印）' : '');
+    var say = $('say'), set = function (cls, big, small) { say.className = 'verdict ' + cls; say.textContent = big; say.appendChild(el('small', small)); };
+    if (!lost) set('pass', '12 次都跑完了，沒有哪一次被拿掉。', '把第一條往右拉，或把第二條往左拉，讓長條碰到虛線看看。');
+    else if (how === 'drop') set('block', '慢的 ' + lost + ' 次不見了，數字反而變好看。', '真的中間值是 ' + truth + '，印出來是 ' + round1(got) + '。換一種算法試試看。');
+    else if (how === 'last') set('pass', '不知道到底多慢，但不會說成變快。', '真的中間值是 ' + truth + '，超過願意等的 ' + limit + '。把第二條滑桿拉過它，數字就回來了。');
+    else set('pass', '12 次裡有 ' + lost + ' 次沒跑完，直接停下來。', '程式本來就不該漏的時候，用這種最省事。');
+    document.querySelectorAll('#how button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === how)); });
+  }
+  $('slow').addEventListener('input', draw); $('limit').addEventListener('input', draw);
+  $('how').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { how = b.dataset.v; draw(); } });
+  draw();
+
+  // ===== 第二個示範：在讀者的瀏覽器裡真的量。量的迴圈照工具的寫法，多加第四個碼錶 =====
+  var PROGS = { handler: { handler: 20 }, later: { later: 80 }, picture: { picture: 300 }, after: { after: 200 } };
+  var DOT = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" rx="6" fill="#c08a1e"/><circle cx="20" cy="20" r="9" fill="#fff"/></svg>');
+  var prog = 'after', box = $('box'), page = $('page');
+  $('pic').src = DOT;
+  function busy(ms) { var end = performance.now() + ms; while (performance.now() < end) { /* 占著不放 */ } }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function drawSlide() {
+    var set = PROGS[prog]; $('line').textContent = box.value;
+    if (set.picture) { var img = new Image(); img.id = 'pic'; img.alt = ''; $('pic').replaceWith(img); setTimeout(function () { img.src = DOT; }, set.picture); }
+    if (set.after) setTimeout(function () { busy(set.after); }, 0);
+  }
+  box.addEventListener('input', function () {
+    var set = PROGS[prog]; if (set.handler) busy(set.handler);
+    if (set.later) setTimeout(drawSlide, set.later); else drawSlide();
+  });
+  function nextFrame() { return new Promise(function (ok) { requestAnimationFrame(function () { var c = new MessageChannel(); c.port1.onmessage = function () { ok(performance.now()); }; c.port2.postMessage(0); }); }); }
+  async function pictureBack(limit) {
+    var from = performance.now();
+    while (performance.now() - from < limit) { var img = page.querySelector('img'); if (img.complete && img.naturalWidth > 0) return true; await wait(4); }
+    return false;
+  }
+  var CLOCKS = [['handler', '處理函式做完'], ['shown', '投影片變了'], ['picture', '圖又出現了'], ['frame', '畫面畫出來']], rows = {};
+  CLOCKS.forEach(function (c) {
+    var bar = el('span', undefined, 'bar'), fill = el('i'), ms = el('span', '－', 'ms'); bar.appendChild(fill);
+    var row = el('div'); row.append(el('b', c[1]), bar, ms); $('clock').appendChild(row); rows[c[0]] = { fill: fill, ms: ms };
+  });
+  var measuring = false;
+  async function measure() {
+    if (measuring) return; measuring = true; $('type').disabled = true; $('clock-say').textContent = '正在打字…'; box.value = '';
+    var list = { handler: [], shown: [], picture: [], frame: [] }, gone = false, finished = 0;
+    var hid = function () { if (document.hidden) gone = true; }; document.addEventListener('visibilitychange', hid); hid();
+    for (var n = 0; n < 12 && !gone; n += 1) {
+      var changed = new Promise(function (ok) {
+        var watch = new MutationObserver(function () { watch.disconnect(); ok(true); });
+        watch.observe(page, { subtree: true, childList: true, characterData: true, attributes: true });
+        setTimeout(function () { watch.disconnect(); ok(false); }, 1500);
+      });
+      var start = performance.now();
+      box.value += 'x'; box.dispatchEvent(new Event('input', { bubbles: true }));
+      list.handler.push(performance.now() - start);
+      var saw = await changed; if (saw) list.shown.push(performance.now() - start);
+      var back = await pictureBack(1500); if (back) list.picture.push(performance.now() - start);
+      if (saw && back) finished += 1;   // 投影片變了、圖也回來了，這一次才算跑完
+      list.frame.push(await nextFrame() - start);
+      await wait(60);
+    }
+    document.removeEventListener('visibilitychange', hid); measuring = false; $('type').disabled = false;
+    if (gone) { $('clock-say').textContent = '你切走了，瀏覽器停止畫這一頁，這次不算。再按一次。'; return; }
+    var got = {}, most = 1; CLOCKS.forEach(function (c) { got[c[0]] = round1(middle(list[c[0]])); most = Math.max(most, got[c[0]]); });
+    CLOCKS.forEach(function (c) { rows[c[0]].fill.style.width = (100 * got[c[0]] / most) + '%'; rows[c[0]].ms.textContent = got[c[0]] + ' ms'; });
+    var third = Math.max(got.handler, got.shown, got.picture);
+    $('clock-say').textContent = '12 個字，跑完 ' + finished + ' 個。' + (got.frame - third > 60 ? '前三個碼錶最多說 ' + third + ' 毫秒，畫面大約到 ' + got.frame + ' 毫秒才出來。' : '最後一個碼錶停在 ' + got.frame + ' 毫秒，處理函式那個說 ' + got.handler + '。');
+  }
+  $('type').addEventListener('click', measure);
+  $('prog').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || measuring) return; prog = b.dataset.v; mark(); $('clock-say').textContent = '還沒量，按「打 12 個字」。'; CLOCKS.forEach(function (c) { rows[c[0]].fill.style.width = '0'; rows[c[0]].ms.textContent = '－'; }); });
+  function mark() { document.querySelectorAll('#prog button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === prog)); }); }
+  mark();
+})();
+</script>
+</body>
+</html>
