@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>重新載入從 0.8 秒變 0.3 秒：長對話先畫最後 80 則</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* 版面：單欄講義，整頁同一個底色。先玩一次是一串 400 則的假對話，在讀者自己的瀏覽器裡當場量 */
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.ctl[aria-disabled="true"] { opacity: 0.4; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .act { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:disabled { cursor: default; }
+.opts button:focus-visible, .act:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stats div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); min-width: 0; }
+.stats small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.stats span { font-family: var(--font-code); font-size: 15px; font-weight: 700; }
+.stats .jump { color: var(--block); }
+.stats .still { color: var(--pass); }
+@media (max-width: 620px) { .stats { grid-template-columns: 1fr 1fr; } }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.viewport { height: 380px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.thread { padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.5; }
+.thread .it { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--panel); }
+.thread .it.k0 { align-self: flex-end; max-width: 80%; font-weight: 700; }
+.thread .it p { margin: 0; }
+.thread .it ul { padding-left: 1.2em; gap: 0; }
+.thread .tool { font-family: var(--font-code); font-size: 12px; font-weight: 700; color: var(--soft); }
+.thread pre { font-size: 11px; line-height: 1.45; padding: 6px 8px; border-radius: 6px; max-height: 9em; overflow: hidden; }
+.thread pre span { display: block; white-space: pre; }
+.thread pre i { font-style: normal; color: var(--code-dim); margin-right: 8px; }
+.thread .diff div { font-family: var(--font-code); font-size: 11px; }
+.thread .diff .add { color: var(--pass); }
+.thread .diff .del { color: var(--block); }
+.thread table { font-size: 11px; width: auto; }
+.thread th, .thread td { padding: 1px 8px; }
+.thread .no { font-family: var(--font-code); font-size: 11px; color: var(--soft); }
+.thread .it.reading { outline: 3px solid var(--mark); outline-offset: 1px; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>重新載入從 0.8 秒變 0.3 秒：長對話先畫最後 80 則</h1>
+    <p class="lead">Flaude 的畫面可以並排好幾格對話，每格最多留 400 則。四格都是長對話時，重新載入要 0.8 秒才畫完。改成每格先畫最後 80 則，捲到上面才補畫，降到 0.3 秒。<code>public/view.js</code> 加了 68 行、刪了 11 行。</p>
+    <p>這篇拆三件事：只畫看得到的那一段、補上面時讓畫面停在原地、這樣做的代價要寫下來。</p>
+    <p class="soft">效能數字來自 Flaude 的設計紀錄。頁面裡的小實驗會在你的瀏覽器裡當場量，數字是你這台電腦的。</p>
+  </section>
+
+  <section>
+    <h2>問題在哪</h2>
+    <p>Flaude 每格對話保留最後 400 則。一則可能是一句話、一段 60 行的工具輸出、一個 24 行的程式區塊或一張表。全部畫出來，四格加起來是兩萬兩千多個元素。重新載入頁面時，這些元素都要做出來、排好版，四格才算畫完。</p>
+    <p>可是打開一格對話，你看的是最下面最新的那幾則。上面三百多則做出來，當下沒有人看。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次</h2>
+    <p>下面是一串 400 則的假對話，五則一輪：一句話、讀檔的 60 行輸出、跑一個指令、改一段程式、一個有清單、程式區塊和表格的回答，跟 Flaude 量的那串同樣的組成。</p>
+    <p>先用「最後 80 則」往上捲，或直接按「跳到快到頂的地方」，看上面那段補進來時，你正在讀的那則（會框起來）有沒有動。再換「全部 400 則」，比一比元素數量和時間。最後把補上面的方式換成另外三種，再試一次。</p>
+    <div class="lab">
+      <div class="ctl">
+        <b>一開始畫多少</b>
+        <div class="opts" data-group="mode" role="group" aria-label="一開始畫多少">
+          <button type="button" data-v="tail">最後 80 則，捲上去再補</button>
+          <button type="button" data-v="all">全部 400 則</button>
+        </div>
+      </div>
+      <div class="ctl" id="ctl-fix">
+        <b>補上面那段的時候</b>
+        <div class="opts" data-group="fix" role="group" aria-label="補上面那段的時候">
+          <button type="button" data-v="mark">量同一則的位置差（Flaude 的做法）</button>
+          <button type="button" data-v="height">捲動位置加上補進來的高度</button>
+          <button type="button" data-v="browser">不校正，交給瀏覽器的自動錨定</button>
+          <button type="button" data-v="none">不校正，也關掉自動錨定</button>
+        </div>
+      </div>
+      <div class="stats" aria-live="polite">
+        <div><small>畫了幾則</small><span id="s-items"></span></div>
+        <div><small>假對話裡的元素</small><span id="s-nodes"></span></div>
+        <div><small>畫完到第二個畫面（約略）</small><span id="s-time"></span></div>
+        <div><small>上次補上面時，你在讀的那則</small><span id="s-move"></span></div>
+      </div>
+      <div class="viewport" id="viewport" tabindex="0" aria-label="400 則的假對話"><div class="thread" id="thread"></div></div>
+      <div class="row"><button type="button" class="act" id="near-top">跳到快到頂的地方</button><button type="button" class="act" id="redraw">重新畫一次</button></div>
+      <p class="soft" id="anchor-note"></p>
+    </div>
+    <p class="soft">時間每台電腦不一樣，元素數量每台都一樣。這串假對話只有一格，但每則做得比較重，一格就有兩萬多個元素，跟 Flaude 四格加起來差不多。要比的是前後差多少，不是絕對值。</p>
+  </section>
+
+  <section>
+    <h2>一、只畫看得到的那一段</h2>
+    <p>做法很直接：一開始只畫最後 80 則，其他的放在陣列裡，不進頁面。捲到離頂端不到一個畫面高，再從陣列裡拿 80 則補在上面。</p>
+    <pre><code><span class="dim">// public/view.js，簡化過：略過了兩件事。還在排隊、沒輪到的句子，不管多前面都先畫出來；</span>
+<span class="dim">// 捲上去讀的時候整串重畫，從原本畫到的那一則開始（第三節）。</span>
+const SHOWN = 80;
+const STEP = 80;
+const firstShown = (total, shown) =&gt; Math.max(0, total - shown);
+const moreFrom = (left, step) =&gt; Math.max(0, left - step);
+
+function drawAll(items, now) {
+  const from = firstShown(items.length, SHOWN);
+  <span class="hl">older = items.slice(0, from);</span>               <span class="dim">// 還沒畫的，先放陣列，不進頁面</span>
+  items.slice(from).forEach((item) =&gt; container.appendChild(render(item, now).node));
+  fill();
+}
+
+<span class="dim">// 一段太短、填不滿兩個畫面就捲不上去：先多畫一段</span>
+function fill() {
+  while (older.length &amp;&amp; scroller.scrollHeight &lt; scroller.clientHeight * 2) more();
+}</code></pre>
+    <p>有兩個細節要顧：</p>
+    <ul>
+      <li><b>一段太短會卡住。</b>80 則都是一兩行的短句時，可能連一個畫面都填不滿，捲不動，就永遠等不到「捲到上面」。所以畫完先量，不到兩個畫面高就再補一段。</li>
+      <li><b>還沒畫的也可能更新。</b>一則還在陣列裡的工具輸出跑完了，就更新陣列裡那一份，捲到時畫的是最新的樣子：<code>if (older.some((one) =&gt; one.id === item.id)) { older = older.map(...); return; }</code></li>
+    </ul>
+    <p>80 這個數字有測試守著：<code>SHOWN</code> 要在 60 到 120 之間，測試的理由寫的是「不用捲就看得到十幾輪」。</p>
+  </section>
+
+  <section>
+    <h2>二、補上面時，量同一則的位置差</h2>
+    <p>在上面插進 80 則，下面每一則都被往下推。瀏覽器不幫忙、程式也不調的話，你正在讀的那則會突然被推出畫面，換成剛補進來的舊內容。所以插完要把捲動位置往下調，調多少有兩種算法：</p>
+    <ul>
+      <li><b>加上補進來的高度：</b>插之前記 <code>scrollHeight</code>，插完把差額加到 <code>scrollTop</code>。</li>
+      <li><b>量同一則的位置差：</b>插之前記住一則的位置，插完再量一次，差多少調多少。</li>
+    </ul>
+    <p>第一種在我的 Chrome 實驗裡錯了。Chrome 和 Firefox 有自動捲動錨定（CSS 的 <code>overflow-anchor</code>，預設開著）：上面的內容變高時，瀏覽器自己會把捲動位置往下調，讓看得到的那則留在原地。你再加一次高度，就調了兩次，你在讀的那則整段飛走。瀏覽器沒有錨定、或錨定被關掉的時候，第一種才是對的。</p>
+    <p>第二種兩邊都對。瀏覽器調過了，量到的差是 0，不用再動；沒調，量到的差就是要補的量。Flaude 的寫法，註解也講了為什麼：</p>
+    <pre><code>scroller.addEventListener('scroll', () =&gt; {
+  if (!older.length || !nearTop(scroller.scrollTop, scroller.clientHeight)) return;
+  <span class="dim">// 量一則，不是加上補進來的高度：瀏覽器自己的捲動錨定可能已經把畫面移過了</span>
+  const mark = container.firstElementChild;
+  const at = () =&gt; (mark ? mark.getBoundingClientRect().top : 0);
+  const was = at();
+  more();
+  <span class="hl">scroller.scrollTop += at() - was;</span>
+}, { passive: true });</code></pre>
+    <p>上面的小實驗四種都能試。「交給瀏覽器」看的是錨定自己做得到多少；「也關掉自動錨定」看的是沒有任何人調的時候會跳多遠。實驗下面那行字會告訴你，你的瀏覽器支不支援錨定。</p>
+    <p>既然這個實驗裡 Chrome 自己就調好了，為什麼還要量？因為不是每個瀏覽器都有錨定，Flaude 的註解也只敢說「可能已經移過」。量同一則的位置，不管瀏覽器做了什麼都對。</p>
+    <p>這個「不管」後來真的派上用場。同一天下午，Flaude 加了 <code>public/follow.js</code>：回答在串流、你在上面讀的時候，它自己把你在讀的那一列留在原地。樣式表同時替對話的捲動框加上 <code>overflow-anchor: none</code>，把瀏覽器的錨定關掉，註解寫的理由就是上面那件事：程式自己已經留住那一列，瀏覽器的錨定會再移一次。補上面那段的程式一行都不用改，因為它量的是位置差，錨定開著關著都對。</p>
+  </section>
+
+  <section>
+    <h2>三、少畫的那一段，是要付代價的</h2>
+    <p>這個改動把代價寫在設計紀錄裡，沒有藏起來：</p>
+    <ul>
+      <li><b>瀏覽器的 Ctrl+F 找不到還沒畫的那幾則。</b>它們根本不在頁面裡。</li>
+      <li><b>直接拉到最上面變慢一點。</b>全部畫好的時候是 20 ms，現在要一段一段補，每段 80 則花 27 到 43 ms。</li>
+      <li><b>多了一個狀態要顧：畫到哪裡了。</b>隔天新做的手機頁，從第一版就踩到了：回答每收到一段字，就把畫面上的對話整個重建一次，又從最後 80 則開始畫，你捲上去在讀的那段直接從眼前消失。12 月 21 日修好，commit 說明寫著確認過舊程式會失敗。修正有兩半，一半讓重畫從原本畫到的那一則開始：</li>
+    </ul>
+    <pre><code><span class="dim">// 重畫一串正在往上讀的對話：捲上去看過的那幾段留著</span>
+function keptFrom(items, topId, shown) {
+  const first = items.findIndex((item) =&gt; item.id === topId);
+  const last = firstShown(items.length, shown);
+  <span class="hl">return first &lt; 0 ? last : Math.min(first, last);</span>
+}</code></pre>
+    <p>另一半就是第二節那一招：重畫前記下螢幕頂端那一則和它的位置，重畫完再量一次，差多少補多少（<code>public/phonethread.js</code> 的 <code>placeRead</code> 和 <code>backTo</code>；現在的版本會記下從頂端起的好幾則，重畫後找第一則還在的來對）。五分多鐘後的下一個 commit 又把串流改成只重畫字進來的那一則，不再整串重畫。</p>
+    <p>只畫一段，等於多了「畫到第幾則」這個狀態。之後任何整串重畫的地方，都要記得把它帶著走。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>設計紀錄裡的量法：在 Chrome 開四格，每格放一串剛好 400 則的假對話（80 輪，每輪一句話、讀檔的 60 行輸出、一個指令、一次修改、一個有清單、24 行程式區塊和表格的回答，共 609 KB），用一個假的 claude 串流回答，不連真的模型。</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>量什麼</th><th>全部畫</th><th>先畫最後 80 則</th></tr></thead>
+        <tbody>
+          <tr><td>頁面重新載入，到四格都畫完</td><td class="mono"><span class="block">773–828 ms</span></td><td class="mono"><span class="pass">291–313 ms</span></td></tr>
+          <tr><td>打開一格，從請求到畫出來</td><td class="mono">267–348 ms<br>其中一個任務 195–241 ms</td><td class="mono">83–100 ms<br>其中一個任務 51–56 ms</td></tr>
+          <tr><td>頁面裡的元素</td><td class="mono">22 598</td><td class="mono">5 702</td></tr>
+          <tr><td>回答串流時按一個鍵，到下一個畫面</td><td class="mono">中位數 9 ms，最多 18 ms</td><td class="mono">一樣</td></tr>
+          <tr><td>串流、往上滾的時候</td><td class="mono">每秒 60 張，沒有超過 33 ms 的</td><td class="mono">一樣；補一段最多多花一張</td></tr>
+          <tr><td>直接拉到最上面</td><td class="mono">20 ms</td><td class="mono">每段 27–43 ms</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>JS 記憶體兩邊都在 9 到 74 MB 之間跳，跟著垃圾回收走，看不出這個改動的差別，紀錄也照實寫了。紀錄沒寫是哪台電腦、每項跑了幾次，表裡的範圍是紀錄原本的寫法。</p>
+    <p>範圍的邊界有單元測試守著（<code>test/longthread.test.js</code>，我跑的時候 2 過 0 失敗）：</p>
+    <pre><code>assert.equal(firstShown(30, SHOWN), 0, 'a short conversation is drawn whole');
+assert.equal(firstShown(400, SHOWN), 400 - SHOWN);
+assert.equal(moreFrom(10, STEP), 0, 'the last stretch is what is left');
+assert.equal(nearTop(200, 800), true, 'within a screen of the top');
+assert.equal(keptFrom(items, 'i160', SHOWN), 160, 'two stretches up: still two stretches up');</code></pre>
+    <p>上面那個小實驗的元素數量和時間，是你的瀏覽器當場量的。捲動那一格，我在 Chrome 158（無頭模式）裡跑過四種做法：按「跳到快到頂的地方」，記下補之前你在讀的那則在哪裡，過幾個畫面再量一次。寬 1280，每格跑兩次，兩次一樣：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>補上面那段的時候</th><th>錨定開著（Chrome 預設）</th><th>錨定關掉</th></tr></thead>
+        <tbody>
+          <tr><td>量同一則的位置差（Flaude）</td><td class="mono"><span class="pass">0 px</span></td><td class="mono"><span class="pass">0 px</span></td></tr>
+          <tr><td>捲動位置加上補進來的高度</td><td class="mono"><span class="block">往上 11 773 px</span></td><td class="mono"><span class="pass">0 px</span></td></tr>
+          <tr><td>不校正</td><td class="mono"><span class="pass">0 px</span></td><td class="mono"><span class="block">往下 12 461 px</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>補進來的 80 則高 12 461 px。「加上高度」那格少一點，是因為畫面已經被推到最底，捲不下去了。寬 390 時兩個數字是 12 085 和 12 773 px，0 的格子一樣是 0。</p>
+  </section>
+
+  <section>
+    <h2>為什麼不做完整的虛擬清單</h2>
+    <p>設計紀錄沒有討論這個選項，下面是我從那張表讀出來的。</p>
+    <p>完整的虛擬清單只留看得到的那幾則，捲走的就拆掉，元素數量一直很少。但這裡每則高度差很多（一句話、60 行輸出、展開的工具結果），它得先估高度、畫出來再量、再修正捲動位置；還要處理拆掉又裝回來時，展開的狀態、選取的文字怎麼辦。</p>
+    <p>再看表：全部畫的時候，串流和往上滾本來就順，每秒 60 張。慢的只有打開那一下。所以只要讓打開那一下少畫一點，先畫最後一段就夠了，用不到整套虛擬清單。</p>
+    <p>記一句話就好：<b>先量出慢在哪一下，只修那一下；少做的部分要寫下代價，補畫時量一個元素的位置，不要相信自己算的高度。</b></p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var TOTAL = 400, SHOWN = 80, STEP = 80;
+  var state = { mode: 'tail', fix: 'mark' };
+  var viewport = document.getElementById('viewport');
+  var thread = document.getElementById('thread');
+  var fixCtl = document.getElementById('ctl-fix');
+  var older = [];
+  var drawMs = null;
+  var drawSeq = 0;
+  var lastMove = null;
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  // One item of a made-up conversation, five kinds in turn, as the one the record measured.
+  function item(i) {
+    var round = Math.floor(i / 5) + 1;
+    var kind = i % 5;
+    var box = el('div', 'it k' + kind);
+    box.appendChild(el('div', 'no', '#' + (i + 1)));
+    if (kind === 0) {
+      box.appendChild(el('p', '', '第 ' + round + ' 輪：結帳頁的運費改成滿千免運'));
+    } else if (kind === 1) {
+      box.appendChild(el('div', 'tool', 'Read  cart.js'));
+      var out = el('pre');
+      for (var l = 1; l <= 60; l++) {
+        var line = el('span');
+        line.appendChild(el('i', '', String(l)));
+        line.appendChild(el('b', '', 'const part' + l + ' = total * rate;'));
+        out.appendChild(line);
+      }
+      box.appendChild(out);
+    } else if (kind === 2) {
+      box.appendChild(el('div', 'tool', 'Bash  npm test'));
+      box.appendChild(el('pre', '', 'ok 12 cart\nok 13 shipping\n# pass 13'));
+    } else if (kind === 3) {
+      box.appendChild(el('div', 'tool', 'Edit  cart.js'));
+      var diff = el('div', 'diff');
+      for (var d = 0; d < 6; d++) {
+        var row = el('div', d % 2 ? 'add' : 'del');
+        row.appendChild(el('span', '', d % 2 ? '+ ' : '- '));
+        row.appendChild(el('span', '', d % 2 ? 'if (total >= 1000) fee = 0;' : 'fee = 60;'));
+        diff.appendChild(row);
+      }
+      box.appendChild(diff);
+    } else {
+      box.appendChild(el('p', '', '改好了，第 ' + round + ' 輪的重點：'));
+      var list = el('ul');
+      for (var u = 1; u <= 3; u++) list.appendChild(el('li', '', '第 ' + u + ' 點'));
+      box.appendChild(list);
+      var code = el('pre');
+      for (var c = 1; c <= 24; c++) code.appendChild(el('span', '', 'line ' + c));
+      box.appendChild(code);
+      var table = el('table');
+      for (var r = 0; r < 4; r++) {
+        var tr = el('tr');
+        for (var k = 0; k < 3; k++) tr.appendChild(el(r ? 'td' : 'th', '', r ? String(r * 100 + k) : '欄 ' + (k + 1)));
+        table.appendChild(tr);
+      }
+      box.appendChild(table);
+    }
+    return box;
+  }
+
+  function more() {
+    if (!older.length) return;
+    var from = Math.max(0, older.length - STEP);
+    var stretch = older.slice(from);
+    older = older.slice(0, from);
+    var block = document.createDocumentFragment();
+    stretch.forEach(function (i) { block.appendChild(item(i)); });
+    thread.insertBefore(block, thread.firstChild);
+  }
+
+  function fill() {
+    while (older.length && viewport.scrollHeight < viewport.clientHeight * 2) more();
+  }
+
+  function draw() {
+    var started = performance.now();
+    var seq = ++drawSeq;
+    thread.textContent = '';
+    var from = state.mode === 'tail' ? Math.max(0, TOTAL - SHOWN) : 0;
+    older = [];
+    for (var i = 0; i < from; i++) older.push(i);
+    var block = document.createDocumentFragment();
+    for (var j = from; j < TOTAL; j++) block.appendChild(item(j));
+    thread.appendChild(block);
+    fill();
+    viewport.scrollTop = viewport.scrollHeight;
+    lastMove = null;
+    drawMs = null;
+    show();
+    // Until the second frame after the drawing: near enough to "on the screen", and only for the latest drawing.
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        if (seq !== drawSeq) return;
+        drawMs = Math.round(performance.now() - started);
+        show();
+      });
+    });
+  }
+
+  // The item at the top edge of the view: the one being read.
+  function reading() {
+    var top = viewport.getBoundingClientRect().top;
+    var kids = thread.children;
+    for (var i = 0; i < kids.length; i++) {
+      if (kids[i].getBoundingClientRect().bottom > top + 1) return kids[i];
+    }
+    return null;
+  }
+  function offsetOf(node) { return node.getBoundingClientRect().top - viewport.getBoundingClientRect().top; }
+
+  viewport.addEventListener('scroll', function () {
+    if (state.mode !== 'tail' || !older.length || viewport.scrollTop >= viewport.clientHeight) return;
+    var read = reading();
+    var before = read ? offsetOf(read) : 0;
+    var marked = thread.querySelector('.reading');
+    if (marked) marked.classList.remove('reading');
+    if (read) read.classList.add('reading');
+    if (state.fix === 'mark') {
+      var mark = thread.firstElementChild;
+      var at = function () { return mark ? mark.getBoundingClientRect().top : 0; };
+      var was = at();
+      more();
+      viewport.scrollTop += at() - was;
+    } else if (state.fix === 'height') {
+      var tall = viewport.scrollHeight;
+      more();
+      viewport.scrollTop += viewport.scrollHeight - tall;
+    } else {
+      more();
+    }
+    lastMove = read ? Math.round(offsetOf(read) - before) : 0;
+    show();
+  }, { passive: true });
+
+  function show() {
+    document.getElementById('s-items').textContent = (TOTAL - older.length) + ' / ' + TOTAL;
+    document.getElementById('s-nodes').textContent = thread.getElementsByTagName('*').length.toLocaleString('en-US');
+    document.getElementById('s-time').textContent = drawMs === null ? '量測中' : drawMs + ' ms';
+    var move = document.getElementById('s-move');
+    if (state.mode !== 'tail') { move.textContent = '全部畫了，不用補'; move.className = ''; }
+    else if (lastMove === null) { move.textContent = '還沒捲上去'; move.className = ''; }
+    else if (Math.abs(lastMove) <= 2) { move.textContent = '沒動'; move.className = 'still'; }
+    else { move.textContent = (lastMove > 0 ? '往下跳了 ' : '往上跳了 ') + Math.abs(lastMove).toLocaleString('en-US') + ' px'; move.className = 'jump'; }
+    var off = state.mode !== 'tail';
+    fixCtl.setAttribute('aria-disabled', String(off));
+    fixCtl.querySelectorAll('button').forEach(function (button) { button.disabled = off; });
+    viewport.style.overflowAnchor = state.fix === 'none' ? 'none' : '';
+    var note = '你的瀏覽器' + (anchors ? '支援' : '不支援') + '自動捲動錨定（overflow-anchor）';
+    if (anchors && !off && state.fix === 'none') note += '，上面這一格現在把它關掉了';
+    document.getElementById('anchor-note').textContent = note + '。';
+    document.querySelectorAll('.opts').forEach(function (group) {
+      group.querySelectorAll('button').forEach(function (button) {
+        button.setAttribute('aria-pressed', String(state[group.dataset.group] === button.dataset.v));
+      });
+    });
+  }
+
+  var anchors = window.CSS && CSS.supports && CSS.supports('overflow-anchor', 'auto');
+
+  // Any choice starts over from the last stretch, so every way of adding the stretch above is tried from the same place.
+  document.querySelectorAll('.opts button').forEach(function (button) {
+    button.addEventListener('click', function () {
+      state[button.parentNode.dataset.group] = button.dataset.v;
+      draw();
+    });
+  });
+  document.getElementById('redraw').addEventListener('click', draw);
+  // Straight to just inside a screen of the top, where the next stretch is drawn; a pixel off when already there, so it scrolls.
+  document.getElementById('near-top').addEventListener('click', function () {
+    var target = Math.max(0, viewport.clientHeight - 60);
+    viewport.scrollTop = Math.abs(viewport.scrollTop - target) < 1 ? Math.max(0, target - 1) : target;
+  });
+  draw();
+})();
+</script>
+</body>
+</html>
