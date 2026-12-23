@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>「問不到」不是「沒有」：三個讓系統停擺的判斷</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.ctl[aria-disabled="true"] { opacity: 0.4; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .act { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:disabled { cursor: default; }
+.opts button:focus-visible, .act:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stats div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); min-width: 0; }
+.stats small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.stats span { font-family: var(--font-code); font-size: 15px; font-weight: 700; }
+.stats .jump { color: var(--block); }
+.stats .still { color: var(--pass); }
+@media (max-width: 620px) { .stats { grid-template-columns: 1fr 1fr; } }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+/* 這幾頁共用的小零件 */
+.stats.three { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 620px) { .stats.three { grid-template-columns: 1fr; } }
+input[type="range"] { width: 100%; accent-color: var(--ink); }
+input[type="text"] { font-family: var(--font-code); font-size: 14px; width: 100%; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.bad { color: var(--block); font-weight: 700; }
+.good { color: var(--pass); font-weight: 700; }
+.steps { display: grid; grid-template-columns: 88px repeat(8, minmax(62px, 1fr)); gap: 6px; font-size: 13px; line-height: 1.4; min-width: 640px; }
+.steps > * { min-width: 0; text-align: center; border-radius: 8px; padding: 6px 4px; }
+.steps .h { text-align: left; font-weight: 700; padding-left: 0; }
+.steps .t { font-family: var(--font-code); color: var(--soft); font-size: 12px; }
+.steps button { font: inherit; font-weight: 700; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; }
+.steps button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.steps .r { border: 1px solid var(--line); background: var(--panel); font-weight: 700; }
+.steps .r small { display: block; font-weight: 400; color: var(--soft); font-size: 11px; }
+.steps .yes { color: var(--pass); } .steps .no { color: var(--block); }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>「問不到」不是「沒有」：三個讓系統停擺的判斷</h1>
+    <p class="lead">我的部署平台 CloudPipe 在大約兩個星期內修了三個 bug。整個平台不能部署、排程全部不跑、353 個工具一次消失。看起來沒有關係，錯的是同一種地方：問不到答案的時候，程式自己填了一個答案，然後一直相信它。</p>
+    <p>這篇拆三件事：這次怎麼做和以後記住什麼是兩件事、東西存在不等於它活著、空的結果不能蓋掉好的結果。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次</h2>
+    <p>平台啟動時和動手前，都會先問 PM2（負責啟動和管理程序的工具）：「你管的程序裡有我嗎？」沒有，表示連到了錯的那一個 PM2，就不准動手，免得改壞東西。這個檢查是對的。問題是，平台剛重啟時 PM2 可能很忙，第一次問就沒回應。</p>
+    <p>第 0 秒是平台啟動時自己先問一次，之後每 20 秒部署一次。點「PM2」那一列可以換它的回答，看新舊兩版放不放行。</p>
+    <div class="lab">
+      <div class="ctl"><b>情況</b><div class="opts" id="presets" role="group" aria-label="情況">
+        <button type="button" data-p="busy">剛重啟，第一次沒回應</button>
+        <button type="button" data-p="wrong">真的連錯了</button>
+        <button type="button" data-p="fixed">先連錯，後來修好</button>
+      </div></div>
+      <div class="tablewrap"><div class="steps" id="grid"></div></div>
+      <p id="say" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section>
+    <h2>一、這次怎麼做，和以後記住什麼，是兩件事</h2>
+    <p>舊版把問的結果記下來，之後就不再問。這對「認得」沒問題。但沒回應也被記成了「不認得」：</p>
+    <pre><code><span class="dim">// 舊版，節錄</span>
+if (daemonSane !== null) return daemonSane;      <span class="dim">// 有答案就不再問</span>
+try {
+  const procs = await list({ force: true });
+  daemonSane = procs.some(p =&gt; p.pid === process.pid);
+} catch {
+  <span class="hl">daemonSane = false;</span>                            <span class="dim">// 沒回應，當成不認得，而且記住了</span>
+}</code></pre>
+    <p>重啟後第一次剛好撞上 PM2 在忙，整個平台就不能部署了，要到平台下次重啟才會再問一次。</p>
+    <p>修好的版本把三種結果分開：</p>
+    <pre><code><span class="dim">// src/core/pm2-api.js，節錄</span>
+if (daemonSane === true) return true;                       <span class="dim">// 認得：一直信</span>
+<span class="dim">// 不認得：信 60 秒</span>
+if (daemonSane === false &amp;&amp; Date.now() - daemonSaneCheckedAt &lt; DAEMON_RECHECK_MS) return false;
+try {
+  const procs = await list({ force: true });
+  daemonSane = procs.some(p =&gt; p.pid === process.pid);
+  daemonSaneCheckedAt = Date.now();
+} catch {
+  daemonSaneCheckedAt = Date.now();
+  <span class="hl">return false;</span>                                             <span class="dim">// 沒回應：這次擋下，但不記成答案</span>
+}</code></pre>
+    <p>注意沒回應的時候，<b>這次還是擋下來</b>。不確定就先不動手，這個選擇跟以前一樣。改掉的只是記憶：這次擋，不等於以後都擋。</p>
+    <p>有一個例外：之前真的問到過「不認得」，60 秒後重問又沒回應，就沿用「不認得」再等 60 秒。沒有新答案的時候，留著上一個真的答案。</p>
+  </section>
+
+  <section>
+    <h2>二、東西在，不等於它活著</h2>
+    <p>平台可以在好幾台機器上跑。多台的時候，大家透過 Redis 選一台當隊長，只有隊長跑排程，免得同一件事做兩次。只有一台時沒有 Redis，就自己跑。</p>
+    <p>程式怎麼知道有沒有 Redis？它看連線物件在不在：</p>
+    <pre><code>hasRedis = !!require('./redis').getSharedClient();   <span class="dim">// 舊版</span></code></pre>
+    <p>設定檔裡寫了 Redis 的位址，但 Redis 沒在跑。連線物件照樣做得出來，重連幾次放棄了，物件還是在，而一個物件永遠是真的。於是平台以為有好幾台機器，去選隊長，選舉要靠 Redis，永遠選不上，就一直待命。排程全部不跑，聊天機器人也不收指令。<b>排程那邊沒有報錯，只說隊長是別台。</b>程式註解寫，那台 Redis 至少從 9 月就停了，11 月 6 日才找到原因。</p>
+    <p>拖這麼久，註解也寫了一個理由：機器人的通知照發，只是不收指令，所以沒人發現。</p>
+    <p>改法是真的問一聲，三秒內有回才算活著：</p>
+    <pre><code><span class="dim">// src/core/redis.js，節錄</span>
+return await Promise.race([
+  <span class="hl">c.ping().then(() =&gt; true),</span>
+  new Promise((resolve) =&gt; setTimeout(() =&gt; resolve(false), timeoutMs)),
+]);</code></pre>
+    <p>這裡沒有「先擋著」可以選，一定要挑一邊：當單機跑，或當多機待命。兩邊錯了代價不同。當成單機錯了，可能有兩台做同一件事；當成多機錯了，什麼都不會做，也沒人知道。目前的設定是單機，所以選單機，而且會在紀錄裡寫一行「有設定 Redis 但連不上」。</p>
+    <p>這個改法還留著一點老問題：<b>它只在啟動時問一次。</b>那三秒剛好連不上，就當單機跑到下次重啟。單機沒有影響；哪天真的有兩台，這裡要再改。</p>
+  </section>
+
+  <section>
+    <h2>三、空的結果，不能蓋掉好的結果</h2>
+    <p>平台把所有專案能呼叫的功能整理成一張表，可以隨時要它重新整理。有一次連續整理了幾次，撞到登入次數限制，連專案清單都拿不到。負責整理的那段程式把錯誤吞掉，回了一個空清單。外面看到「成功，一共 0 個」，就把 353 個工具的表換成空的。之後每一次呼叫都是「找不到這個工具」。11 月 7 日修好。</p>
+    <div class="lab">
+      <div class="ctl"><b>重新整理，拿到的是</b><div class="opts" id="refresh" role="group" aria-label="重新整理拿到的結果">
+        <button type="button" data-n="353">353 個</button><button type="button" data-n="350">350 個</button><button type="button" data-n="0">問不到，回了空清單</button>
+      </div></div>
+      <div class="stats" style="grid-template-columns: 1fr 1fr" aria-live="polite">
+        <div><small>舊版手上的表</small><span id="c-old"></span></div>
+        <div><small>新版手上的表</small><span id="c-new"></span></div>
+      </div>
+      <p class="soft" id="c-say"></p>
+    </div>
+    <pre><code><span class="dim">// src/core/gateway.js，節錄</span>
+const tools = await discovery.discoverAll();
+<span class="hl">if (tools.length === 0 &amp;&amp; toolCache.size &gt; 0) {</span>
+  console.error(`[gateway] Refresh found 0 tools — keeping previous ${toolCache.size}`);
+  return;
+}</code></pre>
+    <p>有 353 個工具的平台，不會在下一秒真的變成 0 個。這種時候舊的表比空的表可信。同一個 commit 也修了源頭：整理時改用服務自己的金鑰，不再每次用密碼登入，就不會撞到限制。</p>
+    <p>它擋的只有全空。拿到一半的時候，例如 353 變 200，照樣會換掉。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>三個修正都沒有附測試，所以我寫這篇時把修正前後的程式從版本紀錄拿出來，各跑一次：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>給它什麼</th><th>修正前</th><th>修正後</th></tr></thead>
+      <tbody>
+        <tr><td>PM2 第一次出錯，之後都正常；連續操作四次</td><td><span class="block">四次都擋</span>，只問過 1 次</td><td>第一次擋，<span class="pass">後三次放行</span>，問過 2 次</td></tr>
+        <tr><td>Redis 指到沒人在聽的 port</td><td>物件存在，<span class="block">判定有 Redis</span></td><td>等約 3 秒，<span class="pass">判定沒有</span></td></tr>
+        <tr><td>手上 353 個工具，重新整理拿到 0 個</td><td id="v-old"><span class="block">剩 0 個</span></td><td id="v-new"><span class="pass">還是 353 個</span></td></tr>
+      </tbody></table></div>
+    <p>要找自己的程式有沒有這種問題，搜這三個樣子：</p>
+    <ul>
+      <li><code>catch</code> 裡面寫了 <code>= false</code> 或 <code>return []</code>。</li>
+      <li>用 <code>!!client</code> 決定走哪一條路。</li>
+      <li>拿到新結果就整個換掉，沒有先看它是不是空的。</li>
+    </ul>
+    <p>記一句話就好：<b>答案有三種，有、沒有、問不到。問不到可以決定這次怎麼做，不能當成答案記下來。</b></p>
+  </section>
+</main>
+<script>
+(function () {
+  var N = 8, STEP = 20, RECHECK = 60;
+  var NAMES = { yes: '認得', no: '不認得', none: '沒回應' }, NEXT = { yes: 'no', no: 'none', none: 'yes' };
+  var PRESETS = {
+    busy: ['none', 'yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'yes'],
+    wrong: ['no', 'no', 'no', 'no', 'no', 'no', 'no', 'no'],
+    fixed: ['no', 'no', 'yes', 'yes', 'yes', 'yes', 'yes', 'yes']
+  };
+  var answers = PRESETS.busy.slice();
+  // Same decisions as the two versions of assertDaemonSane; every row is [let through, did it ask].
+  function oldRun(list) {
+    var sane = null;
+    return list.map(function (a) {
+      if (sane !== null) return [sane, false];
+      sane = a === 'yes';
+      return [sane, true];
+    });
+  }
+  function newRun(list) {
+    var sane = null, at = 0;
+    return list.map(function (a, i) {
+      var now = i * STEP;
+      if (sane === true) return [true, false];
+      if (sane === false && now - at < RECHECK) return [false, false];
+      at = now;
+      if (a === 'none') return [false, true];
+      sane = a === 'yes';
+      return [sane, true];
+    });
+  }
+  var grid = document.getElementById('grid');
+  function cell(cls, text, small) {
+    var d = document.createElement('div'); d.className = cls; d.textContent = text;
+    if (small) { var s = document.createElement('small'); s.textContent = small; d.appendChild(s); }
+    grid.appendChild(d); return d;
+  }
+  function draw(focus) {
+    var o = oldRun(answers), n = newRun(answers);
+    grid.textContent = '';
+    cell('h', '時間');
+    for (var i = 0; i < N; i++) cell('t', i * STEP + ' 秒');
+    cell('h', 'PM2');
+    answers.forEach(function (a, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = NAMES[a];
+      b.setAttribute('aria-label', i * STEP + ' 秒時 PM2 的回答：' + NAMES[a] + '，點一下換');
+      b.addEventListener('click', function () { answers = answers.map(function (x, j) { return j === i ? NEXT[x] : x; }); draw(i); });
+      grid.appendChild(b);
+      if (focus === i) b.focus();
+    });
+    [['舊版', o], ['新版', n]].forEach(function (row) {
+      cell('h', row[0]);
+      row[1].forEach(function (r) { cell('r ' + (r[0] ? 'yes' : 'no'), r[0] ? '放行' : '擋下', r[1] ? '有問' : '用記的'); });
+    });
+    var count = function (rows) { return rows.filter(function (r, i) { return !r[0] && answers[i] === 'yes'; }).length; };
+    var slipped = n.some(function (r, i) { return r[0] && answers[i] === 'no'; });
+    document.getElementById('say').textContent = 'PM2 其實認得、卻被擋下的次數：舊版 ' + count(o) + ' 次，新版 ' + count(n) + ' 次。' + (slipped ? '另外，認得一次之後兩版都不會再問，後來變成不認得也照樣放行。' : '');
+    document.querySelectorAll('[data-p]').forEach(function (b) { b.setAttribute('aria-pressed', String(PRESETS[b.dataset.p].join() === answers.join())); });
+  }
+  document.querySelectorAll('[data-p]').forEach(function (b) { b.addEventListener('click', function () { answers = PRESETS[b.dataset.p].slice(); draw(); }); });
+  draw();
+
+  var oldN = 353, newN = 353;
+  function table(msg) {
+    document.getElementById('c-old').textContent = oldN + ' 個'; document.getElementById('c-new').textContent = newN + ' 個';
+    document.getElementById('c-old').className = oldN ? '' : 'jump'; document.getElementById('c-say').textContent = msg;
+  }
+  document.querySelectorAll('[data-n]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var got = Number(b.dataset.n);
+      oldN = got;
+      if (got === 0 && newN > 0) return table('舊版換成空的，每次呼叫都找不到工具。新版留著原本的 ' + newN + ' 個，等下次整理。');
+      newN = got; table('兩版都換成新的 ' + got + ' 個。');
+    });
+  });
+  table('兩版手上都是 353 個。按「問不到」看看。');
+})();
+</script>
+</body>
+</html>
