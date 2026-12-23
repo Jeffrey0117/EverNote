@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>安裝檔瘦 18 MB：一個布林值決定了載哪個檔</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6; --ink: #14110e; --soft: #5d5348; --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5); --code-bg: #14110e; --code-fg: #efe4d6; --code-dim: #a3978a;
+  --pass: #1f6b3a; --block: #a32a1c; --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre mark { background: var(--mark); color: #14110e; border-radius: 3px; padding: 0 2px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button { font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.flow { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.flow li { display: grid; grid-template-columns: 5.5em 1fr; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 15px; line-height: 1.6; }
+.flow li b { font-weight: 900; }
+.flow li.stop { border-color: var(--block); }
+@media (max-width: 480px) { .flow li { grid-template-columns: 1fr; gap: 0; } }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); }
+
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar { display: grid; grid-template-columns: 9em 1fr; gap: 12px; align-items: center; font-size: 14px; }
+.bar span { display: block; height: 26px; background: var(--ink); border-radius: 6px; color: var(--paper); font-family: var(--font-code); font-size: 12.5px; line-height: 26px; padding-left: 8px; white-space: nowrap; overflow: hidden; }
+@media (max-width: 480px) { .bar { grid-template-columns: 1fr; gap: 2px; } }
+
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>安裝檔瘦 18 MB：一個布林值決定了載哪個檔</h1>
+    <p class="lead">DuckShot 的安裝檔從 146.6 MB 降到 128.1 MB。改的地方加起來不到 30 行，全在打包設定裡。真正花時間的是搞清楚：哪些檔案程式真的會載入，哪些只是躺在裡面。</p>
+    <p class="soft">拆三個觀念：一個 <code>true</code> 跟數字比，讓整套 OCR 核心的選法跟名字對不上；排除規則要有測試盯著；差量更新的壓縮方式，沒人用就白白多 11 MB。</p>
+    <div class="bars" aria-label="安裝檔大小">
+      <div class="bar"><b>原本</b><span style="width:100%">146,581,157 bytes</span></div>
+      <div class="bar"><b>只留會載入的</b><span style="width:95.1%">139,463,759 bytes</span></div>
+      <div class="bar"><b>改成 solid 壓縮</b><span style="width:87.4%">128,083,279 bytes</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>先玩一次：Tesseract 到底載哪個核心</h2>
+    <p>DuckShot 用 Tesseract 做文字辨識。它的核心是 WebAssembly，一個套件裡放了好幾種版本：有沒有用 SIMD 指令、是不是只跑 LSTM 模型，排列組合出一堆檔。程式啟動時挑一個載入。</p>
+    <p>選電腦、選傳進去的值、選用哪一版打包設定，看它挑到哪個檔，那個檔有沒有在安裝檔裡。</p>
+    <div class="lab">
+      <div class="ctl"><b>電腦</b>
+        <div class="opts" data-group="cpu">
+          <button type="button" data-v="new" aria-pressed="true">新 CPU（有 SIMD）</button>
+          <button type="button" data-v="old" aria-pressed="false">老 CPU（沒有 SIMD）</button>
+        </div>
+      </div>
+      <div class="ctl"><b>傳給 getCore 的第一個參數</b>
+        <div class="opts" data-group="arg">
+          <button type="button" data-v="true" aria-pressed="true">true（tesseract.js 7 實際傳的）</button>
+          <button type="button" data-v="1" aria-pressed="false">1（假設哪天套件修好了）</button>
+        </div>
+      </div>
+      <div class="ctl"><b>打包設定</b>
+        <div class="opts" data-group="pkg">
+          <button type="button" data-v="old" aria-pressed="true">舊設定</button>
+          <button type="button" data-v="new" aria-pressed="false">新設定</button>
+        </div>
+      </div>
+      <ol class="flow" id="flow"></ol>
+      <div class="verdict" id="verdict" role="status"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>一、傳的是布林，比的是數字</h2>
+    <p>選核心的程式長這樣（tesseract.js 7.0.0，Node 端）：</p>
+<pre><code><span class="dim">// worker-script/index.js</span>
+const Core = await adapter.getCore(<mark>lstmOnly</mark>, corePath, res);
+
+<span class="dim">// worker-script/node/getCore.js（只留有 SIMD 的那段）</span>
+module.exports = async (<mark>oem</mark>, _, res) => {
+  if ([OEM.DEFAULT, OEM.LSTM_ONLY].includes(oem)) {   <span class="dim">// [3, 1]</span>
+    TesseractCore = require('tesseract.js-core/tesseract-core-relaxedsimd-lstm');
+  } else {
+    TesseractCore = require('tesseract.js-core/tesseract-core-relaxedsimd');
+  }
+};</code></pre>
+    <p>呼叫端傳的是 <code>lstmOnly</code>，一個 <code>true</code> 或 <code>false</code>。接收端把它當成 OEM 模式的數字，拿去跟 <code>[3, 1]</code> 比。<code>includes</code> 不會把 <code>true</code> 轉成 <code>1</code>，所以永遠是 <code>false</code>，永遠走 else。</p>
+    <p>結果：名字裡有 <code>-lstm</code> 的三個核心，在 Node 端一次都不會被載入。真的會用到的只有兩個：有 SIMD 的電腦用 <code>relaxedsimd</code>，沒有的用最基本的 <code>tesseract-core</code>。</p>
+    <p>舊設定剛好反過來猜：留下三個 lstm 核心，把最基本的那個排除掉。新電腦照樣能跑，所以一直沒人發現；換到沒有 SIMD 的老電腦，Tesseract 會找不到檔。上面的小實驗切到「老 CPU + 舊設定」就看得到。</p>
+    <p>另一批白帶的是 <code>.wasm.js</code>。那是把 wasm 用 base64 塞進 JS 的版本，給沒辦法另外讀檔的環境用。Node 端 require 的是 <code>.js</code>，它再去讀旁邊的 <code>.wasm</code>，所以每個 4 MB 多的 <code>.wasm.js</code> 都沒用。</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>tesseract.js-core 裡的檔</th><th>舊設定</th><th>新設定</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">relaxedsimd .js + .wasm</td><td>帶</td><td>帶</td></tr>
+        <tr><td class="mono">tesseract-core .js + .wasm</td><td><span class="block">排除</span>（老電腦要用）</td><td>帶</td></tr>
+        <tr><td class="mono">三個 -lstm 核心</td><td>帶（不會載入）</td><td><span class="pass">排除</span></td></tr>
+        <tr><td class="mono">所有 .wasm.js</td><td>帶 4 個（不會載入）</td><td><span class="pass">排除</span></td></tr>
+        <tr><td>合計（未壓縮）</td><td class="mono">28,787,211 bytes</td><td class="mono">7,083,276 bytes</td></tr>
+      </tbody>
+    </table></div>
+    <p class="soft">同一個 commit 也清掉別的死重：沒用到的分類模型 <code>cls_infer.onnx</code>、zlibjs、tesseract.js 給瀏覽器用的 bundle、js-clipper 的 demo、sharp 的原始碼、各套件的 <code>.test.js</code> 和型別檔。app.asar 從 47.1 MB 降到 21.0 MB。</p>
+  </section>
+
+  <section>
+    <h2>二、排除規則沒有人會檢查，除非你寫測試</h2>
+    <p>打包時要帶哪些檔，全寫在 <code>package.json</code> 的 <code>build.files</code>，一串 <code>!</code> 開頭的 glob。這串東西寫錯不會報錯：多排一個檔，打包照樣成功，壞掉的是某個人電腦上的某個功能。</p>
+    <p>所以把這串 glob 直接拿進測試，用 Node 內建的 <code>path.matchesGlob</code> 判斷：</p>
+<pre><code>const excludes = pkg.build.files
+  .filter((p) =&gt; p.startsWith("!"))
+  .map((p) =&gt; p.slice(1));
+const isExcluded = (file) =&gt;
+  excludes.some((glob) =&gt; path.posix.<mark>matchesGlob</mark>(file, glob));
+
+<span class="dim">// 會載入的核心一定要在</span>
+assert.equal(isExcluded("node_modules/tesseract.js-core/tesseract-core.wasm"), false);
+<span class="dim">// 不會載入的大檔一定不在</span>
+assert.equal(isExcluded("node_modules/tesseract.js-core/tesseract-core-lstm.wasm"), true);</code></pre>
+    <p>兩張清單：一張是執行時要用的檔（OCR 模型、onnxruntime 的 dll、sharp 的 libvips…），一張是確定用不到的大檔。以後誰加一條排除規則，掃到不該掃的，測試就紅。</p>
+    <p>還有一條測試盯的是別人的程式碼：</p>
+<pre><code>assert.match(worker,  /adapter\.getCore\(lstmOnly,/);
+assert.match(getCore, /\[OEM\.DEFAULT, OEM\.LSTM_ONLY\]\.includes\(oem\)/);</code></pre>
+    <p>第一節的結論建立在套件的一個 bug 上。哪天升級 tesseract.js，它把參數修成數字，該留的核心就變成 lstm 那幾個。這條測試在那時候紅，提醒你回來重看要留哪幾個檔。在小實驗裡切到「1」加「新設定」，就是它要擋的情況。</p>
+  </section>
+
+  <section>
+    <h2>三、差量更新的壓縮方式，沒人下載差量</h2>
+    <p>electron-builder 的 NSIS 安裝檔預設開著 <code>differentialPackage</code>。開著的時候，它會多產一個 <code>.blockmap</code>，讓更新程式只下載有變的區塊。代價是壓縮不能做成 solid，字典也被限制在 1 MB，檔案切成一塊一塊各壓各的。</p>
+    <p>DuckShot 沒裝 electron-updater，更新是 family-kit 整個下載新的 Setup exe。那個 blockmap 沒有任何東西在讀。關掉它：</p>
+<pre><code>"nsis": {
+  "include": "build/installer.nsh",
+  <mark>"differentialPackage": false</mark>
+}</code></pre>
+    <p>一行設定，139.5 MB 變 128.1 MB。測試也釘住：關著的時候，<code>node_modules</code> 裡不准有 electron-updater。哪天真的要做差量更新，兩件事得一起改。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>檢查</th><th>結果</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">[3, 1].includes(true)</td><td class="mono">false（Node 22.16 實跑）</td></tr>
+        <tr><td>安裝檔大小</td><td class="mono">146,581,157 → 139,463,759 → 128,083,279 bytes</td></tr>
+        <tr><td>app.asar</td><td class="mono">47.1 MB → 21.0 MB</td></tr>
+        <tr><td>用 7z 解開新安裝檔裡的 app-64.7z</td><td>68 個檔，421,249,600 bytes，跟 win-unpacked 一模一樣</td></tr>
+        <tr><td class="mono">node --test tests/packaging.test.js</td><td><span class="pass">8 過 0 失敗</span></td></tr>
+      </tbody>
+    </table></div>
+    <p class="soft">解壓比對是為了確認 solid 壓縮沒有少裝東西。檔案數和總位元組都對上，才算數。</p>
+  </section>
+
+  <section>
+    <h2>順手修的：更新不該動開機啟動</h2>
+    <p>NSIS 更新時會先跑一次舊版的解除安裝。原本的解除安裝會刪掉「開機啟動」的登錄值和一個記號檔。記號一不見，DuckShot 的門鈴程式以為是第一次跑，又把開機啟動打開。關掉過的人，每次更新後又被打開一次。</p>
+<pre><code>!macro customUnInstall
+  <mark>${ifNot} ${isUpdated}</mark>
+    DeleteRegValue HKCU "...\Run" "Doorbell-duckshot"
+    Delete "$LOCALAPPDATA\Dukshot\doorbell-autostart-set"
+  ${endIf}
+!macroend</code></pre>
+    <p>真的解除安裝才清。更新時不動，而且原本開著的，改指向新的安裝位置。</p>
+  </section>
+</main>
+<script>
+(() => {
+  let state = { cpu: "new", arg: "true", pkg: "old" };
+  const shipped = {
+    old: new Set(["tesseract-core-relaxedsimd", "tesseract-core-relaxedsimd-lstm", "tesseract-core-lstm", "tesseract-core-simd-lstm"]),
+    new: new Set(["tesseract-core-relaxedsimd", "tesseract-core"]),
+  };
+  const flow = document.getElementById("flow");
+  const verdict = document.getElementById("verdict");
+
+  const pickCore = (cpu, matches) => {
+    if (cpu === "new") return matches ? "tesseract-core-relaxedsimd-lstm" : "tesseract-core-relaxedsimd";
+    return matches ? "tesseract-core-lstm" : "tesseract-core";
+  };
+
+  const step = (label, text, stop) => {
+    const li = document.createElement("li");
+    if (stop) li.className = "stop";
+    const b = document.createElement("b");
+    b.textContent = label;
+    const span = document.createElement("span");
+    span.textContent = text;
+    li.append(b, span);
+    return li;
+  };
+
+  const render = () => {
+    const value = state.arg === "true" ? true : 1;
+    const matches = [3, 1].includes(value);
+    const core = pickCore(state.cpu, matches);
+    const ok = shipped[state.pkg].has(core);
+    flow.replaceChildren(
+      step("偵測", state.cpu === "new" ? "simd() 和 relaxedSimd() 都是 true" : "simd() 和 relaxedSimd() 都是 false"),
+      step("比對", `[3, 1].includes(${state.arg}) → ${matches}`),
+      step("載入", `require('tesseract.js-core/${core}')`),
+      step("安裝檔", ok ? `${core}.js 和 .wasm 都在` : `${core} 被排除了，不在安裝檔裡`, !ok),
+    );
+    verdict.className = "verdict " + (ok ? "pass" : "block");
+    verdict.replaceChildren(document.createTextNode(ok ? "OCR 正常" : "OCR 載入失敗"));
+    const note = document.createElement("small");
+    note.textContent = ok
+      ? (state.pkg === "old" ? "能跑，但安裝檔裡還躺著三個永遠不會載入的 lstm 核心。" : "只帶會用到的檔。")
+      : (state.arg === "1" ? "套件哪天修好參數，就會走到這裡。packaging 測試會在升級時先紅。" : "舊設定把最基本的核心排除了，沒有 SIMD 的電腦就壞。");
+    verdict.append(note);
+  };
+
+  document.querySelectorAll(".opts").forEach((group) => {
+    group.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      group.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      state = { ...state, [group.dataset.group]: btn.dataset.v };
+      render();
+    });
+  });
+  render();
+})();
+</script>
+</body>
+</html>
