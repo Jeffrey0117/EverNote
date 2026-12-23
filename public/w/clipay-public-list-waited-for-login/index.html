@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>不用登入就能看的清單，卻在等登入</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.ctl[aria-disabled="true"] { opacity: 0.4; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .act { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:disabled { cursor: default; }
+.opts button:focus-visible, .act:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stats div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); min-width: 0; }
+.stats small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.stats span { font-family: var(--font-code); font-size: 15px; font-weight: 700; }
+.stats .jump { color: var(--block); }
+.stats .still { color: var(--pass); }
+@media (max-width: 620px) { .stats { grid-template-columns: 1fr 1fr; } }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+/* 這幾頁共用的小零件 */
+.stats.three { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 620px) { .stats.three { grid-template-columns: 1fr; } }
+input[type="range"] { width: 100%; accent-color: var(--ink); }
+input[type="text"] { font-family: var(--font-code); font-size: 14px; width: 100%; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.bad { color: var(--block); font-weight: 700; }
+.good { color: var(--pass); font-weight: 700; }
+.lane { display: flex; flex-direction: column; gap: 4px; }
+td.mono { white-space: nowrap; }
+.lane .cap { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 700; flex-wrap: wrap; }
+.bar { display: flex; height: 38px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); }
+.bar span { height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+.legend b { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; }
+.k-list { background: var(--pass); } .k-wait { background: var(--block); } .k-script { background: var(--mark); } .k-conf { background: var(--soft); }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.steps span { font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); line-height: 1.6; }
+.steps .give { background: var(--pass); color: var(--paper); border-color: transparent; }
+.steps .over { background: var(--block); color: var(--paper); border-color: transparent; }
+.when { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } @media (max-width: 620px) { .when { grid-template-columns: 1fr; } }
+input[type="datetime-local"] { font-family: var(--font-code); font-size: 14px; width: 100%; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; background: var(--panel); min-height: 58px; }
+.card small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+<section>
+    <h1>不用登入就能看的清單，卻在等登入</h1>
+    <p class="lead">Clipay 是我做的翻譯字幕市集，首頁的合集清單誰都能看。可是第一次打開，要 2.1 秒才看到第一張卡。清單本身 12 毫秒就查好了，卻有一秒多在等一件跟它無關的事：登入元件載入。</p>
+    <p>這篇拆三件事：請求要先分「答案跟你是誰有沒有關係」、回到上一頁為什麼可以先給舊的、晚到的新資料什麼時候不能蓋上去。</p>
+    <p class="soft">2.1 秒和 12 毫秒來自這次改動的 commit 紀錄，量測條件寫在最後一節。寫這篇的時候（2026 年 12 月 23 日）這個改動還沒部署。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次：清單在排誰的隊</h2>
+    <p>拉動網路延遲，看清單什麼時候回來。再按「登入服務掛了」。</p>
+    <div class="lab">
+      <label class="ctl"><b>來回一趟 <span id="rttv"></span> 毫秒</b>
+        <input type="range" id="rtt" min="10" max="300" step="10" value="150"></label>
+      <div class="opts"><button type="button" id="dead" aria-pressed="false">登入服務掛了</button></div>
+      <div class="lane"><div class="cap"><span>舊：先等登入，再要清單</span><span id="oldms"></span></div><div class="bar" id="oldbar" role="img" aria-label="舊的時間分布"></div></div>
+      <div class="lane"><div class="cap"><span>新：直接要清單</span><span id="newms"></span></div><div class="bar" id="newbar" role="img" aria-label="新的時間分布"></div></div>
+      <div class="legend"><span><b class="k-conf"></b>問設定</span><span><b class="k-script"></b>去另一台主機抓登入程式</span><span><b class="k-wait"></b>等它準備好</span><span><b class="k-list"></b>要清單</span></div>
+      <p class="soft" id="say" aria-live="polite"></p>
+    </div>
+    <p class="soft">這是簡化的模型，從網頁程式開始執行算起。假設連到另一台主機要三趟，登入元件自己要 200 毫秒準備。它說明形狀，不是實測；實測在最後一節。</p>
+  </section>
+
+  <section>
+    <h2>一、一個方便的函式，讓每個請求都排隊</h2>
+    <p>清單和大部分的請求都走同一個 <code>api()</code>。它第一行就是等登入：</p>
+    <pre><code><span class="dim">// web/src/lib/api.ts，簡化過</span>
+export async function api(path, init = {}) {
+  <span class="hl">await sessionReady;</span>              <span class="dim">// 每個請求都等，不管需不需要</span>
+  const token = getToken();
+  const res = await fetch(path, { headers: { ...(token ? { authorization: `Bearer ${token}` } : {}) } });</code></pre>
+    <p>而「登入好了」要走四步：問自己的伺服器設定，去另一台主機抓登入程式，每 100 毫秒看一次它好了沒，好了才往下走。</p>
+    <pre><code><span class="dim">// web/src/lib/session.ts，節錄</span>
+document.head.appendChild(script);
+const started = Date.now();
+while (Date.now() - started &lt; WAIT_MS) {      <span class="dim">// WAIT_MS = 6000</span>
+  if (window.letmeuse?.ready) return window.letmeuse;
+  await new Promise((r) =&gt; setTimeout(r, 100));
+}</code></pre>
+    <p>最後那個 6000 是更大的問題。<b>登入服務掛掉的時候，不用登入的清單也要陪它等滿 6 秒才開始抓。</b>一個可有可無的東西，變成了必經之路。</p>
+    <p>改法是多一個入口 <code>open()</code>，給答案對每個人都一樣的清單用：合集、人物、店舖、徵稿這幾種清單。它不等登入，也不帶登入資訊。</p>
+    <pre><code>export const { open, peek } = createOpen((path) =&gt; fetch(path));</code></pre>
+    <p>單一合集和單一店舖的頁面沒有改過去，因為回答裡有「你買過了沒」「你關注了沒」。<b>判斷標準不是這頁要不要登入，是換一個人來問，答案會不會不一樣。</b></p>
+  </section>
+
+  <section>
+    <h2>二、先給上次的，再換成新的</h2>
+    <p>點進一個合集再按上一頁，清單明明剛看過，卻要重抓。現在每個網址的上一次回答會留著，回來時先畫出來，同時去問新的。</p>
+    <p>這種做法的麻煩在於失敗。問新的失敗了，手上那份舊的還能不能用？要看是哪一種失敗。下面這個的規則照專案裡那段程式寫，伺服器是假的。</p>
+    <div class="lab">
+      <div class="ctl"><b>下一次問，伺服器會回</b><div class="opts" role="group" aria-label="伺服器的回答">
+        <button type="button" data-srv="200" aria-pressed="true">正常</button>
+        <button type="button" data-srv="500" aria-pressed="false">500 出錯了</button>
+        <button type="button" data-srv="404" aria-pressed="false">404 沒有這個了</button></div></div>
+      <div class="row"><button type="button" class="act" id="visit">打開這一頁</button><button type="button" class="act" id="reset">重新整理（全部忘掉）</button></div>
+      <div class="when">
+        <div class="card"><small>一打開看到</small><span id="first">還沒打開過</span></div>
+        <div class="card"><small>伺服器回答之後</small><span id="after"></span></div>
+      </div>
+      <p class="soft" id="say2" aria-live="polite"></p>
+    </div>
+    <p>先按一次「打開這一頁」，再換成 500 或 404 按第二次。</p>
+    <pre><code><span class="dim">// web/src/lib/open.js，節錄</span>
+if (!res.ok) {
+  <span class="dim">// 「沒有了」也是一種回答。其他失敗不算回答，留著舊的。</span>
+  <span class="hl">if (res.status === 404) kept.delete(path);</span>
+  throw Object.assign(new Error(data.error ?? `HTTP ${res.status}`), { status: res.status });
+}</code></pre>
+    <p><b>500 是「我不知道」，404 是「沒有了」。</b>不知道的時候，舊的比一片空白好。已經沒有了還一直顯示舊的，就是騙人。</p>
+    <p>另外兩個小地方。同一個網址同時問兩次，只送一個請求。最多留 40 份，因為每搜一個不同的字就是一個新網址，不設上限會一直長。</p>
+  </section>
+
+  <section>
+    <h2>三、晚到的新資料，不能蓋掉你做的事</h2>
+    <p>先給舊的，就多了一段時間：畫面上已經有東西可以按，新的還沒到。</p>
+    <p>如果你在這段時間按了「看更多」，清單從 30 個變 60 個。接著第一頁的新資料才到，直接蓋上去，60 個又縮回 30 個，你剛要的東西不見了。所以按過「看更多」就記下來，晚到的第一頁不再蓋上去：</p>
+    <pre><code><span class="dim">// web/src/components/bundle-grid.tsx，節錄</span>
+open(path).then((r) =&gt; { <span class="hl">if (live &amp;&amp; !grown.current)</span> show(r); })
+
+async function more() {
+  <span class="hl">grown.current = true;</span></code></pre>
+    <p><code>live</code> 擋的是另一種晚到：你已經換了篩選條件，上一個條件的第一頁才回來。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>下面是 commit 裡記的量測。條件是資料的複本、無畫面的 Chrome、延遲 150 毫秒、頻寬 9 Mbps，每項跑 5 次取中間那次：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>量什麼</th><th>改之前</th><th>改之後</th></tr></thead>
+      <tbody>
+        <tr><td>第一次打開，到第一張合集卡</td><td class="mono"><span class="block">2 139 ms</span></td><td class="mono"><span class="pass">885 ms</span></td></tr>
+        <tr><td>回到首頁，到第一張合集卡</td><td class="mono">196 ms</td><td class="mono"><span class="pass">4 ms</span></td></tr>
+        <tr><td>伺服器回合集清單</td><td class="mono">12.4 ms</td><td class="mono"><span class="pass">3.4 ms</span></td></tr>
+        <tr><td>伺服器回徵稿清單</td><td class="mono">18.4 ms</td><td class="mono"><span class="pass">3.3 ms</span></td></tr>
+      </tbody></table></div>
+    <p>同一次改動也讓伺服器變快了：查詢語句準備一次就留著用，再加六個索引。但看數字就知道功勞是誰的。<b>第一次打開少了 1,254 毫秒，伺服器那邊兩個清單加起來只少 24 毫秒。</b>只看後端的話，會去優化一個本來就只要 12 毫秒的東西。</p>
+    <p>我另外把 <code>open.js</code> 的規則一條一條改壞，看測試抓不抓得到：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>改壞哪一條</th><th>6 個測試的結果</th></tr></thead>
+      <tbody>
+        <tr><td>沒改</td><td><span class="pass">全過</span></td></tr>
+        <tr><td>404 也留著舊的</td><td><span class="block">紅 1 個</span></td></tr>
+        <tr><td>任何失敗都丟掉舊的</td><td><span class="block">紅 1 個</span></td></tr>
+        <tr><td>同時問兩次就送兩個請求</td><td><span class="block">紅 1 個</span></td></tr>
+        <tr><td>重新問過的不算最新</td><td><span class="block">紅 1 個</span></td></tr>
+      </tbody></table></div>
+    <p>第三節的「看更多」沒有自動測試，那段是讀程式確認的。</p>
+    <p>記一句話就好：<b>先問這個答案跟來的人是誰有沒有關係。沒有關係，就不要讓它排登入的隊。</b></p>
+  </section>
+</main>
+<script>
+(function () {
+var dead = false;
+  function bar(id, parts, full) {
+    var box = document.getElementById(id);
+    box.textContent = '';
+    parts.forEach(function (p) { var s = document.createElement('span'); s.className = 'k-' + p[0]; s.style.width = p[1] / full * 100 + '%'; box.appendChild(s); });
+  }
+  function total(parts) { return parts.reduce(function (s, p) { return s + p[1]; }, 0); }
+  function draw() {
+    var rtt = Number(document.getElementById('rtt').value);
+    // After the script tag is added the page looks every 100 ms; a dead login host uses up the whole 6000 ms.
+    var fetching = rtt * 3, ready = Math.ceil((fetching + 200) / 100) * 100;
+    var old = dead ? [['conf', rtt], ['wait', 6000], ['list', rtt]] : [['conf', rtt], ['script', fetching], ['wait', ready - fetching], ['list', rtt]];
+    var now = [['list', rtt]], full = total(old);
+    bar('oldbar', old, full); bar('newbar', now, full);
+    document.getElementById('rttv').textContent = rtt;
+    document.getElementById('oldms').textContent = full + ' ms';
+    document.getElementById('newms').textContent = rtt + ' ms';
+    document.getElementById('say').textContent = dead
+      ? '舊的要等滿 6 秒才放棄登入，然後才去要清單。新的完全不受影響。'
+      : '舊的清單要等 ' + (full - rtt) + ' 毫秒才輪到。網路越慢，白等越久。';
+  }
+  document.getElementById('rtt').addEventListener('input', draw);
+  document.getElementById('dead').addEventListener('click', function () { dead = !dead; this.setAttribute('aria-pressed', String(dead)); draw(); });
+  draw();
+
+  // The same rules as the project's web/src/lib/open.js, with a pretend server.
+  function createOpen(get, options) {
+    var keep = options.keep, kept = new Map(), asking = new Map();
+    function remember(path, data) {
+      kept.delete(path);
+      kept.set(path, data);
+      while (kept.size > keep) kept.delete(kept.keys().next().value);
+    }
+    async function ask(path) {
+      var res = await get(path);
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok) {
+        if (res.status === 404) kept.delete(path);
+        throw Object.assign(new Error(data.error || 'HTTP ' + res.status), { status: res.status });
+      }
+      remember(path, data);
+      return data;
+    }
+    function open(path) {
+      var going = asking.get(path);
+      if (going) return going;
+      var next = ask(path).finally(function () { asking.delete(path); });
+      asking.set(path, next);
+      return next;
+    }
+    return { open: open, peek: function (path) { return kept.get(path); } };
+  }
+  var status = 200, version = 0, PATH = '/api/packs/x', lib, visits = 0;
+  function server() {
+    var s = status, body = s === 200 ? { v: ++version } : { error: 'x' };
+    return new Promise(function (r) { setTimeout(function () { r({ ok: s < 400, status: s, json: async function () { return body; } }); }, 700); });
+  }
+  function forget() { lib = createOpen(server, { keep: 40 }); }
+  var first = document.getElementById('first'), after = document.getElementById('after'), say2 = document.getElementById('say2');
+  function show(data) { return data ? '清單，第 ' + data.v + ' 版' : ''; }
+  document.getElementById('visit').addEventListener('click', function () {
+    var mine = ++visits, had = lib.peek(PATH);
+    first.textContent = had ? show(had) + '（上次的，馬上出現）' : '載入中，沒有舊的可以先給';
+    after.textContent = '等伺服器…';
+    say2.textContent = '';
+    lib.open(PATH).then(function (data) {
+      if (mine !== visits) return;
+      after.textContent = show(data);
+      say2.textContent = had ? '先看到舊的，新的到了就換上。' : '第一次來，只能等。這一份會留著，下次先用。';
+    }, function (e) {
+      if (mine !== visits) return;
+      var left = lib.peek(PATH);
+      after.textContent = left ? show(left) + '（還是上次的）' : '找不到';
+      say2.textContent = left ? '這次問失敗了，但不代表清單沒了，所以留著舊的。' : e.status === 404 ? (had ? '伺服器說沒有了，舊的馬上丟掉。' : '伺服器說沒有這個。') : '問失敗了，手上也沒有舊的，只能說找不到。';
+    });
+  });
+  document.getElementById('reset').addEventListener('click', function () { visits++; forget(); first.textContent = '還沒打開過'; after.textContent = ''; say2.textContent = '重新整理後，留著的都沒了，它只存在這個分頁的記憶體裡。'; });
+  document.querySelectorAll('[data-srv]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      status = Number(b.dataset.srv);
+      document.querySelectorAll('[data-srv]').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+    });
+  });
+  forget();
+})();
+</script>
+</body>
+</html>
