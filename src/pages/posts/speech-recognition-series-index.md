@@ -2,7 +2,7 @@
 layout: ../../layouts/PostLayout.astro
 title: 所有你應該知道的語音辨識，都在這
 date: 2026-01-13T14:00
-description: 從零到一做語音辨識桌面應用的完整記錄，9 篇文章的閱讀指南
+description: 從零到一做語音辨識桌面應用的完整記錄，系列文章的閱讀指南
 tags:
   - 語音辨識
   - 索引
