@@ -2,7 +2,7 @@
 layout: ../../layouts/PostLayout.astro
 title: 同一份 React，我的安裝檔裝了兩次
 date: 2026-12-23T17:56
-description: 聲聲慢的安裝檔從 1,224 MB 瘦到 1,035 MB，最大的發現是 Vite 已經打包過的套件又被 electron-builder 整包塞進去一次；順便讓「缺後端、缺模型」的安裝檔再也打不出來
+description: 聲聲慢的安裝檔從 1,224 MB 瘦到 1,035 MB，最有意思的發現是 Vite 已經打包過的套件又被 electron-builder 整包塞進去一次；順便讓「缺後端、缺模型」的安裝檔再也打不出來
 tags:
   - Electron
   - 打包
@@ -12,7 +12,7 @@ tags:
 [聲聲慢](/EverNote/posts/shengshengman-intro) 的完整安裝檔一直是 1.2 GB。
 
 我一直覺得這很合理。
-裡面有四個語音模型，光標點模型就兩百多 MB，辨識模型也是好幾百 MB。
+裡面有四個語音模型，光標點模型就兩百多 MB，辨識模型也有兩百多 MB，串流模型更大。
 
 模型大，安裝檔就大，天經地義。
 
@@ -20,7 +20,7 @@ tags:
 
 模型確實大，但除了模型以外，還有一堆不該在那裡的東西。
 
-**最好笑的是，同一份 React 在裡面躺了兩次。**
+**同一份 React，在裡面躺了兩次。**
 
 ## 已經打包過的，又被打包一次
 
@@ -35,7 +35,7 @@ tags:
 
 它有一條很單純的規則：**`package.json` 裡 `dependencies` 列的套件，整包複製進 `app.asar`。**
 
-`app.asar` 是 Electron 把程式碼包成一個檔的格式，有點像 zip，只是不壓縮、可以直接讀。
+[`app.asar`](https://www.electronjs.org/docs/latest/tutorial/asar-archives) 是 Electron 把程式碼包成一個檔的格式，有點像 zip，只是不壓縮、可以直接讀。
 
 問題就在這裡。
 
@@ -43,6 +43,8 @@ tags:
 因為一開始用 `npm install react` 裝的時候，它預設就是進 `dependencies`。
 
 於是 electron-builder 很盡責地把這五個套件的完整原始碼，連同 **2,598 個 `.map` 檔**，一起塞進安裝檔。
+
+`.map` 是 source map，除錯時把壓縮後的程式對回原始碼用的，使用者這輩子都用不到。
 
 一份在 `src/dist` 裡（真的會用到），一份在 `node_modules` 裡（永遠不會被讀）。
 
@@ -59,7 +61,7 @@ Electron 不一樣，主行程（跑 Node 的那一半）真的需要 `node_modu
 所以 electron-builder 只能看 `dependencies` 來猜「哪些是執行時要的」。
 **你寫在 `dependencies`，它就當你要。**
 
-### 改法只有一行觀念
+### 改法是換個抽屜放
 
 規則變成：
 
@@ -74,6 +76,10 @@ React 那五個搬到 `devDependencies`，就這樣。
 `npm install` 還是會把它們裝回來，開發跟 Vite 建置完全不受影響。
 差別只在 electron-builder 不會再複製它們。
 
+另一條路是在 `files` 裡一個一個排除 `node_modules/react` 這些資料夾。
+但套件一多一定會漏，下次新裝的畫面套件也不會自動被排除。
+放對抽屜，等於讓「誰會進安裝檔」跟著分類走，不用靠我記得。
+
 我順手把專案的說明檔也補上這條，不然下一次 `npm install 某個畫面套件`，它又會默默跑回 `dependencies`。
 
 ## 其他順手搖掉的
@@ -85,7 +91,7 @@ React 那五個搬到 `devDependencies`，就這樣。
 Chromium 的介面語系檔有 55 個，聲聲慢只需要英文、簡中、繁中三個。
 `better-sqlite3` 把整份 SQLite 的 C 原始碼也帶進來了，那是編譯時才用的。
 
-這些都是在 `package.json` 的 `files` 跟 `extraResources` 裡寫清楚「只要哪幾個檔」解決的。
+這些都是在 `package.json` 的 [`files` 跟 `extraResources`](https://www.electron.build/configuration/contents) 裡寫清楚「只要哪幾個檔」解決的。
 
 模型那段我從「整個資料夾帶走」改成逐檔列出：
 
@@ -108,7 +114,7 @@ Chromium 的介面語系檔有 55 個，聲聲慢只需要英文、簡中、繁�
 全部加起來，安裝檔從 **1,224 MB 變 1,035 MB**，裝好之後從 1,735 MB 變 1,419 MB。
 
 模型還是大頭，這個我認了。
-但那 189 MB 是純粹的垃圾，不該讓使用者下載。
+但那 189 MB 是執行時根本用不到的東西，不該讓使用者下載。
 
 想看更一般的 Electron 瘦身方法，可以看之前寫的：[Electron 肥是你不會 Tree Shaking](/EverNote/posts/electron-tree-shaking)。
 
@@ -117,7 +123,7 @@ Chromium 的介面語系檔有 55 個，聲聲慢只需要英文、簡中、繁�
 改設定的時候我想：「Windows 要排除的東西，寫在 `win` 區塊裡的 `files` 就好。」
 
 結果打出來，**整個專案都進了 `app.asar`**。
-測試檔、文件、草稿，全部。
+整個專案資料夾都進去了，連測試跟文件都在。
 
 原因是 electron-builder 的平台區塊（`win`、`mac`）如果自己寫了 `files`，它不是「再加幾條」，而是**整個取代上層的 `files`**。
 我在 `win` 裡只寫了幾條排除，等於上層那串「只收這些」的清單直接消失了。
@@ -129,7 +135,7 @@ Chromium 的介面語系檔有 55 個，聲聲慢只需要英文、簡中、繁�
 
 瘦身做完，我順便處理了另一件一直讓我不安的事。
 
-聲聲慢的辨識跑在一個 Python 寫的後端上，打包時要先用 [PyInstaller](https://pyinstaller.org/) 把它變成 exe，再讓 electron-builder 把 exe 和模型放進安裝檔。
+聲聲慢的辨識跑在一個 Python 寫的後端上，打包時要先用 [PyInstaller](https://pyinstaller.org/) 把它變成 exe（就是你雙擊的那種程式檔，不用另外裝 Python），再讓 electron-builder 把 exe 和模型放進安裝檔。
 
 那如果忘了先建後端呢？
 
@@ -145,7 +151,7 @@ electron-builder 的做法是：**印一行警告，然後繼續打。**
 
 ### 用 beforePack 把門關起來
 
-electron-builder 有一個 `beforePack` 掛鉤，在真正開始複製檔案之前會呼叫你指定的腳本。
+electron-builder 有一個 [`beforePack`](https://www.electron.build/hooks) 掛鉤，在真正開始複製檔案之前會呼叫你指定的腳本。
 **腳本丟出錯誤，整個打包就停下來。**
 
 ```json
@@ -180,24 +186,26 @@ async function beforePack(context) {
 
 輕量版安裝檔不帶模型（第一次開啟時才下載），所以腳本會先看設定裡有沒有要包模型，沒有就跳過模型檢查。
 
-現在缺任何東西，打包在第一秒就停，錯誤訊息直接告訴你該跑哪個指令補。
+現在缺任何東西，打包在開始複製檔案之前就停。
+缺後端或缺畫面時，錯誤訊息會直接告訴你該跑哪個指令補。
 
 ## 安靜的錯最貴
 
-回頭看，這次修的東西有一個共同點：**它們都不會報錯。**
+這次修的幾個坑，我都是碰巧才發現的。
+**它們一個錯都沒報。**
 
 React 被裝兩次，app 照跑。
 平台區塊的 `files` 蓋掉上層，打包照過。
 缺後端的安裝檔，照樣產出一個漂亮的 `.exe`。
 
 會當掉的 bug 反而好處理，它自己會跳出來找你。
-這種安靜的，只能靠你哪天心血來潮打開資料夾一個一個看，或是乾脆寫一道門，讓它沒辦法安靜。
+安靜的，只能我自己去翻，或者先把門關上。
 
-這次兩種都做了。
+這次兩個都做了。
 
 其實還有些東西可以聊，像是：
 
-- **後端 exe 也能瘦** — PyInstaller 打完之後，OpenCC 和 sherpa-onnx 帶了一堆編譯用的 `.lib`、標頭檔和命令列工具，刪掉省 8 MB
+- **後端 exe 也能瘦** — PyInstaller 打完之後，[OpenCC](https://github.com/BYVoid/OpenCC)（簡繁轉換）和 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)（語音辨識引擎）帶了一堆編譯用的 `.lib`、標頭檔和命令列工具，刪掉省 8 MB
 - **下載腳本在 Windows 上被 ✅ 弄當** — 輸出被導到檔案時，Python 預設編碼印不出 emoji，要設 `PYTHONUTF8`
 
 這些之後再寫，這篇先到這。
