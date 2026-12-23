@@ -157,12 +157,17 @@ td b.no { color: var(--pass); } td b.yes { color: var(--block); }
     </div>
     <p>最怪的是只裝「查詢」那扇。網頁讀到的狀態是 denied，開口要鏡頭，卻真的拿到了。反過來只裝「要求」那扇，要不到東西，狀態卻寫著 granted，連鏡頭和麥克風叫什麼名字都看得到。</p>
     <p>Electron 的安全檢查清單只提到「要求」那個函式，另一個寫在 <a href="https://www.electronjs.org/docs/latest/api/session#sessetpermissionrequesthandlerhandler" rel="noopener">API 文件</a>裡，說兩個都要裝才算完整。所以寫成一個函式，一次裝兩扇：</p>
-    <pre><code><span class="dim">// 簡化成一律不給，找圖就是這樣</span>
-export function lockSession(session) {
-  session.<span class="hl">setPermissionRequestHandler</span>((contents, permission, answer) =&gt; answer(false))
-  session.<span class="hl">setPermissionCheckHandler</span>(() =&gt; false)
-}</code></pre>
-    <p>編輯器要留幾個用得到的，就讓兩扇去問同一條規則，不要各寫各的。</p>
+    <pre id="lock"><code><span class="dim">// 拿掉了幾個防呆。rule 是一條規則：給它權限的名字和網址，它回答給不給</span>
+export function lockSession(session, rule) {
+  session.<span class="hl">setPermissionRequestHandler</span>((contents, permission, answer, details) =&gt; {
+    answer(rule(permission, details.requestingUrl))
+  })
+  session.<span class="hl">setPermissionCheckHandler</span>((contents, permission, origin) =&gt; rule(permission, origin))
+}
+
+<span class="dim">// 找圖的規則：什麼都不給</span>
+export const mayUseNothing = () =&gt; false</code></pre>
+    <p>兩扇門問同一條規則，不要各寫各的。編輯器用的也是這個函式，只是傳進去的規則會放行用得到的幾個。</p>
   </section>
 
   <section>
@@ -177,12 +182,23 @@ assert.equal(session.asks('media', 'https://evil.example/'), false)          <sp
 assert.equal(session.onCheck(null, 'media', 'https://evil.example'), false)  <span class="dim">// 查狀態</span></code></pre>
     <p>這條測試是做安全檢查那次才有的。以前找圖那個檔也載不進來。那時有一個測試，測的是「打的字會變成什麼網址」，載入失敗就直接 return，算通過。我把那一版拿出來，在第一條檢查前面放一行一定出錯的程式，它照樣通過，六條檢查一條都沒跑到。它就這樣在專案裡待了 26 天。</p>
     <p>所以專案還有第二種檢查：開真的程式，視窗藏起來，問它鏡頭的狀態。這個檢查看得到編輯器那行。但它從來沒打開過找圖，找圖那行壞了，它還是通過。<b>兩行各只有一種檢查看得到，少跑哪一種都會漏。</b></p>
-    <p>怎麼知道一個檢查守著什麼？把它該守的那一行刪掉，跑一次，看誰失敗。都沒失敗，這批檢查就抓不到這種錯。這招叫變異測試，有工具會自動做，手動刪一行也算。</p>
+    <p>怎麼知道一個檢查守著什麼？把它該守的那一行刪掉，跑一次，看誰失敗。都沒失敗，這批檢查就抓不到這種錯。這招叫變異測試，有工具會自動做，手動刪一行也算：要編譯的專案先重新編譯再跑，看完記得放回去。</p>
     <p>刪一行的做法也有限制，得先有那一行。開頭那 26 天是根本沒寫，沒有東西可以刪。漏寫要在源頭擋：Electron 每開一份新的 session 都會發一個 <code>session-created</code>，在那裡先鎖成一律不給，需要放寬的那份再另外設：</p>
-    <pre><code><span class="dim">// lockSession 就是上一節那個，一律不給</span>
-app.on('session-created', lockSession)</code></pre>
+    <pre id="source"><code>app.on('session-created', (session) =&gt; lockSession(session, mayUseNothing))</code></pre>
     <p>我試過，只鎖預設那一份的時候，另外開一份，查鏡頭和要通知都答應。改在源頭鎖，兩份都不給。</p>
     <p>這一行要寫在程式最前面，碰到任何 session、開任何視窗之前。用 <code>protocol.handle</code> 註冊自己的網址，也算碰到。<b>晚一步，預設那份已經開好了，這一鎖蓋不到它，它會整份開著，也不會報錯。</b></p>
+  </section>
+
+  <section>
+    <h2><span class="ph">搬到自己的專案，</span><span class="ph">先看這幾條</span></h2>
+    <p>寫完以後，我照這篇在新的 Electron 專案做了一遍。下面這幾件做錯了，大多不會報錯：</p>
+    <ul>
+      <li><b>每個視窗先指定自己的 session。</b>開視窗的時候，在 webPreferences 裡寫 <code>partition: 'persist:finder'</code>，它才有自己的一份。沒寫的全部共用預設那一份，後鎖的會蓋掉先鎖的。我試過兩邊都沒寫：找圖一鎖，編輯器就不能複製了。再開一個編輯器視窗，編輯器的規則蓋回來，陌生網站拿到的就是編輯器的待遇。</li>
+      <li><b>先鎖，再 loadURL。</b>等網頁載完才鎖，它在載入的時候就可以要，拿到手的鏡頭不會收回來。用假視窗的測試看不出這個順序。</li>
+      <li><b>規則要看是誰在問，不能只看名字。</b>使用者在你的頁面點一個外面的連結，那個網站就開在同一份 session 裡，名單上有的它也拿得到。我的規則除了全螢幕，其他只給編輯器自己的網址。兩扇門交來的網址長得不一樣，先用 <code>new URL(url).origin</code> 取出開頭再比。</li>
+      <li><b>鎖完，把自己的功能按過一遍。</b>複製會失敗，全螢幕按了完全沒反應。先在規則裡把名字印出來，看自己用到哪幾個。我的編輯器放行四個：fullscreen 是全螢幕，clipboard-sanitized-write 是複製，clipboard-read 是讀剪貼簿，window-management 是把觀眾視窗放到另一個螢幕。</li>
+      <li><b>在源頭鎖了以後，真視窗那個檢查要多問兩題。</b>開一份沒人用過的 session 問鏡頭，要答 denied：源頭那行不見了，只有這題看得出來。再問編輯器一個該給的，例如複製，要答 granted：編輯器那行不見了，鏡頭還是答 denied，原本那題已經看不出來。</li>
+    </ul>
   </section>
 
   <section>
@@ -199,7 +215,7 @@ app.on('session-created', lockSession)</code></pre>
         <tr><td>漏裝要求那扇</td><td><b class="no">2 個失敗</b></td><td><b class="no">不給</b></td><td><b class="yes">給</b></td><td><b class="no">不給</b></td><td><b class="yes">給</b></td></tr>
       </tbody></table></div>
     <p>真視窗那個檢查自己也有一個問題，只影響跑檢查的那台電腦，用程式的人碰不到。它怕把真的鏡頭打開，所以先查狀態，讀到 denied 才真的去要一次。可是查和要是兩扇門，看最後一列：漏裝的是「要求」那扇時，它讀到 denied，走進開著的那扇。它最後還是會失敗，可是鏡頭已經開了，還好我用的是假的。</p>
-    <p>比較穩的做法是中間多要一個無害的：狀態是 denied，要通知也被拒絕，才去要鏡頭。我在副本裡這樣改，漏裝那扇的時候它停在通知那一步，沒有碰到鏡頭。可是「要求」那扇如果只對鏡頭答錯，狀態和通知都照樣說不，它還是會走進去：檢查會失敗，鏡頭也開了。所以測試還是要用假的鏡頭。</p>
+    <p>比較穩的做法是中間多要一個無害的：狀態是 denied，要通知也被拒絕，才去要鏡頭。我在副本裡這樣改，漏裝那扇的時候它停在通知那一步，沒有碰到鏡頭。可是「要求」那扇如果只對鏡頭答錯，狀態和通知都照樣說不，它還是會走進去：檢查會失敗，鏡頭也開了。所以測試還是要用假的鏡頭：開程式的時候加上 <code>--use-fake-device-for-media-stream</code>，網頁要到的就是假的。</p>
     <p>記一句話就好：<b>規則寫對，不等於有接上。把接上的那一行刪掉，看哪個檢查會失敗。</b></p>
   </section>
 </main>
