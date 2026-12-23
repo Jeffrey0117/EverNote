@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>點了下一章，伺服器先把整本書讀了兩遍</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+ul { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 10px; }
+a { color: inherit; text-underline-offset: 4px; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+code, pre { font-variant-ligatures: none; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b, .ctl > label { font-size: 13px; font-weight: 700; color: var(--soft); }
+.ctl input[type="range"] { width: 100%; margin: 0; accent-color: var(--ink); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .go { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"], .go { background: var(--ink); color: var(--paper); }
+.go { align-self: flex-start; font-size: 16px; padding: 8px 20px; }
+.opts button:focus-visible, .go:focus-visible, input:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 620px) { .two { grid-template-columns: 1fr; } }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; background: var(--panel); min-width: 0; }
+.card small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; }
+#screen { min-height: 140px; }
+.keep { display: inline-block; }
+#screen .empty { color: var(--block); font-weight: 700; }
+#screen b { display: block; font-size: 18px; }
+#screen p { font-size: 15px; }
+.bar { display: flex; gap: 2px; height: 26px; margin: 6px 0 8px; }
+.bar div { position: relative; overflow: hidden; background: var(--line); border-radius: 3px; min-width: 9px; flex-basis: 0; }
+.bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--soft); }
+.bar .yours { outline: 2px solid var(--pass); outline-offset: -2px; }
+.bar .yours i { background: var(--pass); }
+.legend { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.legend li { display: flex; justify-content: space-between; gap: 12px; }
+.legend .n { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+.legend .yours { color: var(--pass); font-weight: 700; }
+.cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(14px, 1fr)); gap: 3px; }
+.cells i { height: 14px; border-radius: 3px; background: var(--line); }
+.cells i.ran { background: var(--soft); }
+.cells i.heard { background: var(--pass); outline: 2px solid var(--pass); outline-offset: 1px; }
+
+/* 表 */
+.times { display: flex; align-items: flex-end; gap: 6px; min-height: 170px; overflow-x: auto; }
+.times div { flex: 1 0 1.9em; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.times i { display: block; flex: none; background: var(--pass); border-radius: 4px 4px 0 0; min-height: 3px; }
+.times .slow i { background: var(--block); }
+.times small { padding-top: 4px; color: var(--soft); font-size: 12px; }
+.times .mid span { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 480px) { th, td { padding: 9px 7px; font-size: 14px; } }
+.pass { color: var(--pass); font-weight: 700; }
+.block { color: var(--block); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>點了下一章，<span class="keep">伺服器先把</span><span class="keep">整本書</span>讀了兩遍</h1>
+    <p class="lead">writty 是我寫小說用的小工具，跑在自己的電腦上。改完一章，點另一章，伺服器會先把整本書讀兩遍，才輪到我點的那一章。書越長，等的時候畫面就白得越久。</p>
+    <p>這篇拆三件事：寫在後面的那一行為什麼先送出去、明明有 await 為什麼沒讓位、commit 裡的「429 毫秒」為什麼不能照字面看。</p>
+    <p class="soft">這是 2026 年 12 月 23 日修好的。量的是一本 200 章的假書。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次：點另一章</h2>
+    <p>writty 會請 claude 替每一章寫一張筆記，再合成一份，記住人物和伏筆，我叫它<a href="/EverNote/w/writty-one-note-per-chapter/">故事記憶</a>。章改過了，那張就要重寫，換章的時候順便做，這叫重讀。書名和章節順序放在另一個檔案，我叫它目錄。</p>
+    <p>我剛改完最後一章，停了一下，程式已經自動存好了。現在點第 1 章。</p>
+    <div class="lab">
+      <div class="two">
+        <div class="ctl"><b>畫面</b><div class="opts" role="group" aria-label="畫面是哪一版">
+          <button type="button" data-page="old">修正前</button>
+          <button type="button" data-page="now">修正後</button></div></div>
+        <div class="ctl"><b>伺服器</b><div class="opts" role="group" aria-label="伺服器是哪一版">
+          <button type="button" data-server="old">修正前</button>
+          <button type="button" data-server="now">修正後</button></div></div>
+      </div>
+      <div class="ctl"><label for="n">這本書有 <span id="nOut">200</span> 章</label><input type="range" id="n" min="10" max="400" step="10" value="200"></div>
+      <button type="button" class="go" id="go">點第 1 章</button>
+      <div class="two">
+        <div class="card" id="screen"><small>畫面</small><div id="shown"></div></div>
+        <div class="card"><small>伺服器要開的檔案，由左到右一個一個來，claude 回答以後的不算</small>
+          <div class="bar" id="bar" aria-hidden="true"></div>
+          <ol class="legend" id="legend"></ol></div>
+      </div>
+      <p id="say" aria-live="polite"></p>
+    </div>
+    <p class="soft">動畫裡一個檔案算 4 毫秒，是放慢給你看的。檔案數不是隨便寫的：從 3 章到 400 章挑了八種長度，新舊兩版都拿真的程式對過，數字一樣。</p>
+    <p>書為什麼要讀兩遍？第一遍看哪幾章改過，第二遍只為了拿目錄裡的一個欄位，卻把每一章又讀了一次。現在伺服器會留著每一章上次讀到的內容，檔案的時間和大小沒變就不再打開。200 章的書，那兩遍從 402 個檔案變成 3 個。</p>
+  </section>
+
+  <section>
+    <h2>一、寫在後面的<span class="keep">那一行，</span>先送出去</h2>
+    <p>稿子改了，記憶就舊了，所以換章的時候順便請伺服器重讀。修正前是這樣寫的：</p>
+    <pre><code><span class="dim">// 修正前的 web/src/App.jsx，註解是我加的</span>
+<span class="dim">// 點了另一章，還沒存的先存好</span>
+await flush();
+<span class="dim">// 換到那一章</span>
+setCurrentId(id);
+<span class="dim">// 記憶舊了，請伺服器重讀</span>
+<span class="hl">if (stale.current) refresh();</span></code></pre>
+    <p>照字面看，是先換章，再重讀。實際送出去的順序剛好相反。</p>
+    <p><code>setCurrentId</code> 只是告訴 React 等一下要重畫。真正去要那一章內文的程式，寫在重畫之後才會跑的 effect 裡。<code>refresh()</code> 卻是當場就送。所以伺服器先收到「重讀整本」，後收到「給我第 1 章」。</p>
+    <p>修正後，等章節上了畫面，才開始重讀：</p>
+    <pre><code><span class="dim">// 修正後的 web/src/App.jsx</span>
+<span class="dim">// chapter 是畫面上的那一章</span>
+const shownId = chapter?.id;
+useEffect(() =&gt; {
+  <span class="hl">if (shownId &amp;&amp; stale.current) refresh();</span>
+}, [shownId, refresh]);</code></pre>
+    <p>也可以寫成等半秒再重讀，那是在猜，電腦一忙就猜錯了。<b>要排在後面，就等前面那件事真的發生。</b></p>
+    <p>畫面還改了一件事。以前一點下去就先清空，再去要新的那一章，伺服器忙多久，畫面就白多久。現在舊的那章留著，新的到了才換。代價是那一下看得到、改不了，這時候打的字不會出現，還沒修。</p>
+  </section>
+
+  <section>
+    <h2>二、明明有 await，還是沒讓位</h2>
+    <p>我點的那一章就算排在後面，本來也不一定要等這麼久。問題出在伺服器讀書的方式：都是<a href="/EverNote/posts/sync-vs-async-file-read/">同步讀檔</a>，一個檔讀完接著下一個，中間不會回頭看有沒有別人在等。</p>
+    <p>可是程式裡有 await。我在<a href="/EverNote/w/clipay-quota-counted-too-early/">每期 5 包那篇</a>寫過，每個 await 都是讓別人先跑的地方。這裡的 await 長這樣，程式一次拿三章的筆記：</p>
+    <pre><code><span class="dim">// server/memory.js，節錄</span>
+<span class="dim">// size 是 3，work 是「拿這一章的筆記」</span>
+for (let start = 0; start &lt; items.length; start += size) {
+  results.push(...<span class="hl">await Promise.all</span>(items.slice(start, start + size).map(work)));
+}</code></pre>
+    <p>沒改過的章，筆記是現成的，答案馬上就有。await 一個已經有答案的東西，只會讓給手邊已經排好的小事（microtask）。剛從網路進來的請求排在另一條隊伍，要等手邊的小事清空才輪得到。迴圈每跑一圈又排進一件，一直清不空。</p>
+    <p>200 章要 await 67 次。前 66 次都是現成的筆記，一次也沒讓出去。第 67 次碰到我剛改的那一章，要真的去問 claude，伺服器才空下來，輪到我點的那一章。</p>
+    <p>這件事在你的瀏覽器裡也一樣。下面的按鈕會真的跑 67 圈，每圈忙 2 毫秒。開始之前先寄一個訊息給自己，看它什麼時候才被收到。一格是一圈，深色是收到以前跑完的，綠色是收到的那一圈。</p>
+    <div class="lab">
+      <div class="opts" role="group" aria-label="每圈等什麼">
+        <button type="button" data-wait="ready">每圈 await 一個現成的答案</button>
+        <button type="button" data-wait="timer">每圈 await 一個真的要等的答案</button></div>
+      <div class="cells" id="cells" aria-hidden="true"></div>
+      <p id="heard" aria-live="polite">按上面任何一個。</p>
+    </div>
+    <p>從外面進來的請求，不管多早就在等，<b>都要等程式真的停下來等東西，才輪得到。</b>這次沒有把讀檔改成非同步，改的是讀得少，還有把重讀排到後面。</p>
+  </section>
+
+  <section>
+    <h2>三、中間值，<span class="keep">取到的</span>是慢的那一半</h2>
+    <p>那次的 commit 寫著：剛打完字就換章，429 毫秒變 31 毫秒。量法是打一個字、馬上點別章，連做 8 次，從快排到慢，取第 5 個。claude 用一個一問就答的假程式代替。我照同樣的量法把舊版重跑一次，這是 8 次的時間，下面寫的是伺服器那次有沒有先重讀整本：</p>
+    <div class="lab">
+      <div class="times" id="times"></div>
+      <div class="opts">
+        <button type="button" id="sort" aria-pressed="false">從快排到慢</button>
+        <button type="button" id="drop" aria-pressed="false">拿掉最慢的一次</button></div>
+      <p id="middle" aria-live="polite"></p>
+    </div>
+    <p>快、慢、快、慢，剛好隔一次。慢的都是先重讀整本，快的那幾次根本沒有重讀。連跑三輪，每一輪都是這個樣子。</p>
+    <p>會隔一次，是因為要不要重讀，看的是 <code>stale.current</code>。它是一份抄本，要等畫面重畫才會更新。剛存完馬上換章，抄本還是上一次的，寫著「沒舊」，這次就不重讀，下一次才補上。</p>
+    <p>所以 8 次裡面是兩種東西，四次有重讀，四次沒有。第 5 個剛好是慢的那一邊最快的一次，取第 4 個就變成 47 毫秒。改拿中間兩個平均，會是 108 毫秒，可是 8 次裡沒有一次是 108。電腦忙的時候也跑過兩輪，第 5 個是 293 和 464 毫秒，一樣落在慢的那一邊。當時的 8 個數字沒有留下來，但是量法和程式都一樣，429 應該也是慢的那一邊的。</p>
+    <p><b>裡面混了兩種，又差不多一半一半，中間值看的就是哪一邊多一次。先分開，再各自取中間。</b></p>
+    <p>平常寫稿子也不是這樣點的。我打完字多半會停一下，超過 0.7 秒程式就自己存好，也重畫過了。這樣點，只要 claude 上次已經讀完，舊版每一次都慢。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>所以我換一種量法：打一個字，停到存好，再點別章，假的 claude 也改成等 0.3 秒才回答。那次的改動有兩邊，伺服器少讀，畫面把重讀排到後面，我也拆開來，四種搭配各量 10 次，中間值是中間兩次的平均：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>伺服器</th><th>畫面</th><th>前面排幾個檔</th><th>中間值</th><th>最慢</th></tr></thead>
+      <tbody>
+        <tr><td>修正前</td><td>修正前</td><td class="num"><span class="block">603</span></td><td class="num">102 毫秒</td><td class="num">286</td></tr>
+        <tr><td>修正後</td><td>修正前</td><td class="num"><span class="block">204</span></td><td class="num">37 毫秒</td><td class="num">154</td></tr>
+        <tr><td>修正前</td><td>修正後</td><td class="num"><span class="pass">0</span></td><td class="num">28 毫秒</td><td class="num">47</td></tr>
+        <tr><td>修正後</td><td>修正後</td><td class="num"><span class="pass">0</span></td><td class="num">18 毫秒</td><td class="num">28</td></tr>
+      </tbody></table></div>
+    <p>這次每一次都是同一種，取中間才有意思。舊畫面的 20 次，都是重讀先送到，畫面白了 1 到 16 個影格，一個大約 17 毫秒。新畫面的 20 次，都是章節先送到，一個影格都沒有白。中間那兩種搭配沒有上線過，是把新舊兩版拼起來量的。</p>
+    <p>伺服器少讀了三分之二，前面還是排著 204 個檔案。畫面換個順序，那一下前面就沒有東西了，書再長也一樣。要是章節剛出來馬上又點下一章，還是要等它重讀完那 204 個。</p>
+    <p>伺服器那一半附了測試。留著的內容有三種時候不能用：剛存過、要交給編輯器、檔案的時間或大小變了。把這三條一條一條拿掉，每次都會紅一個。順序和畫面這一半沒有自動測試，是開真的瀏覽器一次一次看的。</p>
+    <p class="soft">前面慢的那四次比這張表的中間值還慢，是因為那個假的 claude 一問就答，伺服器連第 67 次也沒空下來。回答以後要開的檔案也排到前面，603 個變成 1,207 個。書短的時候，換章本來就感覺不出來。</p>
+    <p>記一句話就好：<b>覺得慢，先數你要的東西前面排了幾件事。</b></p>
+  </section>
+</main>
+<script>
+(function () {
+  // Files the server opens for one click, in order, on a book of n chapters whose last one was just changed.
+  // Checked against both real versions.
+  function plan(server, page, n) {
+    var reread = server === 'old'
+      ? [['整本書和目錄，第一遍', n + 1], ['整本書和目錄，第二遍', n + 1], ['每一章的筆記，加合成的那份', n + 1]]
+      : [['目錄兩次，加改過的那章', 3], ['每一章的筆記，加合成的那份', n + 1]];
+    var yours = ['你點的那一章，加目錄', server === 'old' ? 3 : 2, true];
+    return page === 'old' ? reread.concat([yours]) : [yours].concat(reread);
+  }
+  function filesAhead(steps) {
+    var sum = 0;
+    for (var i = 0; i < steps.length && !steps[i][2]; i += 1) sum += steps[i][1];
+    return sum;
+  }
+
+  var MS_PER_FILE = 4;
+  var state = { page: 'old', server: 'old', n: 200 };
+  var frame = 0;
+  function $(id) { return document.getElementById(id); }
+  function make(tag, text, name) { var el = document.createElement(tag); if (text) el.textContent = text; if (name) el.className = name; return el; }
+
+  function show(which) {
+    var box = $('shown');
+    box.textContent = '';
+    if (which === 'blank') { box.appendChild(make('p', '空白', 'empty')); return; }
+    var last = which === 'last';
+    box.appendChild(make('b', last ? '第 ' + state.n + ' 章' : '第 1 章'));
+    box.appendChild(make('p', last ? '她把字條翻過來，背面還有一行。' : '他推開門，屋裡沒有人，桌上的茶還是熱的。'));
+  }
+  function fill(steps, opened) {
+    var left = opened;
+    steps.forEach(function (step, i) {
+      var part = Math.max(0, Math.min(step[1], left));
+      left -= step[1];
+      $('bar').children[i].firstChild.style.width = (part / step[1] * 100) + '%';
+    });
+  }
+  function idle() {
+    cancelAnimationFrame(frame);
+    var steps = plan(state.server, state.page, state.n), ahead = filesAhead(steps);
+    $('nOut').textContent = state.n;
+    $('n').value = state.n;
+    $('bar').textContent = ''; $('legend').textContent = '';
+    steps.forEach(function (step) {
+      var seg = make('div', '', step[2] ? 'yours' : ''); seg.style.flexGrow = step[1]; seg.appendChild(make('i')); $('bar').appendChild(seg);
+      var row = make('li'); row.appendChild(make('span', step[0], step[2] ? 'yours' : '')); row.appendChild(make('span', step[1] + ' 個', step[2] ? 'n yours' : 'n')); $('legend').appendChild(row);
+    });
+    show('last');
+    $('say').textContent = ahead ? '你點的那一章前面，排了 ' + ahead + ' 個檔案。' : '你點的那一章排第一個。重讀照樣會做，只是在它後面。';
+    ['page', 'server'].forEach(function (key) {
+      document.querySelectorAll('[data-' + key + ']').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-' + key) === state[key])); });
+    });
+    return { steps: steps, ahead: ahead };
+  }
+  function play() {
+    var now = idle(), steps = now.steps, ahead = now.ahead;
+    var own = plan(state.server, state.page, state.n).filter(function (s) { return s[2]; })[0][1];
+    var total = steps.reduce(function (sum, s) { return sum + s[1]; }, 0);
+    var arrived = false, start = null;
+    if (state.page === 'old') show('blank');
+    function arrive() {
+      arrived = true;
+      fill(steps, ahead + own);
+      show('first');
+      $('say').textContent = ahead ? '開了 ' + ahead + ' 個檔案以後，才輪到你點的那一章。這段時間畫面都是空白。' : '第 1 章已經在畫面上了。重讀還在跑，你不用等它。';
+    }
+    // Without animations the wait stays, only the moving bar goes: it fills in one step at the end.
+    var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function tick(time) {
+      if (start === null) start = time;
+      var opened = Math.min(total, (time - start) / MS_PER_FILE);
+      if (!still || opened >= total) fill(steps, opened);
+      if (!arrived && opened >= ahead + own) arrive();
+      if (opened < total) frame = requestAnimationFrame(tick);
+      else if (!ahead) $('say').textContent = '重讀的檔案也開完了，接著才去問 claude。第 1 章早就在畫面上，你沒有等它。';
+    }
+    frame = requestAnimationFrame(tick);
+  }
+  function set(key, value) { var next = { page: state.page, server: state.server, n: state.n }; next[key] = value; state = next; idle(); }
+  ['page', 'server'].forEach(function (key) {
+    document.querySelectorAll('[data-' + key + ']').forEach(function (b) { b.addEventListener('click', function () { set(key, b.getAttribute('data-' + key)); }); });
+  });
+  $('n').addEventListener('input', function () { set('n', Number($('n').value)); });
+  $('go').addEventListener('click', play);
+  idle();
+
+  // Eight changes of chapter in the old version, in the order they were made: milliseconds, and whether the book was read again first.
+  var EIGHT = [[44, 0], [188, 1], [28, 0], [168, 1], [42, 0], [186, 1], [47, 0], [173, 1]];
+  var view = { sorted: false, dropped: false };
+  function drawTimes() {
+    var bySize = EIGHT.slice().sort(function (a, b) { return a[0] - b[0]; }), slowest = bySize[bySize.length - 1];
+    var used = EIGHT.filter(function (t) { return !(view.dropped && t === slowest); });
+    var order = used.slice().sort(function (a, b) { return a[0] - b[0]; }), middle = order[Math.floor(order.length / 2)];
+    $('times').textContent = '';
+    (view.sorted ? order : used).forEach(function (t) {
+      var col = make('div', '', (t[1] ? 'slow' : '') + (t === middle ? ' mid' : '')), bar = make('i');
+      bar.style.height = Math.round(t[0] / slowest[0] * 112) + 'px';
+      col.appendChild(make('span', String(t[0]))); col.appendChild(bar); col.appendChild(make('small', t[1] ? '重讀' : '沒有')); $('times').appendChild(col);
+    });
+    $('middle').textContent = order.length + ' 次裡從快排到慢的第 ' + (Math.floor(order.length / 2) + 1) + ' 個，是 ' + middle[0] + ' 毫秒。' + (middle[1] ? '它是慢的那一邊裡最快的一次。' : '少了一次慢的，就換成快的那一邊最慢的一次。');
+    $('sort').setAttribute('aria-pressed', String(view.sorted)); $('drop').setAttribute('aria-pressed', String(view.dropped));
+  }
+  $('sort').addEventListener('click', function () { view = { sorted: !view.sorted, dropped: view.dropped }; drawTimes(); });
+  $('drop').addEventListener('click', function () { view = { sorted: view.sorted, dropped: !view.dropped }; drawTimes(); });
+  drawTimes();
+
+  // The second one is no model: it runs in the reader's browser and reports what happened.
+  var ROUNDS = 67, BUSY_MS = 2, running = false, next = null;
+  for (var c = 0; c < ROUNDS; c += 1) $('cells').appendChild(make('i'));
+  function busy(ms) { var end = performance.now() + ms; while (performance.now() < end) { /* the file being read */ } }
+  async function knock(kind) {
+    if (running) { next = kind; return; }
+    running = true;
+    document.querySelectorAll('[data-wait]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-wait') === kind)); });
+    Array.prototype.forEach.call($('cells').children, function (cell) { cell.className = ''; });
+    $('heard').textContent = '在跑了。';
+    await new Promise(function (done) { setTimeout(done, 60); });
+    var rounds = 0, heardAt = null, waited = 0, posted = performance.now();
+    var line = new MessageChannel();
+    line.port1.onmessage = function () { heardAt = rounds; waited = performance.now() - posted; };
+    line.port2.postMessage('knock');
+    var ready = Promise.resolve('note');
+    for (var i = 0; i < ROUNDS; i += 1) {
+      busy(BUSY_MS);
+      await (kind === 'ready' ? ready : new Promise(function (done) { setTimeout(done, 0); }));
+      rounds += 1;
+    }
+    while (heardAt === null) await new Promise(function (done) { setTimeout(done, 0); });
+    line.port1.close();
+    Array.prototype.forEach.call($('cells').children, function (cell, i) { cell.className = i < heardAt || heardAt === ROUNDS ? 'ran' : ''; });
+    $('cells').children[Math.min(heardAt, ROUNDS - 1)].className = 'heard';
+    $('heard').textContent = (heardAt >= ROUNDS ? '67 圈全部跑完才收到' : '第 ' + (heardAt + 1) + ' 圈的時候就收到了') + '，等了 ' + Math.max(1, Math.round(waited)) + ' 毫秒。';
+    running = false;
+    var after = next;
+    next = null;
+    if (after && after !== kind) knock(after);
+  }
+  document.querySelectorAll('[data-wait]').forEach(function (b) { b.addEventListener('click', function () { knock(b.getAttribute('data-wait')); }); });
+})();
+</script>
+</body>
+</html>
