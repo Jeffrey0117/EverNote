@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>寫檔一恢復，看門狗就把 bot 砍了</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* 版面：單欄講義，整頁同一個底色。先玩一次是一張時間圖：寫檔卡住多久、門檻幾秒、恢復時誰先跑 */
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --wait: #8a775f;
+  --zone: rgba(163, 42, 28, 0.1);
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Noto Sans TC", "Microsoft JhengHei", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --wait: #8d8277; --zone: rgba(240, 138, 122, 0.13); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --wait: #8d8277; --zone: rgba(240, 138, 122, 0.13); color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+h1 span, h2 span { display: inline-block; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b, .ctl > label { font-size: 13px; color: var(--soft); font-weight: 700; }
+.ctl output { color: var(--ink); font-variant-numeric: tabular-nums; }
+.ctl input[type="range"] { width: 100%; margin: 0; accent-color: var(--ink); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:focus-visible, .ctl input:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.fig { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fig small { color: var(--soft); font-size: 12.5px; font-weight: 700; }
+.plot { position: relative; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
+.plot i { position: absolute; display: block; border-radius: 2px; }
+.plot .zone { top: 0; bottom: 0; background: var(--zone); border-radius: 0; }
+.plot .beat { background: var(--ink); }
+.plot .beat.queue { background: var(--wait); }
+.plot .ok { background: var(--pass); width: 3px; }
+.plot .cut { top: 0; bottom: 0; width: 3px; background: var(--block); border-radius: 0; }
+.dog { height: 34px; }
+.dog .look { width: 9px; height: 9px; border-radius: 50%; top: 12px; margin-left: -4px; background: var(--ink); }
+.dog .stuck { top: 11px; height: 11px; background: repeating-linear-gradient(135deg, var(--ink) 0 3px, transparent 3px 7px); border: 1px solid var(--ink); }
+.axis { position: relative; height: 20px; font-size: 11.5px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--soft); }
+.key span::before { content: ""; display: inline-block; width: 14px; height: 9px; border-radius: 2px; margin-right: 6px; background: var(--c, var(--ink)); }
+.key .hatch::before { background: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 5px); border: 1px solid var(--ink); }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; border: 2px solid currentColor; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14.5px; line-height: 1.75; color: var(--ink); margin-top: 4px; }
+
+/* 137 次的分布 */
+.hist { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; align-items: end; min-width: 0; }
+.hist div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; min-width: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.hist b { font-size: 13px; }
+.hist i { display: block; width: 100%; background: var(--block); border-radius: 3px 3px 0 0; }
+.hist .ok i { background: var(--pass); }
+.hist .ok b { color: var(--pass); }
+.hist span { color: var(--soft); font-size: clamp(9.5px, 2.5vw, 12px); white-space: nowrap; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.num, th.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+@media (max-width: 520px) { th, td { padding: 8px 7px; } table { font-size: 14.5px; } }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1><span>寫檔一恢復，</span><span>看門狗就把 bot 砍了</span></h1>
+    <p class="lead">ClaudeBot 是我的 Telegram 機器人，跑在自己的電腦上。一支啟動器看著它：主 bot 每 2 秒寫一次心跳檔，超過 30 秒沒更新，看門狗就當它掛了，砍掉重開。從 12 月 13 日凌晨到 14 日下午一點，它砍了 24 次。</p>
+    <p>那天下午的 commit 加了 31 行，做兩件事：門檻放寬到 120 秒，再讓心跳寫下自己每一步花多久。紀錄跑了九天，答案跟我想的不一樣。bot 的程式多半還在動，是檔案寫不進去。看門狗自己也要寫檔，跟著停住，一醒來就把剛恢復的 bot 砍掉。</p>
+    <p>這篇拆三件事：怎麼從一排紀錄看出是哪一層卡住、看門狗為什麼專砍剛恢復的 bot、為什麼改好的門檻九天都沒有生效。</p>
+    <p class="soft">數字來自啟動器自己的紀錄檔（看門狗第一次出聲是 11 月 27 日，最後一次是 12 月 23 日），和我在同一台電腦上另外跑的探針。哪個是哪個，文中會標。那次的 commit 寫 25 次，數的是它喊了幾次，有一次連喊兩遍。</p>
+  </section>
+
+  <section>
+    <h2><span>先玩一次：</span><span>拉長寫檔卡住的時間</span></h2>
+    <p>圖裡上面那排，一條橫線是一次心跳，從輪到它的那一刻畫到寫完。寫檔卡住的時候，每 2 秒還是輪到一次新的，只是沒有一次寫得完。同時能寫的只有四次，後面的都在排隊，為什麼是四，第一節會說。下面那排是看門狗，每 10 秒看一次，一個圓點就是一次。</p>
+    <div class="lab">
+      <div class="ctl">
+        <label for="stall">寫檔卡住多久：<output id="stallOut" for="stall">53 秒</output></label>
+        <input type="range" id="stall" min="4" max="160" step="1" value="53">
+      </div>
+      <div class="ctl">
+        <b id="l-limit">看門狗的門檻</b>
+        <div class="opts" data-group="limit" role="group" aria-labelledby="l-limit">
+          <button type="button" data-v="30">30 秒（原本）</button>
+          <button type="button" data-v="120">120 秒（改過）</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <b id="l-first">寫檔恢復的那一刻，誰先跑</b>
+        <div class="opts" data-group="first" role="group" aria-labelledby="l-first">
+          <button type="button" data-v="dog">看門狗先讀檔</button>
+          <button type="button" data-v="bot">bot 先把積欠的心跳寫完</button>
+        </div>
+      </div>
+      <div class="fig">
+        <small>bot 的心跳</small>
+        <div class="plot" id="beats" role="img" aria-label=""></div>
+        <small>看門狗</small>
+        <div class="plot dog" id="dog" role="img" aria-label=""></div>
+        <div class="axis" id="axis" aria-hidden="true"></div>
+      </div>
+      <div class="key">
+        <span style="--c: var(--pass)">準時寫完的心跳</span>
+        <span>佔住一條執行緒的心跳</span>
+        <span style="--c: var(--wait)">還在排隊的心跳</span>
+        <span class="hatch">看門狗自己也停住</span>
+        <span style="--c: var(--block)">砍</span>
+      </div>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+      <pre class="wrap" id="log" aria-label="紀錄檔會印出的字"></pre>
+    </div>
+    <p>預設就是 12 月 15 日 13:10:28 那一次。紀錄裡同一秒印在一起：看門狗說「卡住 47 秒」，四次心跳各花 53、51、49、47 秒，然後 bot 結束。按「bot 先把積欠的心跳寫完」，同樣的停頓就沒事。真的紀錄裡，印出 45 秒以上寫檔時間的停頓有 113 次，看門狗砍了 15 次，另外 98 次什麼都沒做。</p>
+    <p class="soft">這是照兩支程式的規則畫的模型。看門狗自己停住的起點每次不同，圖裡固定畫在卡住後第 12 秒；它讀到的是四次裡的哪一次也不一定，圖裡固定用第四次。積欠的心跳當成照開始的順序寫完，真的程式沒有保證這一點。紀錄裡的 bot1 和 main 是同一支，就是主 bot；寫超過 5 秒才會印出來。</p>
+  </section>
+
+  <section>
+    <h2><span>一、一排樓梯：</span><span>程式活著，寫檔出不去</span></h2>
+    <p>心跳的寫法很單純：計時器每 2 秒叫一次，組好內容，寫進檔案。新加的紀錄量兩件事，計時器自己有沒有遲到，還有寫一次花多久：</p>
+    <pre><code><span class="dim">// src/dashboard/heartbeat-writer.ts，節錄</span>
+timer = setInterval(() =&gt; {
+  <span class="dim">// 計時器遲到多久</span>
+  const now = Date.now()
+  <span class="hl">const lagMs = now - lastTickAt - HEARTBEAT_INTERVAL_MS</span>
+  lastTickAt = now
+  if (lagMs &gt; STALL_LOG_MS) console.warn(`[heartbeat] event loop 卡住 …`)
+  <span class="dim">// 不等上一次寫完</span>
+  writeHeartbeat(botId)
+}, HEARTBEAT_INTERVAL_MS)
+
+<span class="dim">// writeHeartbeat 的最後</span>
+await mkdir(HEARTBEAT_DIR, { recursive: true })
+await writeFile(filePath, JSON.stringify(heartbeat, null, 2), 'utf-8')
+<span class="hl">const totalMs = Date.now() - startedAt</span>
+if (totalMs &gt; STALL_LOG_MS) console.warn(`[heartbeat] 寫一次心跳花了 …`)</code></pre>
+    <p>兩種卡法印出來的字完全不同。前兩個是我拿專案裡真的那支心跳程式，故意卡住它跑出來的；第三個是真的紀錄。</p>
+    <div class="lab">
+      <div class="opts" data-group="sample" role="group" aria-label="選一種卡法">
+        <button type="button" data-v="loop">程式自己卡住 20 秒</button>
+        <button type="button" data-v="pool">執行緒被佔滿 11 秒</button>
+        <button type="button" data-v="real">12 月 23 日 09:58:21</button>
+      </div>
+      <pre class="wrap" id="sample"></pre>
+      <p id="sampleSay" aria-live="polite"></p>
+    </div>
+    <p>數字一格一格差 2 秒，又在同一秒印出來，代表每一次都準時開始，然後一起等到同一個時刻才寫完。準時開始，程式就沒有卡住。九天裡印了 7,552 行「寫一次心跳花了…」，99% 的時間都花在最後那段，也就是組好內容、建資料夾、寫檔；99% 的行後面寫著「執行中: 無，佇列 0」，bot 那時候閒著。這些行大約是一千次停頓，「event loop 卡住」只有 100 行。</p>
+    <p>有 11 次重開前剛好只印出四行，而且都是最舊的四次心跳。Node 把這種寫檔交給一個執行緒池，預設四條。四次卡住的心跳就把池子佔滿，後面的連開始寫的機會都沒有。</p>
+  </section>
+
+  <section>
+    <h2>二、看門狗自己也要寫檔</h2>
+    <p>看門狗每 10 秒看一次，門檻 30 秒。它要是一直醒著，喊出來的秒數只會落在 30 到 40 之間。紀錄裡它喊過 137 次，秒數是這樣分布的：</p>
+    <div class="hist" id="hist" role="img" aria-label="看門狗 137 次喊出的秒數：30 到 40 秒 56 次，41 到 50 秒 33 次，51 到 60 秒 18 次，61 秒以上 30 次，最久 194 秒"></div>
+    <p>右邊那 81 次裡，有 3 次只多出一秒，有 2 次可以用「bot 剛重開的頭一分鐘不檢查」解釋，有 2 次是已經喊過、bot 還沒停下來又喊了一遍，剩下 74 次都太晚。會這麼晚有兩種可能：看門狗自己停住了；或是它醒著，但前一輪讀不到檔案，照程式寫的跳過了。</p>
+    <p>紀錄的順序分得出是哪一種。bot 印的字要先經過啟動器，才會進紀錄檔。那 11 次只印四行的重開，每一次都是看門狗那行先印，四行心跳跟在後面，其中 10 次在同一秒。時間是印的那一刻蓋上去的，看門狗要是早就喊了、喊完才卡住，兩邊會差好幾秒。醒著的看門狗每 10 秒才看一次，要次次剛好踩在 bot 寫完檔、印的字還沒送到的那一瞬間，機會太小。說得通的是兩支程式一起停住，再一起醒來。</p>
+    <p>原因在同一支啟動器裡。它自己也要碰檔案，主要有三種：每 10 秒讀一次心跳檔；每一隻 bot 印的字，都由它寫進紀錄檔；11 月 13 日之後，每 30 秒還要替睡著的副 bot 各寫一次心跳。副 bot 沒人用的時候會先關掉，由啟動器替它聽著，有訊息才叫醒；替它寫心跳，儀表板上才看得到它。看門狗出聲的 137 次，每一次都至少有一隻在睡。</p>
+    <p>三種都是同步的，檔案寫不進去，整支啟動器就停在那一行：</p>
+    <pre><code><span class="dim">// src/launcher.ts，節錄。兩段在同一個程序裡</span>
+<span class="dim">// 看門狗，每 10 秒</span>
+setInterval(() =&gt; {
+  try {
+    const hb = JSON.parse(readFileSync(hbPath, 'utf-8'))
+    const staleMs = Date.now() - <span class="hl">hb.updatedAt</span>
+    if (staleMs &gt; HEARTBEAT_STALE_MS) {
+      <span class="hl">console.warn(`[看門狗] … 卡住 … 秒`)</span>  <span class="dim">// 寫進紀錄檔，用 appendFileSync</span>
+      child.kill('SIGTERM')
+    }
+  } catch { <span class="dim">/* 讀不到就跳過這一輪 */</span> }
+}, WATCHDOG_INTERVAL_MS)
+
+<span class="dim">// 替睡著的 bot 寫心跳，每 30 秒。裡面是 writeFileSync</span>
+setInterval(() =&gt; {
+  for (const envFile of sleepers.keys()) <span class="hl">writeSleepingHeartbeat(envFile)</span>
+}, SLEEP_CHECK_INTERVAL_MS)</code></pre>
+    <p>照這段程式推，只要有一隻副 bot 在睡，停頓一超過 30 秒，啟動器就一定會輪到自己的某一次寫檔，通常會跟著停住；短一點的停頓，看那時候離下一次寫檔還有多久。看門狗多半還沒等到「超過 30 秒」，就跟著停了，所以大部分的停頓它根本沒看到。我另外照啟動器的動作量了 30 分鐘，同一刻一起恢復的寫檔合起來算一次：卡 3 秒以上的有 34 次，同步寫一個小檔 34 次都慢過 1 秒，同步讀心跳檔只有 14 次。會讓它停住的，主要是寫。</p>
+    <p>寫檔一恢復，兩邊同時醒來。心跳裡的 <code>updatedAt</code> 是開始寫的時候就填好的，不是寫完的時候。看門狗如果先跑，讀到的是一個剛剛才寫好、裡面的時間卻是 47 秒前的檔，於是把剛恢復的 bot 砍掉。那 11 次只印四行的重開，有 9 次看門狗喊的秒數，正好等於那四次心跳其中一次的年齡。</p>
+    <p>還有一次走的是另一條路。12 月 15 日 13:01:08，看門狗準時喊了 36 秒，卻隔了 6 秒才砍下去，那四行心跳也正好在那時候寫完。照程式的順序，它是先寫紀錄、再砍，多半就停在自己那一行紀錄上，等寫檔恢復才動手。</p>
+    <p><b>監看的人和被監看的人，用了同一個會壞的東西。</b>它壞的時候，監看的人先瞎；它好的時候，監看的人拿舊消息做決定。</p>
+  </section>
+
+  <section>
+    <h2><span>三、改了門檻，</span><span>九天都沒有生效</span></h2>
+    <p>門檻 12 月 14 日改成 120 秒。之後看門狗又喊了 62 次，其中 61 次的秒數不到 120。把紀錄按時間排起來就懂了：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>時間</th><th>發生什麼</th></tr></thead>
+        <tbody>
+          <tr><td class="num">12/13 08:10</td><td>啟動器開起來。它記憶體裡的門檻是 30 秒</td></tr>
+          <tr><td class="num">12/14 13:01</td><td>commit：門檻 120 秒，心跳加上量測</td></tr>
+          <tr><td class="num">12/14 14:33</td><td>看門狗用舊門檻砍了 bot（卡住 42 秒）。bot 重開，載入新的程式</td></tr>
+          <tr><td class="num">12/14 15:23</td><td>第一行新紀錄「寫一次心跳花了…」</td></tr>
+          <tr><td class="num">12/23 10:52</td><td>看門狗最後一次出聲，喊的是 81 秒。門檻要是 120，這次不會喊</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>量測寫在 bot 裡，bot 每被砍一次就重新載入一次程式，所以馬上有效。門檻寫在啟動器裡，而啟動器從頭到尾沒有重開過。連我平常用的 <code>/restart all</code> 也只重開每一個 bot，不重開啟動器。</p>
+    <p>程式碼是程序啟動那一刻讀進去的。改完之後多問一句：<b>跑這一行的是哪個程序，它什麼時候重開？</b>這次如果啟動時把門檻印出來，第一天就會看到還是 30。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>紀錄分得出「程式卡住」和「寫檔出不去」，分不出是檔案真的寫不進去，還是執行緒池裡排不到位子。我在同一台電腦上放了一支探針跑 40 分鐘，每 2 秒同時做五件小事，各量各的時間，一共 1,178 輪：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>同時做的小事</th><th>會用到什麼</th><th class="num">慢過 1 秒</th><th class="num">最久</th></tr></thead>
+        <tbody>
+          <tr><td>把 1 KB 寫進檔案，非同步</td><td>執行緒池、寫檔</td><td class="num">244 次</td><td class="num">40.4 秒</td></tr>
+          <tr><td>把 1 KB 寫進檔案，另開一條執行緒同步寫</td><td>寫檔，不經過池子</td><td class="num">129 次</td><td class="num">22.7 秒</td></tr>
+          <tr><td>查一次 localhost 的位址</td><td>執行緒池</td><td class="num">37 次</td><td class="num">36.2 秒</td></tr>
+          <tr><td>產生 64 個位元組的亂數</td><td>執行緒池</td><td class="num">26 次</td><td class="num">34.4 秒</td></tr>
+          <tr><td>計時器自己有沒有準時</td><td>主程式</td><td class="num">5 次</td><td class="num">10.2 秒</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>第一列的時間包含在池子裡排隊，第二列只算真的在寫，所以數字比較小。要是問題出在執行緒池，不經過池子的那次寫檔應該不受影響。卡 3 秒以上的有 58 次，它 58 次都跟著卡；照兩邊記下的秒數推算，其中 52 次恢復的時間差不到 0.1 秒。所以起因是檔案真的寫不進去，池子只是讓後面的等得更久。</p>
+    <p><b>那是硬碟的錯嗎？我本來要這樣寫，對過另一份紀錄才改掉。</b>Windows 有磁碟計數器，量的是檔案系統下面那一層。我同時錄了 21 分鐘，每 2 秒記一次平均，中位數是寫一次花 15 毫秒。錄到的長停頓有 30 次：15 次裡，磁碟的平均寫入時間有超過 50 毫秒的時候；另外 15 次，從頭到尾都沒有。沒有停頓的時候，隨便挑一段一樣長的時間，也有將近三成會碰到超過 50 毫秒，所以前面那 15 次也不能全算在磁碟頭上。最明顯的一次，寫檔卡了 17 秒，中間連續三次取樣，磁碟手上一件工作都沒有。寫一個檔要先經過檔案系統、防毒、驅動程式才到磁碟，卡在哪一段，這份資料看不出來。</p>
+    <p>能確定的是，這不是某一支程式自己的事。前面照啟動器動作量的那支，跟這支探針互不相干，同時在跑的時間有 28 分鐘。那支在這段時間碰到 32 次長停頓，31 次跟這支恢復的時間差不到兩秒。看門狗和 bot 也是兩支程式，遇到的就是這種事。</p>
+    <p>亂數完全不碰檔案，卻也慢了 26 次。我去對時間：這 26 次交出去的那一刻，都已經有四次以上的寫檔還沒完成；不到四次的時候，它一次都沒慢過。查位址的 37 次也一樣。探針量不到每一條執行緒當時在做什麼，不過這正是四條都被寫檔佔住的樣子：不相干的工作也得等。</p>
+    <p>計時器那 5 次遲到，多半是探針自己造成的。它每次發現「剛剛很慢」就同步寫一行紀錄，一樣是寫檔，於是量的人也跟著停。</p>
+    <p>再把整套關係縮成十分之一重做一次：心跳每 0.2 秒，看門狗每秒看一次、超過 3 秒就算死，讓三隻看門狗看同一支程式，遇到的是電腦當時真的發生的停頓。沒有真的砍，只記下「它會砍」：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>看門狗靠什麼判斷</th><th class="num">說「它死了」</th><th class="num">其中太晚</th></tr></thead>
+        <tbody>
+          <tr><td>讀心跳檔，自己也在寫檔（啟動器的做法）</td><td class="num">12 次</td><td class="num">8 次</td></tr>
+          <tr><td>只讀心跳檔</td><td class="num">26 次</td><td class="num">6 次</td></tr>
+          <tr><td>心跳用訊息傳過來，自己也不碰檔案</td><td class="num"><span class="pass">0 次</span></td><td class="num"><span class="pass">0 次</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>這一次也跑了 30 分鐘，跟上面照啟動器動作量的那支幾乎是同一段時間。它每 0.2 秒就寫一次，抓得比較細，算出來卡 3 秒以上的有 47 次，最久 41.9 秒。被看的那支程式沒有一次遲到超過半秒，所以 12 次和 26 次全部是誤判。醒著的看門狗最晚第 4 秒就會喊，喊超過 4 秒的算太晚，最晚的一次喊的是 23 秒。三隻自己停住多久也有量：前兩隻最久都停了 20.9 秒，收訊息的那隻一次都沒有超過半秒。第一隻喊得比較少，我猜是因為它自己也在寫檔，比較常跟著停住，醒來時已經有新的心跳；這一點沒有量。</p>
+    <p class="soft">探針和縮小版是 12 月 23 日晚上跑的。前九天的停頓是不是都同一個原因，紀錄沒有留下直接證據，我把樣子相同的當成同一件事。那九天 bot 停掉 59 次，58 次是看門狗砍的。看停掉之前半分鐘印了什麼：22 次有「寫一次心跳花了…」，10 次只有「event loop 卡住」，那幾次連 bot 的程式也停過；剩下 27 次兩種都沒有，看不出當時的情形。</p>
+  </section>
+
+  <section>
+    <h2>還沒改的</h2>
+    <p>門檻放寬到 120 秒只是少砍，而且到寫這篇的時候，它還沒有真的跑過。把上面的實驗設成 120 秒、看門狗先讀檔，再把滑桿拉到 130 秒，一樣會砍到剛恢復的 bot，紀錄裡也真的有過 163 秒和 194 秒。要根治有兩個方向，專案裡都還沒做：</p>
+    <ul>
+      <li><b>心跳不要經過檔案，看門狗自己也不要碰檔案。</b>啟動器本來就是 bot 的父程序，兩邊可以直接說話。只做前一半要靠運氣。我照十分之一的比例試過，讓看門狗自己停住：心跳走 <code class="nb">process.send</code>，6 次停住，6 次一醒來就誤判；走 bot 的輸出管道，6 次都沒事。差別只在醒來先看時鐘，還是先收訊息。</li>
+      <li><b>看門狗先看自己有沒有遲到。</b>自己這一輪晚了好幾秒，就先不下判斷，下一輪再看。真的要砍之前也再讀一次心跳，擋住 13:01:08 那種準時喊、晚動手的。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>記一句話就好</h2>
+    <p><b>看門狗要先確定自己是醒著的。</b>它靠什麼知道對方還活著，那個東西就不能跟對方一起壞。</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var BEAT = 2;          // 心跳每 2 秒一次
+  var PRINT_OVER = 5;    // 寫超過 5 秒才印紀錄
+  var DOG_STUCK_AT = 12; // 啟動器自己下一次寫檔的時間，真的每次不同
+  var NEXT_LOOK = 15;    // 看門狗每 10 秒看一次，圖裡是第 5、15 秒；停住就等醒來才補看
+  var state = { stall: 53, limit: '30', first: 'dog', sample: 'real' };
+  var $ = function (id) { return document.getElementById(id); };
+
+  /** One stall, start 0, let go at `stall`. Pure: same input, same outcome. */
+  function simulate(stall, limit, first) {
+    var beats = [];
+    for (var t = 0; t < stall; t += BEAT) beats.push({ start: t, age: stall - t });
+    var held = beats.slice(0, 4);
+    var dogStuck = stall > DOG_STUCK_AT;
+    var missed = stall >= NEXT_LOOK;
+    var reads = null;
+    if (missed) reads = first === 'dog' ? held[held.length - 1].age : beats[beats.length - 1].age;
+    var killed = reads !== null && reads > limit;
+    var printed = (killed ? held : beats).filter(function (b) { return b.age > PRINT_OVER; });
+    return { beats: beats, held: held.length, dogStuck: dogStuck, missed: missed, reads: reads, killed: killed, printed: printed };
+  }
+
+  function el(cls, style) {
+    var i = document.createElement('i');
+    i.className = cls;
+    Object.keys(style).forEach(function (k) { i.style[k] = style[k]; });
+    return i;
+  }
+
+  function draw() {
+    var limit = Number(state.limit);
+    var r = simulate(state.stall, limit, state.first);
+    var from = -8, to = Math.max(60, state.stall + 14);
+    var x = function (t) { return ((t - from) / (to - from)) * 100 + '%'; };
+    var w = function (d) { return (d / (to - from)) * 100 + '%'; };
+    var row = Math.max(3.2, Math.min(9, 300 / r.beats.length));
+
+    var plot = $('beats');
+    plot.textContent = '';
+    plot.style.height = Math.max(70, r.beats.length * row + 16) + 'px';
+    plot.appendChild(el('zone', { left: x(0), width: w(state.stall) }));
+    [-6, -4, -2].forEach(function (t) { plot.appendChild(el('ok', { left: x(t), top: '8px', height: '12px' })); });
+    r.beats.forEach(function (b, n) {
+      plot.appendChild(el('beat' + (n < r.held ? '' : ' queue'), { left: x(b.start), width: w(b.age), top: 8 + n * row + 'px', height: Math.max(2, row - 2) + 'px' }));
+    });
+    if (r.killed) plot.appendChild(el('cut', { left: x(state.stall) }));
+    else for (var t = Math.ceil(state.stall / BEAT) * BEAT + 1; t < to; t += BEAT) plot.appendChild(el('ok', { left: x(t), bottom: '8px', height: '12px' }));
+
+    var dog = $('dog');
+    dog.textContent = '';
+    dog.appendChild(el('zone', { left: x(0), width: w(state.stall) }));
+    dog.appendChild(el('look', { left: x(-5) }));
+    dog.appendChild(el('look', { left: x(5) }));
+    if (r.dogStuck) dog.appendChild(el('stuck', { left: x(DOG_STUCK_AT), width: w(state.stall - DOG_STUCK_AT) }));
+    if (r.killed) dog.appendChild(el('cut', { left: x(state.stall) }));
+    else for (var k = Math.max(state.stall, NEXT_LOOK); k < to; k += 10) dog.appendChild(el('look', { left: x(k) }));
+
+    var axis = $('axis');
+    axis.textContent = '';
+    var step = to > 110 ? 30 : to > 64 ? 20 : 10;
+    for (var a = 0; a < to - 2; a += step) {
+      var s = document.createElement('span');
+      s.style.left = x(a);
+      s.textContent = a === 0 ? '開始卡' : a + ' 秒';
+      axis.appendChild(s);
+    }
+    plot.setAttribute('aria-label', '寫檔卡住 ' + state.stall + ' 秒，期間輪到 ' + r.beats.length + ' 次心跳，' + (r.killed ? '最舊的 ' + r.held + ' 次在第 ' + state.stall + ' 秒寫完，bot 就在這時被砍' : '全部等到第 ' + state.stall + ' 秒才寫完'));
+    dog.setAttribute('aria-label', r.dogStuck ? '看門狗從第 ' + DOG_STUCK_AT + ' 秒停住，第 ' + state.stall + ' 秒才醒' + (r.killed ? '，一醒來就砍了 bot' : '，沒有砍') : '看門狗沒有停住，也沒有砍');
+    say(r, limit);
+    print(r);
+  }
+
+  function say(r, limit) {
+    var v = $('verdict');
+    var head, small;
+    var waiting = r.beats.length - r.held;
+    if (r.killed) {
+      head = '砍。看門狗說「卡住 ' + r.reads + ' 秒」。';
+      small = '可是寫檔在這一秒已經恢復，bot 剛寫完最舊的 ' + r.held + ' 次心跳。看門狗讀到其中一次，裡面的時間是 ' + r.reads + ' 秒前。' + (waiting ? '另外 ' + waiting + ' 次還在排隊，沒有機會寫。' : '');
+    } else if (!r.dogStuck) {
+      head = '沒砍。';
+      small = '卡得不夠久，看門狗自己還沒有停住，讀到的心跳也沒有超過 ' + limit + ' 秒。';
+    } else if (!r.missed) {
+      head = '沒砍。';
+      small = '看門狗停住了一下，醒來的時候還沒輪到它看下一次。等輪到了，bot 已經把積欠的心跳寫完。';
+    } else if (state.first === 'bot') {
+      head = '沒砍。';
+      small = 'bot 先把積欠的 ' + r.beats.length + ' 次心跳全部寫完，看門狗讀到的是最新那一次。' + (simulate(state.stall, limit, 'dog').killed ? '同樣的停頓，差別只在誰先跑。' : '這次卡得不夠久，換看門狗先跑也不會砍。');
+    } else {
+      head = '沒砍。';
+      small = '看門狗讀到的時間是 ' + r.reads + ' 秒前，沒有超過 ' + limit + ' 秒。bot 接著把積欠的心跳寫完。';
+    }
+    v.className = 'verdict ' + (r.killed ? 'block' : 'pass');
+    v.textContent = head;
+    var s = document.createElement('small');
+    s.textContent = small;
+    v.appendChild(s);
+  }
+
+  function print(r) {
+    var out = [];
+    if (r.killed) out.push('[看門狗] bot1 heartbeat 卡住 ' + r.reads + ' 秒 — 終止重啟');
+    var p = r.printed.map(function (b) { return '[heartbeat] 寫一次心跳花了 ' + b.age + ' 秒'; });
+    if (p.length > 7) p = p.slice(0, 4).concat('（中間還有 ' + (p.length - 6) + ' 行）', p.slice(-2));
+    out = out.concat(p);
+    if (r.killed) out.push('[main] 結束 (code null) [被終止]');
+    $('log').textContent = out.length ? out.join('\n') : '（什麼都沒印）';
+  }
+
+  var SAMPLES = {
+    loop: {
+      text: '[heartbeat] event loop 卡住 19 秒（執行中: 無，佇列 0）',
+      say: '只有一行。計時器自己遲到了，卡住的那段時間裡，一次心跳都沒有開始。'
+    },
+    pool: {
+      text: '[heartbeat] 寫一次心跳花了 10 秒（掃專案 0ms、查鎖 0ms、其餘 10067ms；執行中: 無，佇列 0）\n[heartbeat] 寫一次心跳花了 8 秒（掃專案 0ms、查鎖 0ms、其餘 8056ms；執行中: 無，佇列 0）\n[heartbeat] 寫一次心跳花了 6 秒（掃專案 0ms、查鎖 0ms、其餘 6043ms；執行中: 無，佇列 0）',
+      say: '10、8、6，三行同時印出來。計時器準時，是寫檔的執行緒被別的工作佔走了。'
+    },
+    real: {
+      text: '[heartbeat] 寫一次心跳花了 79 秒（…其餘 78594ms；執行中: 無，佇列 0）\n[heartbeat] 寫一次心跳花了 77 秒（…）\n[heartbeat] 寫一次心跳花了 75 秒（…）\n（73、71、69 … 一路往下，中間 31 行）\n[heartbeat] 寫一次心跳花了 10 秒（…）\n[heartbeat] 寫一次心跳花了 8 秒（…）\n[heartbeat] 寫一次心跳花了 6 秒（…）',
+      say: '同一秒印出 37 行，從 79 秒到 6 秒，差不多每 2 秒一格，照秒數排起來就是一排樓梯。那時候 bot 沒有在跑任何工作。'
+    }
+  };
+  function sample() {
+    $('sample').textContent = SAMPLES[state.sample].text;
+    $('sampleSay').textContent = SAMPLES[state.sample].say;
+  }
+
+  document.querySelectorAll('.opts').forEach(function (group) {
+    var key = group.getAttribute('data-group');
+    var buttons = group.querySelectorAll('button');
+    function mark() { buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === state[key])); }); }
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        state[key] = b.getAttribute('data-v');
+        mark();
+        if (key === 'sample') sample(); else draw();
+      });
+    });
+    mark();
+  });
+  $('stall').addEventListener('input', function () {
+    state.stall = Number(this.value);
+    $('stallOut').textContent = state.stall + ' 秒';
+    draw();
+  });
+  /* 看門狗 137 次喊出的秒數，從啟動器的紀錄檔數出來的 */
+  [['30-40', 56], ['41-50', 33], ['51-60', 18], ['61-70', 7], ['71-80', 6], ['81-90', 8], ['91-100', 2], ['101 以上', 7]].forEach(function (bin, n) {
+    var col = document.createElement('div');
+    if (n === 0) col.className = 'ok';
+    var count = document.createElement('b');
+    count.textContent = bin[1];
+    var bar = document.createElement('i');
+    bar.style.height = bin[1] * 2.4 + 'px';
+    var name = document.createElement('span');
+    name.textContent = bin[0];
+    col.append(count, bar, name);
+    $('hist').appendChild(col);
+  });
+
+  draw();
+  sample();
+})();
+</script>
+</body>
+</html>
