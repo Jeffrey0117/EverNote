@@ -160,7 +160,7 @@ return function sortSoon() {
 }</code></pre>
     <p>正在忙的時候被叫，只把旗子舉起來。這一輪看完，旗子舉著，就把資料夾從頭再掃一次。掃到的是那一刻全部的圖，所以中間來了幾張、被叫幾次，都不用記。</p>
     <p>要做的事放在資料夾裡，還有一個好處：關掉程式也不會忘。我寫了一支只跑這個函式的小程式，在看第一張的時候把它結束，重開以後叫一次，四張都分好了。改成把檔名記在陣列裡，重開後四張都還在外面。</p>
-    <p>這跟髒旗標（dirty flag）是同一個想法：只記「有變」，不記變了幾次。webpack 的 watch 裡也有一支，叫 invalid：編譯到一半，有人呼叫 <code>invalidate()</code> 要它重編，就把它設成 true，編完再編一次。</p>
+    <p>這跟<a href="https://gameprogrammingpatterns.com/dirty-flag.html" rel="noopener">髒旗標</a>（dirty flag）是同一個想法：只記「有變」，不記變了幾次。webpack 的 watch 裡也有<a href="https://github.com/webpack/webpack/blob/v5.114.2/lib/watch/Watching.js#L487-L489" rel="noopener">一支，叫 invalid</a>：編譯到一半，有人呼叫 <code>invalidate()</code> 要它重編，就把它設成 true，編完再編一次。</p>
   </section>
 
   <section>
@@ -178,7 +178,7 @@ return function sortSoon() {
       <li><b>看不出來，才舉旗子。</b>伺服器的資料換了，手上這份自己不會知道，只能靠有人說。說一百次，也只要記一次。</li>
       <li><b>通知本身就是內容，一支旗子就不夠。</b>按讚 101 下，每一下都要算，那就排隊。或是先把每一下寫下來，再叫程式去數，就又看得出來了。音量拉桿也帶著內容，可是只有最後的位置算數，記住最後一個值就夠。</li>
     </ul>
-    <p>webpack 的 watch 剛好兩種都用。有人叫它重編，它看不出來，就靠前面說的那支旗子。編譯到一半有檔案變了，它看得出來，所以不用旗子。它是先放手，再回頭看哪些檔案變過，看到有變就自己再編一次，所以那一眼要等也沒關係。</p>
+    <p>webpack 的 watch 剛好兩種都用。有人叫它重編，它看不出來，就靠前面說的那支旗子。編譯到一半有檔案變了，它看得出來，所以不用旗子。它是<a href="https://github.com/webpack/webpack/blob/v5.114.2/lib/watch/Watching.js#L374-L388" rel="noopener">先放手，再回頭看</a>哪些檔案變過，看到有變就自己再編一次，所以那一眼要等也沒關係。</p>
     <p>那全部都排隊呢？每叫一次就輪到一次，失敗有接住的話，就不會漏。梗圖這樣做平常也不貴，多出來的只是去看一個空的資料夾，一次大約 0.1 毫秒。換成重抓資料就貴了，叫 101 次，就真的跟伺服器要 101 次。梗圖的代價在 AI 壞掉的時候：叫了 100 次，它照樣試 101 次，每次都是同一張。</p>
     <p>照這樣說，dukppt 的梗圖是第一種，看一眼資料夾也不用等，<b>旗子其實可以不要</b>。我在副本上把旗子拿掉，改成讀到資料夾空了為止，相關的兩個測試檔 22 個測試全過，其中會叫到分類的有 3 個。它還多接到一種圖：看到一半，有人用檔案總管直接丟一張進去，沒有叫程式。旗子只知道別人告訴它的事，那一張要等下次。</p>
     <p>再看一眼也有代價。做失敗的那一張還留在原地，沒有配一條「失敗就停」，它會一直試下去。dukppt 本來就有這一條。可是停了以後，看到一半有人叫的那次也不算數，剩下的要等下次。這一點，放對地方的旗子比較好。</p>
@@ -214,7 +214,8 @@ function refreshAndWait() {
   trip = refresh()
   return trip
 }</code></pre>
-    <p>記住的要是 refresh() 還回來的整趟。記成 oneRound() 那一輪，等到的還是舊資料。放手的還是上面那一行，沒有搬家。</p>
+    <p><b>包了以後，對外只給 refreshAndWait 這一個。</b>有人還直接叫 refresh()，那一趟就沒有記進 trip。後面要等的人拿到的是空的，或是更早就做完的那一趟，一等就過，看到的還是舊資料，也不會報錯。</p>
+    <p>記住的要是 refresh() 還回來的整趟。記成 oneRound() 那一輪，等到的還是舊資料。放手的還是 refresh() 裡 <code>running = false</code> 那一行，沒有搬家。</p>
     <p>四條裡的後兩條，dukppt 現在的寫法都差一點。看一張失敗，它就直接收工，舉著的旗子不算數，剩下的圖要等下一次有人叫。放手交給後面的 <code>.finally</code>，它要等目前這一段跑完才輪得到，跟最後一次看旗子之間就有一條縫。</p>
     <p>這條縫有多大？我讓 AI 的答案和新的圖各等一次真的讀檔，新的圖再隨機晚 0 到 4 個 await，去撞它。兩萬兩千多回合一次都沒撞到，因為它們是兩個不同的事件。只改成等同一次讀檔，三萬六千多回合就漏了七千多次，全是剛好晚 2 個的那些。真的去問 AI，不會這麼剛好。</p>
     <p>還有一種叫法，每次都會漏：資料夾空的時候叫了一次，同一步裡又放進一張，再叫一次。dukppt 沒有地方這樣叫。上面那段程式，這兩種都不漏。</p>
@@ -229,8 +230,8 @@ function refreshAndWait() {
         <tr><td>來 1 張，叫 1 次</td><td class="block">漏 1 張</td><td>不漏，掃 3 輪</td><td>不漏，掃 2 輪</td><td>不漏，掃 2 輪</td></tr>
         <tr><td>來 10 張，叫 10 次</td><td class="block">漏 10 張</td><td>不漏，掃 3 輪</td><td>不漏，掃 2 輪</td><td>不漏，掃 11 輪</td></tr>
         <tr><td>來 100 張，叫 100 次</td><td class="block">漏 100 張</td><td class="pass">不漏，掃 3 輪</td><td class="pass">不漏，掃 2 輪</td><td>不漏，掃 101 輪</td></tr>
-        <tr><td>來 100 張，叫 100 次，AI 一直壞</td><td>試 1 次</td><td class="pass">試 1 次</td><td class="pass">試 1 次（上面那種寫法：2 次）</td><td class="block">試 101 次</td></tr>
-        <tr><td>來 1 張，叫 1 次，正在看的那張失敗</td><td class="block">剩 4 張</td><td class="block">剩 4 張</td><td class="block">剩 4 張（上面那種寫法：都分好）</td><td>都分好</td></tr>
+        <tr><td>來 100 張，叫 100 次，AI 一直壞</td><td>試 1 次</td><td class="pass">試 1 次</td><td class="pass">試 1 次（第三節那種寫法：2 次）</td><td class="block">試 101 次</td></tr>
+        <tr><td>來 1 張，叫 1 次，正在看的那張失敗</td><td class="block">剩 4 張</td><td class="block">剩 4 張</td><td class="block">剩 4 張（第三節那種寫法：都分好）</td><td>都分好</td></tr>
         <tr><td>來 1 張，沒有叫</td><td class="block">漏 1 張</td><td class="pass">不漏</td><td class="block">漏 1 張</td><td class="block">漏 1 張</td></tr>
       </tbody></table></div>
     <p>「再看一眼」多掃的那一輪，就是最後確認真的空了的那一次。這裡只算重新找有哪些圖還沒分的次數。問 AI 前後還會讀資料夾，看有哪些分類，沒有算進去。</p>
@@ -472,6 +473,15 @@ function createSorter({ dir, look }) {
     $('jobs-say').appendChild(el('small', '畫底線的是做得對的裡面最省的那一種，次數一樣就挑不用多記東西的。這些次數都是你的瀏覽器剛剛跑出來的。'));
   });
 })();
+
+// 太寬、要左右捲的程式碼和表格，用鍵盤也捲得到
+const reachWide = () => document.querySelectorAll('pre, .tablewrap').forEach((box) => {
+  if (box.scrollWidth > box.clientWidth) box.setAttribute('tabindex', '0')
+  else box.removeAttribute('tabindex')
+})
+addEventListener('load', reachWide)
+addEventListener('resize', reachWide)
+addEventListener('click', () => setTimeout(reachWide))
 </script>
 </body>
 </html>
