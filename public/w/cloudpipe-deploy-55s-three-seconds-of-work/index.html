@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>部署要 55 秒，真正做事只有 3 秒</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.ctl[aria-disabled="true"] { opacity: 0.4; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .act { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:disabled { cursor: default; }
+.opts button:focus-visible, .act:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stats div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); min-width: 0; }
+.stats small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.stats span { font-family: var(--font-code); font-size: 15px; font-weight: 700; }
+.stats .jump { color: var(--block); }
+.stats .still { color: var(--pass); }
+@media (max-width: 620px) { .stats { grid-template-columns: 1fr 1fr; } }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+/* 這幾頁共用的小零件 */
+.stats.three { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 620px) { .stats.three { grid-template-columns: 1fr; } }
+input[type="range"] { width: 100%; accent-color: var(--ink); }
+input[type="text"] { font-family: var(--font-code); font-size: 14px; width: 100%; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.bad { color: var(--block); font-weight: 700; }
+.good { color: var(--pass); font-weight: 700; }
+.lane { display: flex; flex-direction: column; gap: 4px; }
+.lane .cap { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 700; flex-wrap: wrap; }
+.track { position: relative; height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
+.track i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--block); }
+.track i.ok { background: var(--pass); width: 4px; }
+.track .up { position: absolute; top: 0; bottom: 0; right: 0; background: var(--code-hl); }
+.axis { display: flex; justify-content: space-between; font-family: var(--font-code); font-size: 12px; color: var(--soft); }
+.bar { display: flex; height: 44px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); }
+.bar span { transition: width .3s; height: 100%; }
+.k-work { background: var(--pass); } .k-pm2 { background: var(--soft); } .k-wait { background: var(--block); } .k-dns { background: var(--mark); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+.legend b { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; }
+@media (prefers-reduced-motion: reduce) { .bar span { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>部署要 55 秒，真正做事只有 3 秒</h1>
+    <p class="lead">CloudPipe 是我自己的部署平台。一個不用建置的專案，推上去要等 55 秒，其中抓程式、合併大約 3 秒。這次先拿掉一定是白等的部分，再替剩下的裝上計時。</p>
+    <p>這篇拆三件事：先睡再問為什麼貴、只要做一次的事就記下來、不知道慢在哪的時候先量不要先改。</p>
+    <p class="soft">數字來自設計紀錄、部署紀錄，和我把新舊兩版程式各跑一次的結果。哪個是哪個，文中會標。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次：55 秒花在哪</h2>
+    <p>下面是 2026 年 12 月 8 日一次真的部署，時間從它自己的紀錄算出來。這個專案沒有建置步驟，部署用的是藍綠切換：新版先在臨時的 port 起來，確認活著，流量切過去，再把正式 port 換成新版。所以同一個服務要啟動兩次，也要檢查兩次。</p>
+    <p>按下面兩個改動，看長條怎麼變短。</p>
+    <div class="lab">
+      <div class="opts" role="group" aria-label="套用哪些改動">
+        <button type="button" data-t="poll" aria-pressed="false">健康檢查：馬上問，一直問</button>
+        <button type="button" data-t="dns" aria-pressed="false">DNS：建過就記住</button>
+      </div>
+      <div class="bar" id="bar" role="img" aria-label="一次部署的時間分布"></div>
+      <div class="legend" id="legend"></div>
+      <div class="stats three" aria-live="polite">
+        <div><small>整次部署（推算）</small><span id="total"></span></div>
+        <div><small>比原本少</small><span id="saved"></span></div>
+        <div><small>啟動和換掉程序占</small><span id="share"></span></div>
+      </div>
+    </div>
+    <p>兩個都按下去，剩 42 秒左右，而且快九成是同一種顏色。第三節會講那一塊。</p>
+  </section>
+
+  <section>
+    <h2>一、先睡再問，最快也要睡完</h2>
+    <p>原本的健康檢查長這樣：最多試 5 次，每次<b>先睡 3 秒再問</b>。</p>
+    <pre><code><span class="dim">// 舊版，簡化過</span>
+for (let i = 0; i &lt; retries; i++) {
+  <span class="hl">await sleep(delay);</span>              <span class="dim">// 3 秒，服務早就好了也照睡</span>
+  if (await ask(url)) return true;
+}
+return false;</code></pre>
+    <p>服務半秒就起來，你還是付 3 秒。一次部署檢查兩遍，就是 6 秒。新版馬上問，沒回應就隔 250 毫秒再問，最多大約等 15 秒，跟以前差不多。</p>
+    <p>可是馬上問有個風險。一個啟動完就會掛的程式，可能在掛掉前剛好答了你一次。舊版也擋不住這個，只是睡 3 秒通常讓它有時間先掛掉。所以新版要<b>答兩次，中間隔 700 毫秒</b>，才算活著。</p>
+    <pre><code><span class="dim">// src/core/health-poll.js，節錄</span>
+while (Date.now() &lt; deadline) {
+  const first = await ask(port, endpoint, requestTimeoutMs);
+  if (first.ok) {
+    <span class="hl">await sleep(confirmMs);</span>                         <span class="dim">// 700 ms</span>
+    <span class="hl">const second = await ask(port, endpoint, requestTimeoutMs);</span>
+    if (second.ok) return true;
+  }
+  await sleep(Math.min(intervalMs, Math.max(0, deadline - Date.now())));
+}</code></pre>
+  </section>
+
+  <section>
+    <h2>再玩一次：服務幾秒後起來</h2>
+    <p>拉動「服務幾秒後起來」。每條線是一次詢問，紅的還不算過，綠的那條是判定活著的時間。有底色的那段是服務已經起來的時間。</p>
+    <div class="lab">
+      <label class="ctl"><b>服務在 <span id="bootv"></span> 秒後起來</b>
+        <input type="range" id="boot" min="0" max="16" step="0.1" value="0.5"></label>
+      <div class="opts"><button type="button" id="dies" aria-pressed="false">這個程式答一次就掛</button></div>
+      <div class="lane"><div class="cap"><span>舊：先睡 3 秒再問</span><span id="oldr"></span></div><div class="track" id="oldt"></div></div>
+      <div class="lane"><div class="cap"><span>新：馬上問，每 0.25 秒一次，答兩次才算</span><span id="newr"></span></div><div class="track" id="newt"></div></div>
+      <div class="axis"><span>0 秒</span><span>4</span><span>8</span><span>12</span><span>16</span></div>
+      <p class="soft" id="say" aria-live="polite"></p>
+    </div>
+    <p>拉到 2.9 秒看看：<b>新的反而比較慢。</b>舊版剛好在第 3 秒問到，新版還要多等 0.7 秒確認。省下來的時間不是每一種情況都有，因為大部分服務起得快，整體才划算。</p>
+    <p class="soft">這個實驗沒算每次詢問本身的幾毫秒，所以會比下面表裡的實測快一點點。</p>
+  </section>
+
+  <section>
+    <h2>二、只要做一次的事，做完記下來</h2>
+    <p>每次部署都會替設定裡的每個網域跑一次「建立 DNS 紀錄」的指令，一次大約 3 秒。那筆紀錄第一次部署就建好了，之後每次都是重建一個已經存在的東西。上面那次部署跑了三次，花了 8.6 秒。</p>
+    <p>改法是把建成功的寫進一個檔，下次看到就跳過。難的不是記住，是<b>什麼時候該忘記</b>：</p>
+    <ul>
+      <li><b>失敗不記。</b>這次沒建成，下次部署會再試。</li>
+      <li><b>平台自己刪掉紀錄時，馬上忘。</b>刪除的那段程式會順手通知。</li>
+      <li><b>超過一天，下次部署重做一次。</b>有人在平台外面把紀錄刪了，隔天之後的下一次部署會補回來。</li>
+    </ul>
+    <pre><code><span class="dim">// src/core/dns-routes.js，節錄</span>
+if (Number.isFinite(at) &amp;&amp; now() - at &lt; maxAgeMs) return 'known';
+try {
+  await run(tunnelId, hostname);
+} catch {
+  <span class="hl">return 'failed';</span>        <span class="dim">// 不寫下來</span>
+}
+<span class="dim">// 再讀一次檔：指令在跑的時候，別的部署可能也寫了</span>
+save(file, { ...load(file), [key(tunnelId, hostname)]: new Date(now()).toISOString() });
+return 'created';</code></pre>
+    <p>順便修了一件事：這個指令原本用同步的方式跑，跑的那幾秒整個平台不能回應別人。現在改成不卡住的寫法。</p>
+  </section>
+
+  <section>
+    <h2>三、不知道慢在哪，就先裝計時</h2>
+    <p>最大的一塊是啟動程序。臨時 port 那次大約 17 秒，正式 port 那次連刪掉舊的差不多 20 秒。設計紀錄想過把啟動方式從指令列換成直接呼叫，但當時沒有人知道那 17 秒花在哪：是 PM2（負責啟動和管理程序的工具）自己慢，還是我們的服務起得慢？而且用指令列是有原因的，有些設定只有用指令列才能覆寫。</p>
+    <p>所以這次不動它，只加五行計時。隔天的部署紀錄就把範圍縮小了：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>步驟（12 月 13 日，三次部署）</th><th>最短</th><th>最長</th></tr></thead>
+      <tbody>
+        <tr><td>啟動，臨時 port</td><td class="mono">18 477 ms</td><td class="mono">18 895 ms</td></tr>
+        <tr><td>等新版回應</td><td class="mono">712 ms</td><td class="mono">727 ms</td></tr>
+        <tr><td>刪掉舊版</td><td class="mono">2 224 ms</td><td class="mono">2 592 ms</td></tr>
+        <tr><td>等舊版讓出 port</td><td class="mono">31 ms</td><td class="mono">47 ms</td></tr>
+        <tr><td>啟動，正式 port</td><td class="mono">18 295 ms</td><td class="mono">18 737 ms</td></tr>
+      </tbody></table></div>
+    <p>看第二列。確認活著本來就固定要隔 700 毫秒，量到 712 到 727，代表<b>啟動指令一回來，第一次問就有人答了</b>。指令回來之後，已經沒有東西可以省。要省就只剩指令裡面那 18 秒，兩次加起來大約 37 秒。</p>
+    <p>這五行也有答不了的：<b>那 18 秒是 PM2 自己慢，還是服務在裡面慢慢起來，它分不出來。</b>要再往裡面量一層，記下服務第一次能回應的時間。到 12 月 23 日，這一塊還沒動手改。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>我把舊的檢查和新的檢查從版本紀錄裡拿出來，對同一種假服務各跑一次，單位是毫秒：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>假服務</th><th>舊</th><th>新</th></tr></thead>
+      <tbody>
+        <tr><td>一開始就在</td><td class="mono">3 034</td><td class="mono"><span class="pass">980</span></td></tr>
+        <tr><td>0.5 秒後起來</td><td class="mono">3 007</td><td class="mono"><span class="pass">1 236</span></td></tr>
+        <tr><td>2.9 秒後起來</td><td class="mono"><span class="pass">3 016</span></td><td class="mono">3 854</td></tr>
+        <tr><td>3.1 秒後起來</td><td class="mono">6 014</td><td class="mono"><span class="pass">3 862</span></td></tr>
+        <tr><td>5 秒後起來</td><td class="mono">6 025</td><td class="mono">5 956</td></tr>
+        <tr><td>答一次就掛（只給 3 秒）</td><td class="mono"><span class="block">判定活著</span></td><td class="mono"><span class="pass">判定沒活</span></td></tr>
+      </tbody></table></div>
+    <p>健康檢查和 DNS 記憶一共 12 個測試，我跑的時候全過。</p>
+    <p><b>整次部署有沒有變快？還不能把話說死。</b>我查得到的紀錄裡，改完後走完整流程的只有上面三次，分別是 47.6、52.9、57.8 秒，沒有到設計紀錄預估的 40 秒。原因看得見：這三個專案都是改版後第一次部署，DNS 還是要花那幾秒；最長那次還多了 11 秒安裝套件；啟動和換掉程序那一段也比 12 月 8 日那次久，大約 40 秒對 37 秒。兩次健康檢查從各 3 秒變成各 0.7 秒，這是確定省下的；DNS 那幾秒我還沒在紀錄裡看到被跳過的例子。</p>
+    <p>記一句話就好：<b>確定是白等的先拿掉，不確定的先裝計時，下一步讓數字決定。</b></p>
+  </section>
+</main>
+<script>
+(function () {
+  var on = { poll: false, dns: false };
+  var kinds = { work: '抓程式、合併', pm2: '啟動、換掉程序', wait: '健康檢查', dns: 'DNS 指令' };
+  function parts() {
+    var hc = on.poll ? 0.72 : 3;
+    return [['work', 3.16], ['pm2', 17.39], ['wait', hc], ['pm2', 19.88], ['wait', hc], ['dns', on.dns ? 0 : 8.62]];
+  }
+  var FULL = 3.16 + 17.39 + 3 + 19.88 + 3 + 8.62;
+  function bar() {
+    var list = parts(), sum = {}, total = 0;
+    list.forEach(function (p) { sum[p[0]] = (sum[p[0]] || 0) + p[1]; total += p[1]; });
+    var box = document.getElementById('bar');
+    if (!box.children.length) list.forEach(function (p) { var s = document.createElement('span'); s.className = 'k-' + p[0]; box.appendChild(s); });
+    list.forEach(function (p, i) { box.children[i].style.width = (p[1] / FULL * 100) + '%'; });
+    var legend = document.getElementById('legend');
+    legend.textContent = '';
+    Object.keys(kinds).forEach(function (k) {
+      var item = document.createElement('span'), dot = document.createElement('b');
+      dot.className = 'k-' + k; item.appendChild(dot);
+      item.appendChild(document.createTextNode(kinds[k] + ' ' + sum[k].toFixed(1) + ' 秒'));
+      legend.appendChild(item);
+    });
+    document.getElementById('total').textContent = total.toFixed(1) + ' 秒';
+    document.getElementById('saved').textContent = (FULL - total).toFixed(1) + ' 秒';
+    document.getElementById('share').textContent = Math.round(sum.pm2 / total * 100) + '%';
+  }
+  document.querySelectorAll('[data-t]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      on[b.dataset.t] = !on[b.dataset.t];
+      b.setAttribute('aria-pressed', String(on[b.dataset.t]));
+      bar();
+    });
+  });
+  bar();
+
+  var BUDGET = 15, SPAN = 16, dies = false;
+  // Each returns { ticks: [[t, passed]], end, ok }. A service that dies answers exactly one question.
+  function oldCheck(boot) {
+    var ticks = [];
+    for (var i = 1; i <= 5; i++) { var t = i * 3, ok = t >= boot; ticks.push([t, ok]); if (ok) return { ticks: ticks, end: t, ok: true }; }
+    return { ticks: ticks, end: BUDGET, ok: false };
+  }
+  function newCheck(boot) {
+    var ticks = [], t = 0, answered = false;
+    while (t < BUDGET) {
+      var up = t >= boot && !(dies && answered);
+      if (up) {
+        answered = true;
+        ticks.push([t, false]);
+        t += 0.7;
+        if (!dies) { ticks.push([t, true]); return { ticks: ticks, end: t, ok: true }; }
+      }
+      ticks.push([t, false]);
+      t += 0.25;
+    }
+    return { ticks: ticks, end: BUDGET, ok: false, asked: answered };
+  }
+  function lane(id, res, boot) {
+    var box = document.getElementById(id);
+    box.textContent = '';
+    if (boot < SPAN && !dies) { var up = document.createElement('div'); up.className = 'up'; up.style.left = boot / SPAN * 100 + '%'; box.appendChild(up); }
+    res.ticks.forEach(function (k) { var i = document.createElement('i'); if (k[1]) i.className = 'ok'; i.style.left = 'min(' + k[0] / SPAN * 100 + '%, calc(100% - 4px))'; box.appendChild(i); });
+  }
+  function label(id, res) {
+    var el = document.getElementById(id);
+    var wrong = dies && res.ok;
+    el.textContent = res.ok ? (wrong ? '誤判活著，' : '判定活著，') + res.end.toFixed(2) + ' 秒' : '15 秒內沒過';
+    el.className = wrong ? 'bad' : res.ok || dies ? 'good' : 'bad';
+  }
+  function play() {
+    var boot = Number(document.getElementById('boot').value);
+    document.getElementById('bootv').textContent = boot.toFixed(1);
+    var o = oldCheck(boot), n = newCheck(boot);
+    lane('oldt', o, boot); lane('newt', n, boot); label('oldr', o); label('newr', n);
+    var d = o.end - n.end, say;
+    if (dies) say = o.ok && !n.asked ? '太晚才起來，新的 15 秒內沒問到它，不放行。舊的剛好問到一次，就放行了一個已經掛掉的程式。' : o.ok ? '舊的只問到一次就放行，流量會切到一個已經掛掉的程式。新的第二次沒人答，不放行。' : '太晚才起來，兩個都不放行。';
+    else if (!o.ok && !n.ok) say = '超過 15 秒，兩個都放棄。願意等多久，新舊差不多。';
+    else if (o.ok && n.ok) say = Math.abs(d) < 0.005 ? '一樣快。' : d > 0 ? '新的快 ' + d.toFixed(2) + ' 秒。一次部署檢查兩遍。' : '新的慢 ' + (-d).toFixed(2) + ' 秒，多花在第二次確認。';
+    else say = '一個過、一個沒過。';
+    document.getElementById('say').textContent = say;
+  }
+  document.getElementById('boot').addEventListener('input', play);
+  document.getElementById('dies').addEventListener('click', function () { dies = !dies; this.setAttribute('aria-pressed', String(dies)); play(); });
+  play();
+})();
+</script>
+</body>
+</html>
