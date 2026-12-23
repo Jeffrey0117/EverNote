@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>每期 5 包，為什麼拿得到 12 包</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.ctl[aria-disabled="true"] { opacity: 0.4; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .act { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:disabled { cursor: default; }
+.opts button:focus-visible, .act:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stats div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); min-width: 0; }
+.stats small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.stats span { font-family: var(--font-code); font-size: 15px; font-weight: 700; }
+.stats .jump { color: var(--block); }
+.stats .still { color: var(--pass); }
+@media (max-width: 620px) { .stats { grid-template-columns: 1fr 1fr; } }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+/* 這幾頁共用的小零件 */
+.stats.three { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 620px) { .stats.three { grid-template-columns: 1fr; } }
+input[type="range"] { width: 100%; accent-color: var(--ink); }
+input[type="text"] { font-family: var(--font-code); font-size: 14px; width: 100%; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.bad { color: var(--block); font-weight: 700; }
+.good { color: var(--pass); font-weight: 700; }
+.lane { display: flex; flex-direction: column; gap: 4px; }
+td.mono { white-space: nowrap; }
+.lane .cap { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 700; flex-wrap: wrap; }
+.bar { display: flex; height: 38px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); }
+.bar span { height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+.legend b { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; }
+.k-list { background: var(--pass); } .k-wait { background: var(--block); } .k-script { background: var(--mark); } .k-conf { background: var(--soft); }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.steps span { font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); line-height: 1.6; }
+.steps .give { background: var(--pass); color: var(--paper); border-color: transparent; }
+.steps .over { background: var(--block); color: var(--paper); border-color: transparent; }
+.when { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } @media (max-width: 620px) { .when { grid-template-columns: 1fr; } }
+input[type="datetime-local"] { font-family: var(--font-code); font-size: 14px; width: 100%; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; background: var(--panel); min-height: 58px; }
+.card small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+<section>
+    <h1>每期 5 包，為什麼拿得到 12 包</h1>
+    <p class="lead">Clipay 是我做的翻譯字幕市集，訂閱的人每期可以拿 5 包。程式明明有數，數完才給。可是有兩種情況會數錯：數得太早，還有從太晚的日期開始數。</p>
+    <p>這篇拆三件事：Node 一次只跑一段程式，為什麼還是會搶；「往前推一個月」為什麼推到這個月；算不出來的時候，該往哪一邊退。</p>
+    <p class="soft">兩個問題都在 2026 年 12 月 23 日修好並部署。文中的結果是我把修正前後兩版程式各跑一次得到的。</p>
+  </section>
+
+  <section>
+    <h2>先玩一次：12 個請求一起來</h2>
+    <p>額度是 5 包。選一種送法，看伺服器裡「數」和「給」的順序。</p>
+    <div class="lab">
+      <div class="ctl"><b>怎麼送</b><div class="opts" role="group" aria-label="怎麼送">
+        <button type="button" data-how="apart" aria-pressed="true">12 條連線，同時送</button>
+        <button type="button" data-how="pipe" aria-pressed="false">同一條連線，一次塞 12 個</button></div></div>
+      <div class="ctl"><b>程式</b><div class="opts" role="group" aria-label="哪一版程式">
+        <button type="button" data-ver="old" aria-pressed="true">舊：先數，等一下，再給</button>
+        <button type="button" data-ver="new" aria-pressed="false">新：給的當下再數</button></div></div>
+      <div class="steps" id="steps" aria-label="伺服器裡的順序"></div>
+      <div class="stats three" aria-live="polite">
+        <div><small>額度</small><span>5 包</span></div>
+        <div><small>實際給出</small><span id="got"></span></div>
+        <div><small>被擋下</small><span id="no"></span></div>
+      </div>
+      <p class="soft" id="say"></p>
+    </div>
+    <p class="soft">這裡真的在你的瀏覽器裡跑了 12 個非同步函式，順序是跑出來的，不是畫好的。</p>
+  </section>
+
+  <section>
+    <h2>一、中間有 await，數過的就過期了</h2>
+    <p>舊版的流程簡化後是這樣：</p>
+    <pre><code><span class="dim">// 修正前，簡化過</span>
+const me = <span class="hl">await standing(user)</span>;             <span class="dim">// 裡面數了這期拿過幾包</span>
+if (me.left &lt;= 0) return json(res, 409, …);
+store.claimBundle({ … });                     <span class="dim">// 給，不再看額度</span></code></pre>
+    <p>大家常說 Node 一次只跑一段，不會搶。前半句對。但是<b>每個 <code>await</code> 都是一個讓別人先跑的地方</b>。12 個請求都數完了才輪到第一個給，12 個看到的都是「已經拿了 0 包」。</p>
+    <p>修法不是把 <code>await</code> 拿掉，是在給的那一刻再數一次，而且數和給放在同一個交易裡，中間沒有任何 <code>await</code>：</p>
+    <pre><code><span class="dim">// server/store-bundles.js，節錄</span>
+return tx(() =&gt; {
+  const bundle = checkTakeable(buyerId, bundleId);
+  <span class="hl">if (claimsSince(buyerId, since) &gt;= quota)</span> fail(`這期的 ${quota} 包已經拿完了`, 409);
+  return insertOrder({ buyerId, buyerEmail, bundle, total: 0, status: 'claimed', … });
+});</code></pre>
+    <p>外面那次數還留著，用來早一點給出好懂的訊息。<b>但真正算數的是裡面那次。</b></p>
+  </section>
+
+  <section>
+    <h2>二、它很難遇到，這才麻煩</h2>
+    <p>我原本以為同時按就會出事。用真的 HTTP 去試，結果不是。</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>舊版，各跑 20 輪，每輪 12 個請求</th><th>訂閱狀態已在快取</th><th>要先去問金流服務</th></tr></thead>
+      <tbody>
+        <tr><td>12 個一般請求同時送</td><td class="mono">每輪 5 包</td><td class="mono">每輪 5 包</td></tr>
+        <tr><td>同一條連線一次塞 12 個</td><td class="mono"><span class="block">每輪 12 包</span></td><td class="mono">每輪 5 包</td></tr>
+      </tbody></table></div>
+    <p class="soft">這個實驗的登入檢查是假的，會立刻回答；金流服務也是我開在本機的替身。所以它量的是「拿合集」這段程式，不是整個網站。</p>
+    <p>四格裡只有一格會錯。我的理解是這樣：這裡從「數」到「給」之間的 <code>await</code> 很短，沒有真的去等網路。一般的請求一個一個進來，前一個會先跑完。要去問金流服務的時候，回答也是一個一個回來。只有請求在同一批進來、又都不用等，12 個才會排在同一步上。</p>
+    <p>所以手動連點測不出來，寫個迴圈同時送也測不出來。<b>「我試過了沒事」只證明那一種時機沒事。</b>今天中間那段很短，哪天有人在中間多加一個真的要等的步驟，一般的請求也會開始出錯。</p>
+    <p>專案裡的測試因此不靠運氣。它跳過網路，直接在同一刻呼叫處理函式 9 次，每次都重現得出來。</p>
+  </section>
+
+  <section>
+    <h2>三、三月三十一日往前一個月，是三月三日</h2>
+    <p>第二個錯不用搶。要數「這期」拿了幾包，得知道這期從哪天開始。金流服務只給到期日，舊版就從到期日往前推一個月：</p>
+    <pre><code><span class="dim">// 修正前</span>
+const start = new Date(end);
+start.setMonth(start.getMonth() - 1);
+<span class="hl">return Math.min(start.getTime(), now);</span></code></pre>
+    <p>到期日是 3 月 31 日，往前一個月是「2 月 31 日」。JavaScript 不會報錯，它把多出來的三天往後算，變成 <b>3 月 3 日</b>。如果今天是 3 月 1 日，這期的開始就在未來。</p>
+    <p>有人想過這件事，所以加了最後那行：開始不能比現在晚，超過就用現在。<b>可是「從現在開始數」就是一包都沒數到。</b>每次來都是全新的 5 包。</p>
+    <div class="lab">
+      <div class="ctl"><b>試這幾種</b><div class="opts" role="group" aria-label="日期範例">
+        <button type="button" data-set="2027-03-31T12:00|2027-03-01T12:00">31 日到期，今天 3/1</button>
+        <button type="button" data-set="2027-07-31T12:00|2027-07-01T09:00">31 日到期，今天 7/1</button>
+        <button type="button" data-set="2027-04-24T12:00|2027-03-20T12:00">還剩 35 天</button>
+        <button type="button" data-set="2027-04-15T12:00|2027-03-20T12:00">一般的日子</button></div></div>
+      <div class="when">
+        <label class="ctl"><b>到期日</b><input type="datetime-local" id="end" value="2027-03-31T12:00"></label>
+        <label class="ctl"><b>現在</b><input type="datetime-local" id="now" value="2027-03-01T12:00"></label>
+      </div>
+      <p>一小時前，你剛拿完 5 包。</p>
+      <div class="when" aria-live="polite">
+        <div class="card"><small>舊版：從哪天開始數</small><span id="o1"></span><br><span id="o2"></span></div>
+        <div class="card"><small>新版：從哪天開始數</small><span id="n1"></span><br><span id="n2"></span></div>
+      </div>
+    </div>
+    <p>「還剩 35 天」是另一種情況：沒用完的天數接到下一期，到期日離現在超過一個月，往前一個月也還在未來。</p>
+    <p>新版做兩件事。往前推的時候，那個月沒有這一天就用最後一天，所以 3 月 31 日推到 2 月 28 日。推一個月還在未來就再推一個月，直到開始不比現在晚，最多推 120 次：</p>
+    <pre><code><span class="dim">// server/subscription.js，節錄</span>
+for (let months = 1; months &lt;= 120; months++) {
+  const start = monthsBefore(end, months);     <span class="dim">// 沒有 31 日的月份，用最後一天</span>
+  <span class="hl">if (start &lt;= now) return start;</span>
+}</code></pre>
+  </section>
+
+  <section>
+    <h2>四、算不出來的時候，往哪邊退</h2>
+    <p>那行 <code>Math.min(start, now)</code> 沒有讓程式當掉，也沒有記錄。它把一個不合理的日期，變成一個看起來合理、意思卻相反的日期。</p>
+    <p>給的那一段這次也加了一個檢查：額度或開始日期不是正常的數字，就不給，回一個錯誤。</p>
+    <pre><code>if (!Number.isInteger(quota) || !Number.isFinite(since)) fail('訂閱的額度不明，請稍後再試', 500);</code></pre>
+    <p>但要老實說，<b>這個檢查抓不到上面那個錯</b>。「現在」是一個完全正常的數字，會順利通過。它擋的是缺值和算壞的值。看起來正常的錯，只能在算的地方修好。</p>
+    <p><b>把數字夾進範圍之前，先問夾到邊上代表什麼。</b>音量夾到最大，還是音量。「從現在開始數」夾出來的，是沒有上限。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>同一組日期丟進新舊兩版的函式：</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>到期日</th><th>現在</th><th>舊版從哪天數</th><th>新版從哪天數</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">3/31 12:00</td><td class="mono">3/1 12:00</td><td class="mono"><span class="block">現在</span></td><td class="mono"><span class="pass">2/28 12:00</span></td></tr>
+        <tr><td class="mono">3/31 12:00</td><td class="mono">3/20 12:00</td><td class="mono"><span class="block">3/3 12:00</span></td><td class="mono"><span class="pass">2/28 12:00</span></td></tr>
+        <tr><td class="mono">7/31 12:00</td><td class="mono">7/1 09:00</td><td class="mono"><span class="block">現在</span></td><td class="mono"><span class="pass">6/30 12:00</span></td></tr>
+        <tr><td class="mono">4/24 12:00</td><td class="mono">3/20 12:00</td><td class="mono"><span class="block">現在</span></td><td class="mono"><span class="pass">2/24 12:00</span></td></tr>
+        <tr><td class="mono">4/15 12:00</td><td class="mono">3/20 12:00</td><td class="mono">3/15 12:00</td><td class="mono">3/15 12:00</td></tr>
+      </tbody></table></div>
+    <p>第二列要注意：沒有退到「現在」，但是 2 月 28 日中午到 3 月 3 日中午之間拿的，全都漏數了。</p>
+    <p>搶的那個問題，新版四種送法各跑 20 輪，每輪都是 5 包。再把修正拿掉看測試：拿掉「給的當下再數」，紅 1 個；把開始日期改回會退到現在，紅 2 個。</p>
+    <p>記一句話就好：<b>檢查和動作要在同一步，中間隔了任何等待，檢查的結果就是舊的。</b></p>
+  </section>
+</main>
+<script>
+(function () {
+var how = 'apart', ver = 'old', QUOTA = 5, run = 0;
+  // Twelve real async functions. "pipe" starts them in the same turn; "apart" gives each its own turn.
+  async function claim(state, log) {
+    if (ver === 'old') {
+      var used = await (async function () { await null; log.push('數'); return state.given; })();
+      if (used >= QUOTA) { log.push('擋'); return; }
+      state.given++;
+      log.push('給');
+      return;
+    }
+    await null;
+    log.push('數');
+    if (state.given >= QUOTA) { log.push('擋'); return; }
+    state.given++;
+    log.push('給');
+  }
+  async function play() {
+    var mine = ++run, state = { given: 0 }, log = [], jobs = [];
+    for (var i = 0; i < 12; i++) {
+      jobs.push(how === 'pipe' ? claim(state, log) : new Promise(function (r) { setTimeout(function () { claim(state, log).then(r); }, 0); }));
+    }
+    await Promise.all(jobs);
+    if (mine !== run) return;
+    var box = document.getElementById('steps'), n = 0;
+    box.textContent = '';
+    log.forEach(function (word) {
+      var s = document.createElement('span');
+      if (word === '給') { n++; s.className = n > QUOTA ? 'over' : 'give'; }
+      s.textContent = word === '給' ? '給第 ' + n + ' 包' : word;
+      box.appendChild(s);
+    });
+    var got = document.getElementById('got');
+    got.textContent = state.given + ' 包';
+    got.className = state.given > QUOTA ? 'jump' : 'still';
+    document.getElementById('no').textContent = (12 - state.given) + ' 個';
+    document.getElementById('say').textContent = state.given > QUOTA
+      ? '12 個都先數完，看到的都是 0。等到開始給，沒有人再看一次。'
+      : ver === 'old' ? '每個請求數完馬上給，下一個才進來，所以剛好沒事。這是運氣，不是保證。' : '數和給黏在一起，不管怎麼送，第 6 個數到的一定是 5。';
+  }
+  function pick(attr, set) {
+    document.querySelectorAll('[' + attr + ']').forEach(function (b) {
+      b.addEventListener('click', function () {
+        set(b.getAttribute(attr));
+        document.querySelectorAll('[' + attr + ']').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+        play();
+      });
+    });
+  }
+  pick('data-how', function (v) { how = v; });
+  pick('data-ver', function (v) { ver = v; });
+  play();
+
+  function oldStart(end, now) {
+    var start = new Date(end);
+    start.setMonth(start.getMonth() - 1);
+    return Math.min(start.getTime(), now);
+  }
+  function monthsBefore(date, n) {
+    var d = new Date(date), day = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - n);
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    return d.getTime();
+  }
+  function newStart(end, now) {
+    for (var months = 1; months <= 120; months++) {
+      var start = monthsBefore(end, months);
+      if (start <= now) return start;
+    }
+    var d = new Date(now);
+    return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+  }
+  function two(n) { return String(n).padStart(2, '0'); }
+  function say(prefix, start, now) {
+    var d = new Date(start), counted = now - 3600000 >= start, left = document.getElementById(prefix + '2');
+    document.getElementById(prefix + '1').textContent = (start === now ? '現在，' : '') + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + two(d.getHours()) + ':' + two(d.getMinutes());
+    left.textContent = counted ? '數到 5 包，不能再拿' : '數到 0 包，還能再拿 5 包';
+    left.className = counted ? 'good' : 'bad';
+  }
+  function dates() {
+    var end = new Date(document.getElementById('end').value), now = new Date(document.getElementById('now').value).getTime();
+    if (isNaN(end.getTime()) || isNaN(now)) return;
+    say('o', oldStart(end, now), now);
+    say('n', newStart(end, now), now);
+  }
+  document.getElementById('end').addEventListener('input', dates);
+  document.getElementById('now').addEventListener('input', dates);
+  document.querySelectorAll('[data-set]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.dataset.set.split('|');
+      document.getElementById('end').value = v[0];
+      document.getElementById('now').value = v[1];
+      dates();
+    });
+  });
+  dates();
+})();
+</script>
+</body>
+</html>
