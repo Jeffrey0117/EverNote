@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>名單開一次 542 毫秒，七成在排日期</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6;
+  --ink: #14110e;
+  --soft: #5d5348;
+  --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5);
+  --code-bg: #14110e;
+  --code-fg: #efe4d6;
+  --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24);
+  --pass: #1f6b3a;
+  --block: #a32a1c;
+  --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.ctl > b { font-size: 13px; color: var(--soft); }
+.ctl[aria-disabled="true"] { opacity: 0.4; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .act { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.opts button:disabled { cursor: default; }
+.opts button:focus-visible, .act:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stats div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); min-width: 0; }
+.stats small { display: block; color: var(--soft); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.stats span { font-family: var(--font-code); font-size: 15px; font-weight: 700; }
+.stats .jump { color: var(--block); }
+.stats .still { color: var(--pass); }
+@media (max-width: 620px) { .stats { grid-template-columns: 1fr 1fr; } }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.mono { font-family: var(--font-code); font-size: 13px; }
+td .pass { color: var(--pass); font-weight: 700; }
+td .block { color: var(--block); font-weight: 700; }
+/* 這幾頁共用的小零件 */
+.stats.three { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 620px) { .stats.three { grid-template-columns: 1fr; } }
+input[type="range"] { width: 100%; accent-color: var(--ink); }
+input[type="text"] { font-family: var(--font-code); font-size: 14px; width: 100%; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.bad { color: var(--block); font-weight: 700; }
+.good { color: var(--pass); font-weight: 700; }
+.hops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hops > div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel); min-width: 0; font-size: 14px; line-height: 1.6; }
+.hops b { display: block; font-size: 13px; color: var(--soft); }
+.hops code { display: inline-block; margin-top: 4px; }
+@media (max-width: 620px) { .hops { grid-template-columns: 1fr; } }
+.log { font-family: var(--font-code); font-size: 13px; line-height: 1.7; margin: 0; padding: 0; list-style: none; gap: 4px; min-height: 11em; }
+.log li { border-left: 3px solid var(--line); padding-left: 10px; }
+.log li.bad { border-color: var(--block); font-weight: 400; } .log li.good { border-color: var(--pass); font-weight: 400; }
+</style>
+</head>
+<body>
+<main>
+<section>
+<h1>名單開一次 542 毫秒，七成在排日期</h1>
+<p class="lead">一個後台名單頁，資料一多就慢。直覺會去修讀檔，因為每次打開都會重讀資料檔。量完才知道，大部分時間花在把時間戳記變成「12/1 11:04」。</p>
+<p>這篇拆三件事：為什麼排一個日期會這麼貴、換寫法時藏著的一個差別、讀檔的快取怎麼做才不會看到舊資料。</p>
+</section>
+<section>
+<h2>先玩一次</h2>
+<p>這裡用你的瀏覽器現場量。名單一列有兩個時間（開始、最後動作），所以 3000 列要排 6000 次。兩種寫法排出來的字一樣，差在格式器建幾次。</p>
+<div class="lab">
+<label class="ctl"><b>名單有幾列：<span id="rows">1000</span></b><input type="range" id="n" min="100" max="3000" step="100" value="1000"></label>
+<div class="row"><button type="button" class="act" id="go">量一次</button><span class="soft" id="state" aria-live="polite">還沒量</span></div>
+<div class="stats three">
+<div><small>每次都叫 toLocaleString</small><span id="slow">-</span></div>
+<div><small>格式器只建一次</small><span id="fast">-</span></div>
+<div><small>兩邊排出來的字</small><span id="same">-</span></div>
+</div>
+<p class="soft" id="sample"></p>
+</div>
+<p class="soft">數字會跟你的機器和瀏覽器有關，而且每按一次都不太一樣。看差幾倍就好。</p>
+</section>
+<section>
+<h2>一、貴的是準備工作，不是排那一下</h2>
+<p>原本的寫法很常見，一行解決：</p>
+<pre><code>const short = (t) =&gt; <span class="hl">new Date(t).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', … })</span></code></pre>
+<p>帶著語言和選項叫 <code>toLocaleString</code>，等於每次都從頭準備一個格式器：查這個語言怎麼寫日期、查時區、決定欄位順序。準備完，排一個日期，丟掉。下一列再來一次。</p>
+<p>JavaScript 本來就有可以留著用的格式器，叫 <code>Intl.DateTimeFormat</code>。改成建一次、一直用：</p>
+<pre><code>const dateWith = (options) =&gt; {
+  <span class="hl">let fmt = null</span>
+  return (t) =&gt; {
+    const d = new Date(t)
+    if (Number.isNaN(d.getTime())) return '-'   <span class="dim">// 壞掉的時間不能讓整頁 500</span>
+    <span class="hl">fmt = fmt || new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', ...options })</span>
+    return fmt.format(d)
+  }
+}
+const short = dateWith({ month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })</code></pre>
+<p class="soft">現在的程式在最後還多一步，把特殊的空白換成一般空白。那是另一個故事，跟速度無關，這裡先拿掉。</p>
+<p>它等到第一次用到才建。我量到第一個格式器要 14 毫秒左右，放在程式一開始就建，等於每次啟動都先付這筆，就算根本沒人開後台。</p>
+<p><b>迴圈裡的一行，要看它每次都重做了什麼。</b>一次 0.06 毫秒沒人會發現，乘上 6000 就是三分之一秒。</p>
+</section>
+<section>
+<h2>二、換寫法時藏著的差別：壞掉的時間</h2>
+<p>兩種寫法對正常的時間給一樣的字，對壞掉的時間不一樣。按按看：</p>
+<div class="lab">
+<div class="opts" id="dates" role="group" aria-label="拿哪個時間去排">
+<button type="button" data-t="1764558245000" aria-pressed="true">正常的時間</button>
+<button type="button" data-t="garbage" aria-pressed="false">garbage</button>
+</div>
+<div class="stats three">
+<div><small>toLocaleString</small><span id="d1"></span></div>
+<div><small>直接 format</small><span id="d2"></span></div>
+<div><small>先檢查再 format</small><span id="d3"></span></div>
+</div></div>
+<p><code>toLocaleString</code> 遇到壞的時間，會回一串 <code>Invalid Date</code>，難看但頁面還在。<code>format</code> 會丟出錯誤。名單裡只要有一筆壞資料，整頁就打不開。所以上面那段多了一行檢查，另外有一個測試專門放一筆壞掉的時間進去，確認後台照樣開。</p>
+<p><b>提速的改動，最容易順手改掉的是「出錯時會怎樣」。</b>正常的輸入怎麼比都一樣，要拿壞的去試。</p>
+</section>
+<section>
+<h2>三、剩下的才是讀檔：快取，但每次都看一眼</h2>
+<p>資料放在 JSON 檔裡。舊版每開一次名單就重讀、重新解析。</p>
+<p>新版把解析好的留在記憶體，每次只問檔案系統兩件事：這個檔的修改時間、大小。都沒變就用手上那份：</p>
+<pre><code>const st = fs.statSync(file, { throwIfNoEntry: false })
+if (!st) return null
+<span class="hl">if (old &amp;&amp; old.mtimeMs === st.mtimeMs &amp;&amp; old.size === st.size) return old</span></code></pre>
+<p>為什麼不乾脆記著，自己存檔時再更新？因為資料就是一個個檔，可以直接到硬碟上改、刪。多看那一眼，手動改的東西下一次打開就看得到。</p>
+<p>從資料算出來的摘要，用 <code>WeakMap</code> 掛在那份解析好的物件上。檔案變了會換成新物件，舊的摘要自然對不到，不用另外寫一段清快取。</p>
+<p class="soft">這個辦法有一個縫：修改時間和大小都剛好一樣，內容卻不同，它看不出來。這裡有些檔寫了就不再改，有些會重寫，但要兩樣都剛好沒變才會漏看，機會很小，所以可以接受。</p>
+</section>
+<section>
+<h2>怎麼確認真的對</h2>
+<p>為了分出各佔多少，我多做了一個中間版：舊程式，只換掉日期那兩行。三個版本都放一樣的 3200 筆假資料，各開 31 次後台，丟掉第一次，取中間值。</p>
+<div class="tablewrap"><table>
+<thead><tr><th>版本</th><th>開一次名單</th><th>頁面大小</th></tr></thead>
+<tbody>
+<tr><td>舊版</td><td class="mono"><span class="block">542 ms</span></td><td class="mono">527,807</td></tr>
+<tr><td>舊版，只換日期那兩行</td><td class="mono">163 ms</td><td class="mono">527,807</td></tr>
+<tr><td>新版，加上讀檔快取</td><td class="mono"><span class="pass">38 ms</span></td><td class="mono">527,807</td></tr>
+</tbody></table></div>
+<p>兩行就拿掉 379 毫秒，是全部的七成。單獨量 6000 次排日期也對得上：338 毫秒變 11 毫秒，排出來的字逐一比過，全部相同。</p>
+<p>也要老實說：平常只有十幾個人的時候，這一頁本來就只要 5 毫秒，改完 1.4 毫秒，誰都感覺不到。這次修的是資料變多以後的那條線。</p>
+<p>快取的測試比速度更要緊：剛送出的人要馬上出現，手動加、改、刪檔都要跟著變，寫壞的檔不能弄垮頁面，修好要回來。當初還故意改成「讀過就不再重讀」跑一次，確認檢查舊資料的測試會紅。</p>
+<p>記一句話就好：<b>先量再修。最像兇手的讀檔，在這裡只排第二。</b></p>
+</section>
+</main>
+<script>
+(function () {
+  var O = { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false };
+  function el(id) { return document.getElementById(id); }
+  el('n').addEventListener('input', function () { el('rows').textContent = el('n').value; });
+  function time(times, fn) { var t = performance.now(), out = times.map(fn); return { ms: performance.now() - t, out: out }; }
+  el('go').addEventListener('click', function () {
+    var count = Number(el('n').value) * 2, times = [], i;
+    for (i = 0; i < count; i += 1) times.push(1764558245000 + i * 61000);
+    el('go').disabled = true; el('state').textContent = '排 ' + count + ' 個日期中…';
+    setTimeout(function () {
+      var slow = time(times, function (t) { return new Date(t).toLocaleString('zh-TW', O); });
+      var fmt = null;
+      var fast = time(times, function (t) { fmt = fmt || new Intl.DateTimeFormat('zh-TW', O); return fmt.format(new Date(t)); });
+      var same = slow.out.every(function (s, k) { return s === fast.out[k]; });
+      el('slow').textContent = slow.ms.toFixed(1) + ' ms'; el('slow').className = 'jump';
+      el('fast').textContent = fast.ms.toFixed(1) + ' ms'; el('fast').className = 'still';
+      el('same').textContent = same ? '全部相同' : '有不同';
+      el('state').textContent = '排了 ' + count + ' 個日期' + (fast.ms > 0 ? '，差 ' + Math.round(slow.ms / fast.ms) + ' 倍' : '');
+      el('sample').textContent = '第一個排出來是「' + slow.out[0] + '」';
+      el('go').disabled = false;
+    }, 40);
+  });
+  function show(raw) {
+    var d = new Date(raw === 'garbage' ? raw : Number(raw)), f = new Intl.DateTimeFormat('zh-TW', O), out;
+    el('d1').textContent = d.toLocaleString('zh-TW', O);
+    try { out = f.format(d); } catch (e) { out = '丟出 ' + e.name; }
+    el('d2').textContent = out; el('d2').className = /RangeError/.test(out) ? 'jump' : '';
+    el('d3').textContent = isNaN(d.getTime()) ? '-' : f.format(d);
+  }
+  document.querySelectorAll('[data-t]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('[data-t]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      show(b.dataset.t);
+    });
+  });
+  show('1764558245000');
+})();
+</script>
+</body>
+</html>
