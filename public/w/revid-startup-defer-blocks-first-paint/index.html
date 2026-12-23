@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>寫著「不會擋住畫面」的 defer，擋住了整個畫面</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lead { font-size: 17px; color: var(--muted); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.del { color: var(--bad); text-decoration: line-through; }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg label { padding: 7px 14px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + label { background: var(--accent); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--fg); outline-offset: -2px; }
+.btn { font: inherit; font-size: 15px; font-weight: 500; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.mono, th.mono { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+input[type="range"] { accent-color: var(--accent); }
+textarea, input[type="text"] { font-family: var(--font-mono); font-size: 14px; background: var(--code-bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; }
+
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>寫著「不會擋住畫面」的 defer，擋住了整個畫面</h1>
+    <p class="lead">ReVid 視窗能顯示的時間從大約 1.2 秒降到 0.5 秒。其中一個改動只有 index.html 裡的一個字：登入用的外部 script 從 <code>defer</code> 改成 <code>async</code>。其餘是把啟動時用不到的東西延後載入。commit 只量了全部加起來的結果，沒有拆出每一項各省多少。這篇拆三件事：defer 為什麼會擋住 React、改成 async 之後要付什麼代價、這些數字是怎麼量出來的。</p>
+  </header>
+
+  <section>
+    <h2>先玩一次：登入 script 多慢，畫面就多慢</h2>
+    <p>index.html 裡有兩個 script：前面一個是從別的網站載入的登入 script，後面一個是 ReVid 自己的程式（<code>type="module"</code>，React 從這裡開始）。拉動滑桿改登入 script 下載要多久，看 React 什麼時候畫出第一個畫面。</p>
+    <div class="box">
+      <label for="net">登入 script 下載要多久：<b id="netOut" class="mono"></b></label>
+      <input type="range" id="net" min="50" max="3000" step="50" value="700">
+      <div class="seg" role="radiogroup" aria-label="屬性">
+        <input type="radio" name="attr" id="a-defer" value="defer" checked><label for="a-defer">defer（修正前）</label>
+        <input type="radio" name="attr" id="a-async" value="async"><label for="a-async">async（修正後）</label>
+      </div>
+      <pre><code id="tag"></code></pre>
+    </div>
+    <div class="box">
+      <div style="overflow-x:auto;"><svg id="chart" viewBox="0 0 700 170" style="width:100%;min-width:560px;display:block;" role="img" aria-label="時間軸"></svg></div>
+      <div id="chartOut" class="mono" aria-live="polite"></div>
+    </div>
+    <p class="hint">這是照瀏覽器排隊規則畫的示意。HTML 解析、ReVid 程式備妥、登入 script 執行、React 第一次畫的時間都是固定的假設值，不是實測。實測數字在最下面。</p>
+  </section>
+
+  <section>
+    <h2>觀念一：defer 和 module 是排隊執行的</h2>
+    <p>原本的註解是這樣寫的：</p>
+<pre><code>&lt;!-- ... <span class="hl">defer so it never blocks first paint.</span> --&gt;
+&lt;script src="https://login.example.com/login.js" <span class="hl">defer</span> ...&gt;&lt;/script&gt;
+...
+&lt;script type="module" src="/src/main.jsx"&gt;&lt;/script&gt;</code></pre>
+    <p class="src">index.html（網址和設定改成示意的）。</p>
+    <p>defer 的確不會卡住 HTML 解析，大家記住的通常是這一半。另一半是：defer 的 script 會等 HTML 解析完，<b>照它們在文件裡出現的順序</b>一個一個執行。<code>type="module"</code> 的 script 本身就是 defer 的行為，也排在同一條隊伍裡。</p>
+    <p>所以登入 script 排第一個，React 排第二個。登入 script 還沒從網路上下載完，React 就算早就準備好也只能等。網路快的時候看不出來，網路慢或那個網站慢的時候，視窗就白著。</p>
+    <p><code>async</code> 不排隊：下載完就執行，誰先到誰先跑。React 不用再等它。修正後的註解：</p>
+<pre><code>&lt;!-- ... async, NOT defer: deferred scripts and the
+     app's module script run in document order, so with defer React waited for this
+     network request before it could draw anything. <span class="cmt">（登入的 hook）</span> picks it up whenever
+     it arrives. --&gt;</code></pre>
+    <p class="src">index.html 的註解，登入服務的名字換掉了。</p>
+  </section>
+
+  <section>
+    <h2>觀念二：async 的代價是「它隨時會到」</h2>
+    <p>改成 async，React 先跑了，登入 script 可能早一點到、晚一點到，或在網路很慢時晚好幾秒才到。原本的程式是每 100 ms 看一次登入 script 好了沒，看 50 次（5 秒）就放棄，把使用者當訪客。用 defer 時這樣沒問題，因為 React 跑起來時登入 script 已經執行過了，只差它自己把 ready 設好的那一下。改成 async 後，如果它第 6 秒才到，使用者就會一直被當成訪客。</p>
+    <p>所以這段等待被抽出來，多聽一個 <code>load</code> 事件：放棄之後如果 script 還是到了，再重新看一次。</p>
+<pre><code>const poll = () => {
+    if (done) return;
+    const sdk = getSdk();
+    if (sdk &amp;&amp; sdk.ready) { done = true; onReady(sdk); return; }
+    attempts++;
+    if (attempts &lt; maxAttempts) timer = setTimer(poll, pollMs);
+    else onGiveUp?.();          <span class="cmt">// 5 秒到了，先當訪客</span>
+};
+
+const onLoad = () => {          <span class="cmt">// script 晚到也接得住</span>
+    if (done) return;
+    clearTimer(timer);
+    attempts = 0;
+    poll();
+};
+
+script?.addEventListener('load', onLoad);
+poll();</code></pre>
+    <p class="src">登入 SDK 的等待函式 whenSdkReady()（節錄，註解是我加的）。</p>
+    <p>同一個 commit 裡其他延後載入的東西也各有代價，都在程式裡處理掉了：</p>
+    <ul>
+      <li><b>14 個工具對話框改成第一次打開時才下載。</b>每個都包在自己的 Suspense 和錯誤邊界裡（<code>src/utils/lazyDialog.jsx</code>）。不包的話，下載的那一下會往上冒，整個 app 連同正在播的影片一起空白；下載失敗會讓整個 app 卸載。</li>
+      <li><b>hls.js（註解寫約 500 kB）改成第一次播串流時才載入。</b>等它下載的期間，前一支影片要先停掉：播放位置是用影片網址記的，前一支繼續播，它的位置會被記到新串流頭上。另外用一個計數器，下載完時如果使用者已經換了影片，就不接上去。</li>
+      <li><b>主程序裡的繁簡轉換工具 opencc-js 改成第一次翻譯時才建。</b>commit 訊息寫它每次啟動要花約 80 ms、45 MB（程式註解寫 60 MB，兩處沒對齊）。自動更新的套件 electron-updater 原本一啟動就載入（註解寫主程序要花約 100 到 300 ms），改成第 6 秒第一次檢查更新時才載入，檢查本來就在第 6 秒。偵測顯卡編碼器（會啟動 ffmpeg）從畫面載入時改到第 5 秒。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>觀念三：數字怎麼量出來的</h2>
+    <p>這次加了一個量測腳本 <code>scripts/measure-startup.cjs</code>。它用 Electron 啟動，自己載入真正的主程序 <code>electron/main.cjs</code>，不是另寫一個簡化版：</p>
+<pre><code>const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'revid-measure-'));
+app.setPath('userData', profileDir);              <span class="cmt">// 空的設定檔，不碰已安裝的 ReVid</span>
+
+const startedAt = process.getCreationTime() || Date.now();   <span class="cmt">// 從程序建立開始算</span>
+...
+app.on('web-contents-created', (_event, contents) => {
+    <span class="cmt">// DevTools opens by itself in development; it would dominate every number.</span>
+    contents.openDevTools = () => {};
+});
+...
+require('../electron/main.cjs');</code></pre>
+    <ul>
+      <li>記下主程序 <code>ready</code>、視窗 <code>ready-to-show</code>、頁面載完的時間。</li>
+      <li>頁面載完後等 4 秒讓它穩定，再從畫面那邊讀 first-contentful-paint，從 Electron 讀所有程序的記憶體加總。</li>
+      <li><code>scripts/measure-startup-runs.sh</code>（要先 <code>npm run build</code>）替建好的畫面檔在 3001 埠開一個預覽伺服器，連跑 N 次，取中位數。3001 埠已經有東西在跑就拒絕開始，免得量到別的東西。</li>
+      <li>修改前和修改後交錯各量兩輪，每輪 5 次取中位數，所以下面每格有兩個數字。</li>
+    </ul>
+    <p>兩個限制要說清楚：量的是開發用的啟動方式加上建好的畫面，不是安裝版；commit 只給了總數，沒有拆出每一項改動各省了多少，所以這篇不寫「defer 省了幾毫秒」這種數字。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>項目（中位數，兩輪）</th><th class="mono">修改前</th><th class="mono">修改後</th></tr></thead>
+        <tbody>
+          <tr><td>視窗可以顯示（ready-to-show）</td><td class="mono bad">1255 / 1198 ms</td><td class="mono good">508 / 492 ms</td></tr>
+          <tr><td>第一個內容畫出來（FCP）</td><td class="mono bad">1059 / 997 ms</td><td class="mono good">397 / 382 ms</td></tr>
+          <tr><td>主程序 ready</td><td class="mono">269 / 247 ms</td><td class="mono good">154 / 147 ms</td></tr>
+          <tr><td>所有程序記憶體</td><td class="mono">375 / 377 MB</td><td class="mono good">329 / 329 MB</td></tr>
+          <tr><td>啟動時載入的程式碼</td><td class="mono">1387 kB</td><td class="mono good">717 kB</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="src">來源：commit 9700251 的訊息。</p>
+    <p>換算一下：視窗出現的時間變成原本的四成左右（約快 2.4 倍）。commit 標題寫「三分之一」，算起來說得稍微多了一點。</p>
+    <p>防止退回去的是 <code>src/utils/startupWiring.test.mjs</code> 的 6 個測試。Electron 沒辦法在這些測試裡啟動，所以其中三個是讀原始碼檢查：登入 script 標籤要有 <code>async</code>、不能有 <code>defer</code>；更新檢查和編碼器偵測要包在計時器裡；14 個工具對話框和 hls.js 不能在檔案開頭直接 import。另外三個真的跑程式：一個真的載入翻譯模組，確認 opencc-js 還沒被載入、第一次轉換時才載入，而且轉得對；兩個跑 <code>whenSdkReady()</code>，等待用完、已經當成訪客之後 script 才到也要接得住（而且只通知一次），本來就在的話要馬上用。commit 訊息寫這 6 個裡有 4 個在舊程式上是紅的。</p>
+  </section>
+
+  <section>
+    <h2>可以帶走的</h2>
+    <ul>
+      <li>外部 script 放在 app 的 module script 前面，用 <code>async</code>，不要用 <code>defer</code>。defer 不擋解析，但會擋後面排隊的 script。</li>
+      <li>改成 async 或延後載入之後，接它的程式要能處理「它晚到」「它沒到」「它到的時候已經沒人要了」。</li>
+      <li>量啟動時間用真的程式、空的設定檔、跑多次取中位數、前後交錯量。只量一次的數字不能拿來比。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  var PARSE = 120;   // HTML parsed (assumed)
+  var APP = 380;     // the app's own module ready to run (assumed, local)
+  var EXEC = 40;     // running the login script
+  var REACT = 160;   // React's first render
+  var net = document.getElementById('net');
+  var netOut = document.getElementById('netOut');
+  var tag = document.getElementById('tag');
+  var svg = document.getElementById('chart');
+  var out = document.getElementById('chartOut');
+  var NS = 'http://www.w3.org/2000/svg';
+
+  function attr() { return document.querySelector('input[name="attr"]:checked').value; }
+
+  function draw() {
+    var N = Number(net.value);
+    var mode = attr();
+    netOut.textContent = N + ' ms';
+    tag.textContent = '<script src="https://login.example.com/login.js" ' + mode + '><\/script>\n<script type="module" src="/src/main.jsx"><\/script>';
+    var loginDone = N, appReady = APP, appStart, loginRun;
+    if (mode === 'defer') {
+      loginRun = Math.max(PARSE, loginDone);
+      appStart = Math.max(loginRun + EXEC, appReady);
+    } else {
+      loginRun = loginDone;
+      appStart = Math.max(PARSE, appReady);
+      if (loginRun <= appStart && loginRun + EXEC > appStart) appStart = loginRun + EXEC;
+    }
+    var paint = appStart + REACT;
+    var max = 3700, W = 560, X0 = 130;
+    function x(t) { return X0 + Math.min(t, max) / max * W; }
+    var rows = [
+      { label: 'HTML 解析', from: 0, to: PARSE, color: '--muted' },
+      { label: '登入 script 下載', from: 0, to: loginDone, color: '--accent' },
+      { label: '登入 script 執行', from: loginRun, to: loginRun + EXEC, color: '--accent' },
+      { label: 'ReVid 程式備妥', from: 0, to: appReady, color: '--muted' },
+      { label: 'React 第一次畫', from: appStart, to: paint, color: '--good' }
+    ];
+    if (mode === 'defer' && appStart > appReady) rows.splice(4, 0, { label: '排隊等登入', from: appReady, to: appStart, color: '--bad' });
+    svg.setAttribute('viewBox', '0 0 700 ' + (rows.length * 26 + 30));
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    rows.forEach(function (r, i) {
+      var y = 8 + i * 26;
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', 0); t.setAttribute('y', y + 13); t.setAttribute('font-size', '12'); t.setAttribute('style', 'fill:var(--fg)');
+      t.textContent = r.label; svg.appendChild(t);
+      var b = document.createElementNS(NS, 'rect');
+      b.setAttribute('x', x(r.from)); b.setAttribute('y', y); b.setAttribute('height', 16); b.setAttribute('rx', 3);
+      b.setAttribute('width', Math.max(2, x(r.to) - x(r.from))); b.setAttribute('style', 'fill:var(' + r.color + ')');
+      svg.appendChild(b);
+    });
+    var ly = rows.length * 26 + 10;
+    var line = document.createElementNS(NS, 'line');
+    line.setAttribute('x1', x(paint)); line.setAttribute('x2', x(paint)); line.setAttribute('y1', 0); line.setAttribute('y2', ly);
+    line.setAttribute('style', 'stroke:var(--good)'); line.setAttribute('stroke-dasharray', '4 3'); svg.appendChild(line);
+    var lt = document.createElementNS(NS, 'text');
+    lt.setAttribute('x', Math.min(x(paint) + 4, 640)); lt.setAttribute('y', ly + 14); lt.setAttribute('font-size', '12'); lt.setAttribute('style', 'fill:var(--good)');
+    lt.textContent = paint + ' ms'; svg.appendChild(lt);
+    out.textContent = mode === 'defer'
+      ? (appStart > appReady ? '第一個畫面在 ' + paint + ' ms。React 早就準備好了，在排隊等登入 script；它越慢，這個數字跟著越大。' : '第一個畫面在 ' + paint + ' ms。這次登入 script 比 ReVid 自己的程式還早到，沒有排隊。拉到 350 ms 以上看看。')
+      : '第一個畫面在 ' + paint + ' ms，不管登入 script 多慢都差不多。';
+    out.className = 'mono ' + (mode === 'defer' && appStart > appReady ? 'bad' : 'good');
+  }
+  net.addEventListener('input', draw);
+  document.querySelectorAll('input[name="attr"]').forEach(function (r) { r.addEventListener('change', draw); });
+  draw();
+})();
+</script>
+</body>
+</html>
