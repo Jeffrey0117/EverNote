@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>猜一下比較快，猜錯卻要付兩次：掃描整部影集的十分鐘教訓</title>
+<meta name="description" content="ReVid 找片頭時先猜位置、只解一小段聲音，量起來快 7 倍。掃整部影集卻可能比不猜還慢，因為猜錯要付兩次。修法是每一季各猜各的，猜錯就忘。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+h3 { font-size: 16px; line-height: 1.5; margin: 0; }
+p { margin: 0; }
+a { color: var(--accent); }
+.lead { font-size: 17px; color: var(--muted); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.del { color: var(--bad); text-decoration: line-through; }
+.add { color: var(--good); }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); align-self: flex-start; max-width: 100%; }
+.seg label { padding: 7px 14px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + label { background: var(--accent); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--fg); outline-offset: -2px; }
+.btn { font: inherit; font-size: 15px; font-weight: 500; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.btn[disabled] { opacity: 0.5; cursor: default; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.mono, th.mono { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+td.num, th.num { text-align: right; font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+input[type="range"] { accent-color: var(--accent); }
+textarea, input[type="text"] { font-family: var(--font-mono); font-size: 14px; background: var(--code-bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field input[type="range"] { width: 100%; }
+.readout { font-family: var(--font-mono); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 20px; }
+.pick > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; align-items: flex-start; }
+.pick .cap, .field label { font-size: 14px; color: var(--muted); }
+#grid { display: grid; grid-template-columns: max-content repeat(20, minmax(0, 1fr)); gap: 3px; align-items: center; }
+#grid .rowname { font-size: 12px; color: var(--muted); padding-right: 6px; white-space: nowrap; }
+#grid i { height: 18px; border-radius: 3px; background: var(--line); }
+#grid i.hit, .key i.hit { background: var(--good); }
+#grid i.full, .key i.full { background: var(--muted); }
+#grid i.miss, .key i.miss { background: var(--bad); }
+#grid i.busy { background: var(--accent-soft); outline: 1px solid var(--accent); outline-offset: -1px; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--muted); }
+.key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+#clock { font-family: var(--font-mono); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bar { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 6em; gap: 10px; align-items: center; font-size: 14px; color: var(--muted); }
+.bar .track { height: 12px; border-radius: 6px; background: var(--code-bg); overflow: hidden; display: block; }
+.bar b { display: block; height: 100%; background: var(--muted); border-radius: 6px; }
+.bar em { font-style: normal; font-family: var(--font-mono); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.bar.on { color: var(--fg); font-weight: 500; }
+.bar.on b { background: var(--accent); }
+@media (max-width: 480px) { #grid { gap: 2px; } #grid i { height: 15px; border-radius: 2px; } #grid .rowname { font-size: 11px; padding-right: 3px; } .bar { grid-template-columns: 6.2em minmax(0, 1fr) 5em; gap: 8px; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>猜一下比較快，猜錯卻要付兩次：掃描整部影集的十分鐘教訓</h1>
+    <p class="lead">ReVid 是我寫的桌面影片播放器，有個功能是一次找出整部影集每一集的片頭或片尾，好把它剪掉。找的方法是比對聲音。為了快，我讓它先猜位置，只解一小段聲音來比，量起來解碼快了 7 倍。十分鐘後我又交了一個修正，因為八季一起掃時，它會比完全不猜還慢。這篇拆三件事：猜的代價怎麼算、猜測為什麼會過期、怎麼讓它自己忘掉。</p>
+  </header>
+
+  <section>
+    <h2>先玩一次：八季、一百六十集，三種猜法</h2>
+    <p>每一格是一集，一排是一季。拉動滑桿，看固定猜一個位置的那種從最快變成最慢。</p>
+    <div class="box">
+      <div class="pick">
+        <div><span class="cap" id="cap-plan">猜法</span>
+          <div class="seg" role="radiogroup" aria-labelledby="cap-plan">
+            <input type="radio" name="plan" id="p-none" value="none"><label for="p-none">不猜</label>
+            <input type="radio" name="plan" id="p-fixed" value="fixed" checked><label for="p-fixed">固定猜一個</label>
+            <input type="radio" name="plan" id="p-folder" value="folder"><label for="p-folder">每季各猜各的</label>
+          </div></div>
+        <div><span class="cap" id="cap-lanes">同時掃幾集</span>
+          <div class="seg" role="radiogroup" aria-labelledby="cap-lanes">
+            <input type="radio" name="lanes" id="l-1" value="1"><label for="l-1">1 集</label>
+            <input type="radio" name="lanes" id="l-6" value="6" checked><label for="l-6">6 集</label>
+          </div></div>
+      </div>
+      <div class="field"><label for="shift">其他季的片尾，比第一季早或晚多少：<span class="mono" id="shift-out"></span></label>
+        <input type="range" id="shift" min="0" max="300" step="10" value="180"></div>
+      <div class="controls"><button class="btn primary" id="go" type="button">跑一次給我看</button><span id="clock"></span></div>
+    </div>
+    <div id="grid" aria-hidden="true"></div>
+    <div class="key"><span><i class="hit"></i>猜中，只解一小段</span><span><i class="miss"></i>猜錯，再整集解一次</span><span><i class="full"></i>沒有猜，整集解</span></div>
+    <p class="readout" id="sum" aria-live="polite"></p>
+    <div class="box">
+      <div class="bar" id="bar-none"><span>不猜</span><span class="track"><b></b></span><em></em></div>
+      <div class="bar" id="bar-fixed"><span>固定猜一個</span><span class="track"><b></b></span><em></em></div>
+      <div class="bar" id="bar-folder"><span>每季各猜各的</span><span class="track"><b></b></span><em></em></div>
+    </div>
+    <p class="hint">影集是虛構的，時間是算出來的：單集的兩個毫秒數來自當時的 commit，並且假設同時掃六集時互相不拖慢。真的電腦不會這麼整齊。</p>
+  </section>
+
+  <section>
+    <h2>觀念一：猜錯的那一集，兩份錢都要付</h2>
+    <p>同一段片尾在每一集的位置差不多。所以知道前幾集在哪裡，下一集就只要解那附近的聲音。commit 裡記的數字是這樣：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>做法</th><th class="num">一集</th></tr></thead>
+        <tbody>
+          <tr><td>整集的聲音都解出來</td><td class="num">3557 ms</td></tr>
+          <tr><td>只解 180 秒的一段</td><td class="num">494 ms</td></tr>
+          <tr><td>猜錯：先解一段，找不到，再整集解</td><td class="num bad">4051 ms</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>7.2 倍是「每次都猜中」才有的數字。猜錯的時候不是退回原價，是原價再加一段。所以要問的是：猜中多少才划算？</p>
+    <div class="box">
+      <div class="field"><label for="rate">猜中的比例：<span class="mono" id="rate-out"></span></label>
+        <input type="range" id="rate" min="0" max="100" step="0.5" value="12.5"></div>
+      <p class="readout" id="price" aria-live="polite"></p>
+    </div>
+    <p>打平點就是 494 ÷ 3557，大約 <b>13.9%</b>，比七分之一少一點點。猜中的比例低於它，就不如不猜。八季裡只有一季猜得中是 12.5%，剛好掉在線的另一邊。</p>
+    <p class="hint">實際上程式解的那段比 180 秒長：前後各留 120 秒，再加上片段本身。段越長，打平點就越高，猜錯也越痛。</p>
+  </section>
+
+  <section>
+    <h2>觀念二：猜測有範圍，出了那一季就過期</h2>
+    <p>第一版是拿前三集整集解，取中間那個位置，後面全部用它：</p>
+<pre><code>const <span class="hl">ANCHOR_SAMPLE = 3</span>;
+...
+const sample = targets.slice(0, ANCHOR_SAMPLE);   <span class="cmt">// 整集解，學位置</span>
+...
+const rest = targets.slice(ANCHOR_SAMPLE);
+await parallelMap(rest, lanes, async (target, k) => {
+    ...
+    let r = <span class="hl">anchor === null ? null : await windowScan(target, anchor)</span>;
+    if (!r) r = await fullScan(target);</code></pre>
+    <p class="src">electron/main.cjs（07cf201，節錄，註解是我加的）。</p>
+    <p>只掃一季的時候，這樣沒有問題。可是同一次改動也加了「把每一季都加進來」的按鈕。換了一季，片長和片尾都可能變，第一季學到的位置就不能用了。<b>前三集全在第一季，它學到的是第一季，不是這部影集。</b></p>
+    <p>這種錯不會跳出來。在猜的位置附近找不到夠像的聲音，就退回整集解，所以每一集還是找得到，只是慢。結果看起來正常的時候，沒有人會去看它是怎麼來的。</p>
+  </section>
+
+  <section>
+    <h2>觀念三：讓猜測跟著走，錯了就忘</h2>
+    <p>修正把「一個固定的數字」換成一個很小的記憶：記最近五次找到的位置，拿中間那個當猜測。</p>
+<pre><code>const WINDOW = 5;       <span class="cmt">// 記最近幾次</span>
+const MIN_HITS = 2;     <span class="cmt">// 少於兩次就不猜</span>
+...
+record(matchStart) {
+    if (!Number.isFinite(matchStart)) return;
+    recent.push(matchStart);
+    if (recent.length > window) recent.shift();
+},
+<span class="hl">miss() {
+    if (recent.length) recent.shift();</span>
+},
+get() {
+    if (recent.length &lt; minHits) return null;
+    const sorted = [...recent].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+},</code></pre>
+    <p class="src">electron/scan-anchor.cjs（b2751bb，節錄，註解是我翻的）。這一頁的動畫跑的就是這段。</p>
+    <ul>
+      <li><b>取中間，不取平均。</b>有一集剪接特別不一樣，平均會被它拉走，中間那個比較不會。剛開始只有兩筆的時候還是不太穩。</li>
+      <li><b>猜錯就丟掉最舊的一筆。</b>猜錯通常表示位置換了，舊的紀錄越快走越好。</li>
+      <li><b>不夠兩筆就承認不知道。</b>不知道就直接整集解，只付一次，比亂猜便宜。</li>
+    </ul>
+    <p>另外，每個資料夾有自己的一份記憶，因為一季通常就是一個資料夾：</p>
+<pre><code>const anchorFor = (target) => {
+    const dir = <span class="hl">path.dirname(target)</span>;
+    if (!anchors.has(dir)) anchors.set(dir, createAnchor());
+    return anchors.get(dir);
+};</code></pre>
+    <p class="src">electron/ipc-batch-cut.cjs。</p>
+    <p>分開記也有代價。每一季都要從零學起，至少兩集整集解。同時掃六集的時候更多：第一個結果出來之前，另外五集早就開工了，手上沒有東西可以猜。上面的動畫切成「每季各猜各的」和「6 集」，每排開頭的灰格就是這筆學費，一季七集。</p>
+    <p>所以它不是每次都贏。把滑桿拉到「完全一樣」，固定猜一個只學一次，反而最快。選分開記，是因為整部影集一起掃時，每季位置不同很常見。學費是固定的一小筆，猜錯是後面每一集都多付。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>這是上面那個虛構影集的計算結果，其他七季輪流比第一季早或晚 180 秒：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>猜法</th><th class="num">一次 1 集</th><th class="num">一次 6 集</th></tr></thead>
+        <tbody>
+          <tr><td>不猜</td><td class="num">569.1 秒</td><td class="num">96.0 秒</td></tr>
+          <tr><td>固定猜一個</td><td class="num bad">586.2 秒</td><td class="num bad">102.3 秒</td></tr>
+          <tr><td>每季各猜各的</td><td class="num good">128.0 秒</td><td class="num good">43.1 秒</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>計算是乾淨的，真的機器不是。所以我也用 ReVid 真正的掃描程式和真的 ffmpeg 跑過一次，影片是合成的，四個資料夾各十集：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>猜法</th><th class="num">猜中</th><th class="num">猜錯</th><th class="num">沒有猜</th><th class="num">找到</th></tr></thead>
+        <tbody>
+          <tr><td>不猜</td><td class="num">0</td><td class="num">0</td><td class="num">40</td><td class="num">40/40</td></tr>
+          <tr><td>固定猜一個</td><td class="num">7</td><td class="num bad">30</td><td class="num">3</td><td class="num">40/40</td></tr>
+          <tr><td>每季各猜各的</td><td class="num good">13</td><td class="num good">0</td><td class="num">27</td><td class="num">40/40</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>三種都全部找到，差別只在做了多少白工。這次不列秒數，因為那台電腦當時還在忙別的事，時間不準。集數一樣少的時候，學費占的比例很高：一季只有十集，就有六到七集在學。</p>
+    <p>有一件事我沒有：真的影集修正前後各花多久。當時沒有量，commit 裡「幾分鐘變成幾秒」那句也沒有附整部的數字。它留下的是一行紀錄，每次掃完印出有幾集走了捷徑、幾集解了整集。猜錯幾次、花了多久，它沒有分開記：</p>
+<pre><code>console.log(`[scan] ${targets.length} files: <span class="hl">${windowed} windowed, ${full} full</span>`);</code></pre>
+    <p class="src">electron/ipc-batch-cut.cjs。</p>
+  </section>
+
+  <section>
+    <h2>為什麼不用另一種解法</h2>
+    <ul>
+      <li><b>把那一段放寬，每季都包得住。</b>猜中的機會變高，每一次猜也變貴。放寬到整集，就是不猜。</li>
+      <li><b>每季先挑兩集學，學完再放其他集。</b>可以少付一點學費，但是每季開頭要等，六條線會有四條閒著。沒有量過哪個划算，先選簡單的。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>可以帶走的</h2>
+    <ul>
+      <li>用猜的來加速，先算猜錯要付多少。打平點是「猜的成本 ÷ 不猜的成本」。</li>
+      <li>量單件快幾倍，不等於整批快幾倍。整批要看猜中的比例。</li>
+      <li>從樣本學來的東西，只在樣本來的那個範圍有效。先問樣本是從哪裡拿的。</li>
+      <li>會自動退回的加速，失效時結果看起來還是正常。要讓它自己報告走了幾次捷徑。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // Milliseconds per file, from the commit message (07cf201).
+  var FULL = 3557, WIN = 494;
+  var SEASONS = 8, EPISODES = 20, SAMPLE = 3, MARGIN = 120;
+
+  // ---- from ReVid, electron/scan-anchor.cjs, same logic, comments shortened ----
+  const WINDOW = 5;       // how many recent hits the anchor is drawn from
+  const MIN_HITS = 2;     // before this, there is nothing worth guessing from
+
+  function createAnchor({ window = WINDOW, minHits = MIN_HITS } = {}) {
+    const recent = [];
+    return {
+      record(matchStart) {
+        if (!Number.isFinite(matchStart)) return;
+        recent.push(matchStart);
+        if (recent.length > window) recent.shift();
+      },
+      miss() {
+        if (recent.length) recent.shift();
+      },
+      get() {
+        if (recent.length < minHits) return null;
+        const sorted = [...recent].sort((a, b) => a - b);
+        return sorted[Math.floor(sorted.length / 2)];
+      },
+      size() { return recent.length; }
+    };
+  }
+  // ---- end of copied code ----
+
+  // An invented show. Season 1 has the segment at 1290 s; the others sit `shift` seconds earlier or later in turn.
+  function makeShow(shift) {
+    var files = [];
+    for (var s = 0; s < SEASONS; s++) {
+      var base = 1290 + (s === 0 ? 0 : s % 2 ? -shift : shift);
+      for (var e = 0; e < EPISODES; e++) files.push({ season: s, episode: e, pos: base + (e * 3 % 7) - 3 });
+    }
+    return files;
+  }
+
+  // Bounded lanes on a virtual clock. A job is a generator that yields how long its current step takes.
+  function lanesRun(items, lanes, start, job) {
+    var queue = [], next = 0, seq = 0, end = start;
+    function step(g, at) {
+      var r = g.next(at);
+      if (r.done) launch(at); else queue.push({ at: at + r.value, g: g, n: seq++ });
+    }
+    function launch(at) { if (next < items.length) step(job(items[next++], at), at); }
+    for (var i = 0; i < lanes; i++) launch(start);
+    while (queue.length) {
+      queue.sort(function (a, b) { return a.at - b.at || a.n - b.n; });
+      var e = queue.shift();
+      end = e.at;
+      step(e.g, e.at);
+    }
+    return end;
+  }
+
+  // plan: 'none' = decode everything, 'fixed' = 07cf201, 'folder' = b2751bb and later, 'follow' = one moving guess, no folders
+  function simulate(files, plan, lanes) {
+    var log = [], count = { hit: 0, miss: 0, full: 0 };
+    function reach(f, guess) { return Math.abs(f.pos - guess) <= MARGIN; }
+    function job(getGuess, onFound, onMiss) {
+      return function* (f, from) {
+        var guess = getGuess(f), now;
+        if (guess !== null) {
+          now = yield WIN;
+          if (reach(f, guess)) { count.hit++; log.push({ f: f, from: from, to: now, kind: 'hit' }); onFound(f); return; }
+          onMiss(f);
+        }
+        now = yield FULL;
+        var kind = guess === null ? 'full' : 'miss';
+        count[kind]++;
+        log.push({ f: f, from: from, to: now, kind: kind });
+        onFound(f);
+      };
+    }
+    var no = function () {}, total;
+    if (plan === 'none') {
+      total = lanesRun(files, lanes, 0, job(function () { return null; }, no, no));
+    } else if (plan === 'fixed') {
+      var seen = [];
+      var first = lanesRun(files.slice(0, SAMPLE), lanes, 0, job(function () { return null; }, function (f) { seen.push(f.pos); }, no));
+      seen.sort(function (a, b) { return a - b; });
+      var anchor = seen[Math.floor(seen.length / 2)];
+      total = lanesRun(files.slice(SAMPLE), lanes, first, job(function () { return anchor; }, no, no));
+    } else {
+      var anchors = new Map();
+      var of = function (f) { var k = plan === 'folder' ? f.season : 0; if (!anchors.has(k)) anchors.set(k, createAnchor()); return anchors.get(k); };
+      total = lanesRun(files, lanes, 0, job(function (f) { return of(f).get(); }, function (f) { of(f).record(f.pos); }, function (f) { of(f).miss(); }));
+    }
+    return { total: total, count: count, log: log };
+  }
+
+
+  var $ = function (id) { return document.getElementById(id); };
+  var NAMES = { none: '不猜', fixed: '固定猜一個', folder: '每季各猜各的' };
+  var grid = $('grid'), cells = [], timer = null, playing = null;
+
+  for (var s = 0; s < SEASONS; s++) {
+    var name = document.createElement('span');
+    name.className = 'rowname';
+    name.textContent = '第 ' + (s + 1) + ' 季';
+    grid.appendChild(name);
+    for (var e = 0; e < EPISODES; e++) { var c = document.createElement('i'); grid.appendChild(c); cells.push(c); }
+  }
+
+  function chosen(name) { return document.querySelector('input[name="' + name + '"]:checked').value; }
+  function sec(ms) { return (ms / 1000).toFixed(1); }
+  function cellOf(f) { return cells[f.season * EPISODES + f.episode]; }
+
+  function settings() {
+    var shift = Number($('shift').value), lanes = Number(chosen('lanes'));
+    var files = makeShow(shift);
+    return { shift: shift, lanes: lanes, plan: chosen('plan'), runs: { none: simulate(files, 'none', lanes), fixed: simulate(files, 'fixed', lanes), folder: simulate(files, 'folder', lanes) } };
+  }
+
+  function bars(st) {
+    var worst = Math.max(st.runs.none.total, st.runs.fixed.total, st.runs.folder.total);
+    ['none', 'fixed', 'folder'].forEach(function (k) {
+      var t = st.runs[k].total, row = $('bar-' + k);
+      row.querySelector('b').style.width = Math.max(1, t / worst * 100) + '%';
+      row.querySelector('em').textContent = sec(t) + ' 秒';
+      row.className = 'bar' + (k === st.plan ? ' on' : '');
+    });
+  }
+
+  function draw(run, at) {
+    cells.forEach(function (c) { c.className = ''; });
+    run.log.forEach(function (x) { if (x.to <= at) cellOf(x.f).className = x.kind; else if (x.from <= at) cellOf(x.f).className = 'busy'; });
+  }
+
+  function summary(st) {
+    var run = st.runs[st.plan], n = run.count, none = st.runs.none.total;
+    var t = '猜中 ' + n.hit + ' 集，猜錯 ' + n.miss + ' 集，沒有猜、直接整集解 ' + n.full + ' 集。花 ' + sec(run.total) + ' 秒';
+    if (st.plan === 'none') return t + '。';
+    var d = run.total - none;
+    return t + '，比不猜' + (Math.abs(d) < 50 ? '一樣' : d > 0 ? '慢 ' + sec(d) + ' 秒' : '快 ' + sec(-d) + ' 秒') + '。';
+  }
+
+  function finish(st) {
+    if (timer) cancelAnimationFrame(timer);
+    timer = null; playing = null;
+    draw(st.runs[st.plan], Infinity);
+    $('clock').textContent = sec(st.runs[st.plan].total) + ' 秒';
+    $('sum').textContent = summary(st);
+    $('go').textContent = '跑一次給我看';
+  }
+
+  function play() {
+    var st = settings();
+    if (playing) { finish(st); return; }
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(st); return; }
+    var run = st.runs[st.plan], worst = Math.max(st.runs.none.total, st.runs.fixed.total, st.runs.folder.total);
+    var speed = worst / 7000, t0 = null; // the slowest plan takes 7 real seconds, the others in proportion
+    playing = true;
+    $('go').textContent = '直接看結果';
+    $('sum').textContent = '掃描中……';
+    timer = requestAnimationFrame(function tick(now) {
+      if (t0 === null) t0 = now;
+      var at = (now - t0) * speed;
+      if (at >= run.total) { finish(st); return; }
+      draw(run, at);
+      $('clock').textContent = sec(at) + ' 秒';
+      timer = requestAnimationFrame(tick);
+    });
+  }
+
+  function refresh() {
+    var st = settings();
+    $('shift-out').textContent = st.shift === 0 ? '完全一樣' : '差 ' + st.shift + ' 秒';
+    bars(st);
+    finish(st);
+  }
+
+  $('go').addEventListener('click', play);
+  $('shift').addEventListener('input', refresh);
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="plan"], input[name="lanes"]'), function (r) { r.addEventListener('change', refresh); });
+
+  var rate = $('rate');
+  function price() {
+    var p = Number(rate.value) / 100, avg = WIN + (1 - p) * FULL;
+    $('rate-out').textContent = Number(rate.value).toFixed(1) + '%';
+    $('price').textContent = '平均一集 ' + Math.round(avg) + ' ms，不猜是 ' + FULL + ' ms。' + (Math.abs(avg - FULL) < 6 ? '差不多打平。' : avg > FULL ? '猜比不猜慢 ' + ((avg / FULL - 1) * 100).toFixed(1) + '%。' : '猜比不猜快 ' + (FULL / avg).toFixed(1) + ' 倍。');
+    $('price').className = 'readout ' + (avg > FULL ? 'bad' : 'good');
+  }
+  rate.addEventListener('input', price);
+
+  refresh();
+  price();
+})();
+</script>
+</body>
+</html>
