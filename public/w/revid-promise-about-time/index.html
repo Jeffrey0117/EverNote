@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>不報位置，只說好時間：兩台電腦怎麼把同一支影片播在一起</title>
+<meta name="description" content="ReVid 的分頻同步播放只傳一句「從幾點幾分起，影片在第幾秒」，再替兩台電腦對時。晚到的訊息不會讓誰走偏，對時的極限是來回時間的一半。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+h3 { font-size: 16px; line-height: 1.5; margin: 0; }
+p { margin: 0; }
+a { color: var(--accent); }
+.lead { font-size: 17px; color: var(--muted); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.del { color: var(--bad); text-decoration: line-through; }
+.add { color: var(--good); }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); align-self: flex-start; max-width: 100%; }
+.seg label { padding: 7px 14px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + label { background: var(--accent); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--fg); outline-offset: -2px; }
+.btn { font: inherit; font-size: 15px; font-weight: 500; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.btn[disabled] { opacity: 0.5; cursor: default; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.mono, th.mono { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+td.num, th.num { text-align: right; font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+input[type="range"] { accent-color: var(--accent); }
+textarea, input[type="text"] { font-family: var(--font-mono); font-size: 14px; background: var(--code-bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field input[type="range"] { width: 100%; }
+.readout { font-family: var(--font-mono); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.plot { overflow-x: auto; }
+.plot svg { width: 100%; min-width: 520px; display: block; }
+.plot text { font-family: var(--font-mono); font-size: 13px; fill: var(--muted); }
+.plot .axis { stroke: var(--line); stroke-width: 1.5; }
+.plot .zero { stroke: var(--good); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.plot .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.plot .wedge { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+.plot .dot { fill: var(--muted); }
+.plot .best { fill: var(--accent); stroke: var(--fg); stroke-width: 1.5; }
+.plot .avg { stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 20px; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.quote { border-left: 3px solid var(--accent); padding-left: 14px; }
+#trace { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>不報位置，只說好時間：兩台電腦怎麼把同一支影片播在一起</h1>
+    <p class="lead">ReVid 是我寫的桌面影片播放器。它有個「分頻」功能：兩台電腦放同一支影片，一台只出低音，一台出人聲和其他中高音，兩邊的喇叭湊成一套。這要兩台幾乎同時發聲。直覺的做法是一台一直告訴另一台「我播到哪了」。ReVid 只說一句「從幾點幾分起，影片在第幾秒」，剩下的各自算。這篇拆三件事：為什麼報位置會落後、兩台電腦的時鐘怎麼對、最後那一點點差怎麼補。</p>
+  </header>
+
+  <section>
+    <h2>先玩一次：B 要跟上 A</h2>
+    <p>A 開始播，B 要跟著播。訊息從 A 到 B 要走 5 到 120 毫秒，每次不一樣。B 的時鐘還快了 3.7 秒。線在虛線上就是同步，在下面就是 B 落後。</p>
+    <div class="box">
+      <div class="seg" role="radiogroup" aria-label="傳什麼給 B">
+        <input type="radio" name="design" id="d-pos" value="position" checked><label for="d-pos">一直報位置</label>
+        <input type="radio" name="design" id="d-st" value="stamped"><label for="d-st">報位置，附上時間</label>
+        <input type="radio" name="design" id="d-pr" value="promise"><label for="d-pr">先說好時間</label>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="sync" checked> 先對過時鐘</label>
+        <label><input type="checkbox" id="late"> 第一則晚到 1.2 秒</label>
+        <button class="btn" id="reseed" type="button">換一次網路</button>
+      </div>
+    </div>
+    <div class="plot"><svg id="follow" viewBox="0 0 640 230" role="img" aria-label="十秒內 B 跟 A 的差距，單位毫秒"></svg></div>
+    <p class="readout" id="follow-out" aria-live="polite"></p>
+    <p id="follow-say"></p>
+    <p class="hint">網路是模擬的，差距的單位是毫秒。報位置的兩種每半秒傳一次。落後超過 240 毫秒的部分畫在圖的最底下。圖裡還沒算上後面講的微調。</p>
+  </section>
+
+  <section>
+    <h2>觀念一：位置會過期，約定不會</h2>
+    <p>「我在第 12.3 秒」這句話，寄出的當下是對的，收到時已經舊了。舊多少，B 不知道，因為路上花多久沒有寫在上面。</p>
+    <p>ReVid 傳的是這樣一份狀態：</p>
+<pre><code>state = {
+    seq: state.seq + 1,
+    playing,
+    position: cmd.position,
+    <span class="hl">at: playing ? t + LEAD_MS : t</span>,   <span class="cmt">// LEAD_MS = 800</span>
+    video,
+    ...
+};</code></pre>
+    <p class="src">electron/party-state.cjs（節錄）。</p>
+    <p>意思是「從 <code>at</code> 這個時間起，影片在 <code>position</code>，而且在走」。每台電腦拿它算自己現在該在哪：</p>
+<pre><code>function expectedPosition(state, serverNow) {
+    if (!state.playing || serverNow &lt;= state.at) return state.position;
+    return <span class="hl">state.position + (serverNow - state.at) / 1000</span>;
+}</code></pre>
+    <p class="src">electron/party-state.cjs，外掛裡也有同一份。</p>
+    <p>這句話什麼時候收到、收到幾次，算出來都一樣。</p>
+    <p>不過功勞要分清楚。上面切到「報位置，附上時間」，穩定之後的誤差跟「先說好時間」<b>一樣大</b>。把落後拿掉的是時間戳記加上對時，不是「約定」。約定多給的是另外三樣：</p>
+    <ul>
+      <li><b>可以講還沒發生的事。</b>開始時間訂在 0.8 秒之後，大家先聽到、停在起點，時間到一起走。</li>
+      <li><b>講一次就夠。</b>只有按了播放、暫停、跳轉才傳，中間不用一直報。</li>
+      <li><b>晚來的人只要最後那一句。</b>接上線先收到目前的狀態，算一下就知道該跳到哪。</li>
+    </ul>
+    <p>代價是按下播放不會馬上動。開分享的那台收到指令後，才把開始時間排在 0.8 秒後，按的那台也一樣要等。</p>
+  </section>
+
+  <section>
+    <h2>觀念二：對時最多錯多少，算得出來</h2>
+    <p>約定的前提是大家看同一個時鐘。電腦的時鐘差個幾秒很常見，所以連上時先問開分享的那台「你那邊幾點」：</p>
+<pre><code>const t0 = now();
+...                                    <span class="cmt">// 問對方幾點，拿到 t</span>
+const t1 = now();
+samples.push({ rtt: t1 - t0, <span class="hl">offset: t - (t0 + t1) / 2</span> });</code></pre>
+    <p class="src">plugins/revid-split/index.js（節錄）。</p>
+    <p><code>t0</code> 是問的時候，<code>t1</code> 是收到回答的時候。它假設對方看時鐘的那一刻正好在中間，也就是去和回一樣久。實際上不會剛好一樣，但是錯得有限：最極端是時間全花在去程或全花在回程，那就差<b>來回時間的一半</b>，不會再多。</p>
+    <p>下面每一點是一次詢問。橫軸是來回花多久，縱軸是錯多少。所有的點都逃不出那個三角形。</p>
+    <div class="plot"><svg id="wedge" viewBox="0 0 640 245" role="img" aria-label="十次詢問的來回時間和對時誤差"></svg></div>
+    <div class="box">
+      <div class="seg" role="radiogroup" aria-label="網路偶爾卡住的機會">
+        <input type="radio" name="spike" id="s-0" value="0"><label for="s-0">從不卡住</label>
+        <input type="radio" name="spike" id="s-5" value="0.05"><label for="s-5">偶爾卡住</label>
+        <input type="radio" name="spike" id="s-15" value="0.15" checked><label for="s-15">常常卡住</label>
+      </div>
+      <div class="field"><label for="extra">回程額外多花：<span class="mono" id="extra-out"></span></label>
+        <input type="range" id="extra" min="0" max="80" step="5" value="0"></div>
+      <div class="controls"><button class="btn" id="again" type="button">再問十次</button></div>
+      <p class="readout" id="wedge-out" aria-live="polite"></p>
+      <p class="readout" id="contest"></p>
+    </div>
+    <p>大的橘點是來回最快的那次，點線是十次的平均。ReVid 挑最快的那次：</p>
+<pre><code>const best = samples.reduce((a, b) => (<span class="hl">b.rtt &lt; a.rtt ? b : a</span>));
+return best.offset;</code></pre>
+    <p class="src">plugins/revid-split/index.js，pickOffset。</p>
+    <p>道理是三角形越往左越窄，越快的那次能錯的空間越小。網路時間協定 NTP 也有這個想法，它從最近八次裡挑延遲最小的（<a href="https://www.rfc-editor.org/rfc/rfc5905">RFC 5905</a> 的 clock filter）。</p>
+    <p>但是它不是永遠贏。切到「從不卡住」，平均反而比較準。它贏在網路偶爾卡一下的時候：一次卡住就能把平均拖走，挑最快的不受影響。家裡的 Wi-Fi 就是會卡的那種。</p>
+    <p>把「回程額外多花」拉大，兩種一起偏，問幾次都沒用。從一來一回的時間，看不出哪一段比較慢。這是這個方法的底。</p>
+  </section>
+
+  <section>
+    <h2>觀念三：差一點就調速度，差很多才跳</h2>
+    <p>對好時、同時開始，還是會慢慢跑掉。每台的播放器快慢差一點點，開始的那一下也不會剛好。所以每半秒比一次「該在哪」和「實際在哪」：</p>
+<pre><code>function decideCorrection(diff) {
+    const abs = Math.abs(diff);
+    if (abs > <span class="hl">0.25</span>) return { action: 'seek' };
+    if (abs > <span class="hl">0.012</span>) {
+        const nudge = Math.max(-0.04, Math.min(0.04, diff * 0.8));
+        return { action: 'rate', rate: 1 - nudge };
+    }
+    return { action: 'rate', rate: 1 };
+}</code></pre>
+    <p class="src">plugins/revid-split/index.js。</p>
+    <div class="box">
+      <div class="field"><label for="gap">現在差多少：<span class="mono" id="gap-out"></span></label>
+        <input type="range" id="gap" min="-400" max="400" step="10" value="-200"></div>
+      <p id="fix" aria-live="polite"></p>
+      <p id="trace"></p>
+    </div>
+    <p>跳轉會讓聲音斷一下，所以只留給差很多的時候。差一點就把速度調快或調慢，最多 4%，慢慢追上。差在 12 毫秒以內就用正常速度播，免得一直來回修。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>四百次模擬，網路和上面第一張圖一樣：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>傳什麼</th><th class="num">誤差中位數</th><th class="num">十秒內幾則</th></tr></thead>
+        <tbody>
+          <tr><td>一直報位置</td><td class="num bad">59.6 ms</td><td class="num">20</td></tr>
+          <tr><td>報位置，附上時間，對過時</td><td class="num good">8.8 ms</td><td class="num">20</td></tr>
+          <tr><td>先說好時間，對過時</td><td class="num good">8.8 ms</td><td class="num">1</td></tr>
+          <tr><td>先說好時間，沒對時</td><td class="num bad">3700 ms</td><td class="num">1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>我也拿真的外掛和真的 HTTP 跑過，把其中一邊的時鐘撥快 3.7 秒。跑二十輪，每輪問出來的時差跟真的差不到 1.3 毫秒。那是在同一台電腦裡連自己，幾乎沒有路要走，換成 Wi-Fi 不會這麼準。</p>
+    <p>這裡有兩個容易騙到自己的地方：</p>
+    <ul>
+      <li><b>同一台電腦開兩個視窗，測不到對時。</b>這個功能的 commit 寫著「30 秒內差 5 毫秒以內」，測法就是這樣。兩個視窗本來就用同一個時鐘，對時全錯也看不出來。要測，就得把一邊的時鐘撥開。</li>
+      <li><b>畫面上顯示的差距，看不到對時的錯。</b>它是拿自己算的時間去比。時差要是量錯了 20 毫秒，它一樣顯示很準。真正的差要從外面量，例如拿一支麥克風同時錄兩個喇叭。這個我還沒做。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>為什麼不用另一種解法</h2>
+    <ul>
+      <li><b>報位置，再扣掉一個固定的延遲。</b>延遲每次都不一樣，扣掉的只是平均。</li>
+      <li><b>相信電腦自己會對時。</b>系統多半有跟網路對時，但是沒辦法保證對過、對得多準。問一次只要一瞬間，就不必賭。</li>
+    </ul>
+    <p>現在的做法也有一個弱點：大家看的是開分享那台的系統時鐘。播到一半有人把那台的時間調快一分鐘，兩邊會先對不上。外掛每 30 秒重新對時，對完兩邊又一致，但是大家都一起往前跳了一分鐘，因為約好的開始時間沒有跟著改。</p>
+  </section>
+
+  <section>
+    <h2>可以帶走的</h2>
+    <ul>
+      <li>會變的東西不要報現在的值，報「從什麼時候開始、怎麼變」。晚收到也算得回來。</li>
+      <li>時間戳記要有用，兩邊的時鐘得先對過。</li>
+      <li>一來一回量時差，最多錯來回的一半。挑最快的那次，錯的空間最小。</li>
+      <li>要測同步，先把一邊的時鐘弄歪。沒歪過的測試，證明不了對時有用。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---- from ReVid (plugins/revid-split/index.js, electron/party-state.cjs), copied as is ----
+  const LEAD_MS = 800;
+
+  function expectedPosition(state, serverNow) {
+    if (!state.playing || serverNow <= state.at) return state.position;
+    return state.position + (serverNow - state.at) / 1000;
+  }
+
+  function pickOffset(samples) {
+    if (!samples.length) return null;
+    const best = samples.reduce((a, b) => (b.rtt < a.rtt ? b : a));
+    return best.offset;
+  }
+
+  function decideCorrection(diff) {
+    const abs = Math.abs(diff);
+    if (abs > 0.25) return { action: 'seek' };
+    if (abs > 0.012) {
+      const nudge = Math.max(-0.04, Math.min(0.04, diff * 0.8));
+      return { action: 'rate', rate: 1 - nudge };
+    }
+    return { action: 'rate', rate: 1 };
+  }
+  // ---- end of copied code ----
+
+  function rng(seed) { // mulberry32
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function median(list) { var s = list.slice().sort(function (a, b) { return a - b; }); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; }
+
+  var CLOCK_AHEAD = 3700; // ms: how far B's clock is ahead of the server's
+  var LOW = 5, HIGH = 120; // ms, one way
+
+  // Ten questions "what time is it?"; every leg of the trip has its own delay. Returns what B would measure.
+  function askTheTime(random, n, leg) {
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      var up = leg(random, 'up'), down = leg(random, 'down');
+      var t0 = 1000 * i + CLOCK_AHEAD, server = 1000 * i + up, t1 = t0 + up + down; // t0 and t1 are read off B's clock
+      out.push({ rtt: t1 - t0, offset: server - (t0 + t1) / 2, up: up, down: down });
+    }
+    return out;
+  }
+  var TRUE_OFFSET = -CLOCK_AHEAD; // add this to B's clock to get the server's
+
+  // Error of B against A over ten seconds, in ms (minus = B is behind).
+  function follow(design, opts) {
+    var random = rng(opts.seed);
+    var leg = function (r) { return LOW + r() * (HIGH - LOW); };
+    var offset = opts.sync ? pickOffset(askTheTime(random, 10, leg)) : 0;
+    var off = offset - TRUE_OFFSET; // what is left of the clock difference
+    var points = [], jumps = 0, messages = 0, last = null;
+    var sent = [];
+    if (design === 'promise') sent.push({ at: -LEAD_MS });
+    else for (var t = 0; t < 10000; t += 500) sent.push({ at: t });
+    var before = -Infinity;
+    sent.forEach(function (m, i) {
+      var delay = opts.late && i === 0 ? 1200 : leg(random);
+      m.arrives = Math.max(m.at + delay, before); // one connection: nothing overtakes
+      before = m.arrives;
+      messages++;
+    });
+    var state = { playing: true, position: 0, at: 0 };
+    var k = 0, base = null; // base: B's position minus the real time, once it is running
+    for (var now = -800; now <= 10000; now += 10) {
+      while (k < sent.length && sent[k].arrives <= now) {
+        var m = sent[k++], next;
+        if (design === 'position') next = m.at - m.arrives;                                             // "I am at X": already old on arrival
+        else if (design === 'stamped') next = expectedPosition({ playing: true, position: m.at / 1000, at: m.at }, m.arrives + off) * 1000 - m.arrives;
+        else next = 'plan';
+        if (next === 'plan') { base = 'plan'; continue; }
+        if (base !== null && Math.abs(next - base) > 1) jumps++;
+        base = next;
+      }
+      var pos;
+      if (base === null) pos = 0;
+      else if (base === 'plan') pos = expectedPosition(state, now + off) * 1000;
+      else pos = now + base;
+      var real = Math.max(0, now), err = pos - real;
+      points.push({ t: now, err: err });
+      last = err;
+    }
+    var settled = points.filter(function (p) { return p.t >= 2000; }).map(function (p) { return Math.abs(p.err); });
+    return { points: points, jumps: jumps, messages: messages, off: off, median: median(settled), worst: Math.max.apply(null, settled), last: last };
+  }
+
+  // The wedge: ten samples, and what picking / averaging makes of them.
+  function sampleSet(random, opts) {
+    var leg = function (r, way) { return 3 + r() * 57 + (r() < opts.spike ? 200 : 0) + (way === 'down' ? opts.extra : 0); };
+    var s = askTheTime(random, 10, leg);
+    return {
+      points: s.map(function (x) { return { rtt: x.rtt, err: x.offset - TRUE_OFFSET }; }),
+      best: pickOffset(s) - TRUE_OFFSET,
+      mean: s.reduce(function (a, x) { return a + x.offset; }, 0) / s.length - TRUE_OFFSET
+    };
+  }
+  function contest(opts, rounds) {
+    var random = rng(20261224), wins = 0, b = [], m = [];
+    for (var i = 0; i < rounds; i++) {
+      var s = sampleSet(random, opts), x = Math.abs(s.best), y = Math.abs(s.mean);
+      if (x < y) wins++;
+      b.push(x); m.push(y);
+    }
+    return { wins: wins, rounds: rounds, best: median(b), mean: median(m) };
+  }
+
+  // Once every half second: look at the difference, set the speed or jump.
+  function settle(startMs) {
+    var d = startMs / 1000, trace = [d * 1000], first = decideCorrection(d), steps = 0;
+    while (steps < 40) {
+      var fix = decideCorrection(d);
+      if (fix.action === 'seek') { d = 0; trace.push(0); steps++; break; }
+      if (fix.rate === 1) break;
+      d += (fix.rate - 1) * 0.5;
+      trace.push(d * 1000);
+      steps++;
+    }
+    return { first: first, trace: trace, seconds: steps * 0.5 };
+  }
+
+
+  var $ = function (id) { return document.getElementById(id); };
+  var SVG = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, text) {
+    var n = document.createElementNS(SVG, tag);
+    Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function chosen(name) { return document.querySelector('input[name="' + name + '"]:checked').value; }
+  function ms(v) { return Math.round(v) + ' ms'; }
+
+  // ---- 1. three ways to tell B where to be ----
+  var seed = 7;
+  function drawFollow() {
+    var design = chosen('design');
+    var r = follow(design, { seed: seed, sync: $('sync').checked, late: $('late').checked });
+    var svg = $('follow'); svg.textContent = '';
+    var X = function (t) { return 58 + (t + 800) / 10800 * 560; }, Y = function (e) { return 26 + (60 - Math.max(-240, Math.min(60, e))) / 300 * 170; };
+    svg.appendChild(el('line', { x1: 58, y1: 20, x2: 58, y2: 200, 'class': 'axis' }));
+    [0, -100, -200].forEach(function (v) { svg.appendChild(el('text', { x: 50, y: Y(v) + 4, 'text-anchor': 'end' }, String(v).replace('-', '−'))); });
+    svg.appendChild(el('line', { x1: 58, y1: Y(0), x2: 618, y2: Y(0), 'class': 'zero' }));
+    [0, 2, 4, 6, 8, 10].forEach(function (s) { svg.appendChild(el('text', { x: X(s * 1000), y: 220, 'text-anchor': 'middle' }, s + ' 秒')); });
+    var d = r.points.map(function (p, i) { return (i ? 'L' : 'M') + X(p.t).toFixed(1) + ' ' + Y(p.err).toFixed(1); }).join('');
+    svg.appendChild(el('path', { d: d, 'class': 'line' }));
+    var outside = r.median > 240 || r.last > 60;
+    if (outside) svg.appendChild(el('text', { x: 338, y: 20, 'text-anchor': 'middle' }, 'B 超前 ' + ms(r.last) + '，畫不下了'));
+    $('follow-out').textContent = '傳了 ' + r.messages + ' 則訊息。穩定之後 B 跟 A 差 ' + ms(r.median) + '（中位數），最多 ' + ms(r.worst) + '，中途跳了 ' + r.jumps + ' 次。';
+    $('follow-out').className = 'readout ' + (r.median > 30 ? 'bad' : 'good');
+    var late = $('late').checked, say;
+    if (!$('sync').checked && design !== 'position') say = 'B 的時鐘快了 3.7 秒，沒有對時就照自己的時鐘算，整整差 3.7 秒。附上時間要有用，前提是兩邊的時鐘先對過。';
+    else if (design === 'position') say = '每一則收到時都已經舊了，舊多久就落後多久，所以一直在跳。' + (late ? '第一則晚到，後面的也被堵住，要等它到了才動。' : '');
+    else if (design === 'stamped') say = '訊息上寫著「幾點幾分時在第幾秒」，收到再晚都能補回來。剩下的誤差只有對時的誤差。' + (late ? '第一則晚到，B 就晚開始，到了以後直接接上正確的位置。' : '');
+    else say = '開始前 0.8 秒就說好了，之後一句話都不用再傳。剩下的誤差只有對時的誤差，跟附時間的那種一樣大。' + (late ? '這句話晚到，B 先停著，收到後直接跳到大家現在的位置，之後就不會再偏。' : '');
+    $('follow-say').textContent = say;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="design"], #sync, #late'), function (n) { n.addEventListener('change', drawFollow); });
+  $('reseed').addEventListener('click', function () { seed++; drawFollow(); });
+
+  // ---- 2. the wedge ----
+  var wseed = 3;
+  function wedgeOpts() { return { spike: Number(chosen('spike')), extra: Number($('extra').value) }; }
+  function drawWedge() {
+    var o = wedgeOpts(), s = sampleSet(rng(wseed), o), svg = $('wedge'); svg.textContent = '';
+    var far = Math.max.apply(null, s.points.map(function (p) { return p.rtt; }));
+    var maxX = Math.max(210, Math.ceil((far + 15) / 60) * 60), maxY = maxX / 2;
+    var X = function (v) { return 64 + v / maxX * 550; }, Y = function (v) { return 118 - v / maxY * 96; };
+    svg.appendChild(el('path', { d: 'M' + X(0) + ' ' + Y(0) + 'L' + X(maxX) + ' ' + Y(maxY) + 'L' + X(maxX) + ' ' + Y(-maxY) + 'Z', 'class': 'wedge' }));
+    svg.appendChild(el('line', { x1: X(0), y1: Y(0), x2: X(maxX), y2: Y(0), 'class': 'zero' }));
+    svg.appendChild(el('text', { x: 56, y: Y(0) + 4, 'text-anchor': 'end' }, '準'));
+    svg.appendChild(el('text', { x: 56, y: Y(maxY * 0.8) + 4, 'text-anchor': 'end' }, '+' + Math.round(maxY * 0.8)));
+    svg.appendChild(el('text', { x: 56, y: Y(-maxY * 0.8) + 4, 'text-anchor': 'end' }, '−' + Math.round(maxY * 0.8)));
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (f) { svg.appendChild(el('text', { x: X(maxX * f), y: 238, 'text-anchor': f === 1 ? 'end' : 'middle' }, Math.round(maxX * f) + ' ms')); });
+    svg.appendChild(el('line', { x1: X(0), y1: Y(s.mean), x2: X(maxX), y2: Y(s.mean), 'class': 'avg' }));
+    var best = s.points.reduce(function (a, b) { return b.rtt < a.rtt ? b : a; });
+    s.points.forEach(function (p) { svg.appendChild(el('circle', { cx: X(p.rtt), cy: Y(p.err), r: p === best ? 7 : 5, 'class': p === best ? 'best' : 'dot' })); });
+    $('wedge-out').textContent = '這十次：最快的那次來回 ' + ms(best.rtt) + '，對時誤差 ' + s.best.toFixed(1).replace('-', '−') + ' ms；十次平均的誤差 ' + s.mean.toFixed(1).replace('-', '−') + ' ms。';
+    var c = contest(o, 1000);
+    $('contest').textContent = '同樣的條件做 1000 輪：「挑最快」贏 ' + c.wins + ' 輪。誤差中位數，挑最快 ' + c.best.toFixed(1) + ' ms，取平均 ' + c.mean.toFixed(1) + ' ms。';
+    $('extra-out').textContent = o.extra + ' ms';
+  }
+  $('again').addEventListener('click', function () { wseed++; drawWedge(); });
+  $('extra').addEventListener('input', drawWedge);
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="spike"]'), function (n) { n.addEventListener('change', drawWedge); });
+
+  // ---- 3. nudge or jump ----
+  var gap = $('gap');
+  function drawSettle() {
+    var v = Number(gap.value), r = settle(v), t = r.trace.map(function (x) { return String(Math.round(x)).replace('-', '−'); });
+    $('gap-out').textContent = v === 0 ? '剛好' : v > 0 ? 'B 超前 ' + v + ' ms' : 'B 落後 ' + -v + ' ms';
+    var say;
+    if (r.first.action === 'seek') say = '差超過 250 ms：直接跳過去。';
+    else if (r.first.rate === 1) say = '差在 12 ms 以內：用正常速度播。';
+    else say = '先用 ' + r.first.rate.toFixed(3) + ' 倍速播，' + r.seconds + ' 秒後差距縮到 12 ms 以內。';
+    $('fix').textContent = say;
+    $('trace').textContent = r.trace.length > 1 ? '每半秒看一次，差距（ms）：' + t.join('、') : '';
+  }
+  gap.addEventListener('input', drawSettle);
+
+  drawFollow();
+  drawWedge();
+  drawSettle();
+})();
+</script>
+</body>
+</html>
