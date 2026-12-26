@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>影片說格式錯誤，其實播放的請求根本沒送到</title>
+<meta name="description" content="ReVid 升級 Electron 後，每支影片都是 Format error，481 個測試全過也看不出來。真正的原因是跨來源讀取要兩邊都同意，少了一邊。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+h3 { font-size: 16px; line-height: 1.5; margin: 0; }
+p { margin: 0; }
+a { color: var(--accent); }
+.lead { font-size: 17px; color: var(--muted); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.del { color: var(--bad); text-decoration: line-through; }
+.add { color: var(--good); }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); align-self: flex-start; max-width: 100%; }
+.seg label { padding: 7px 14px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + label { background: var(--accent); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--fg); outline-offset: -2px; }
+.btn { font: inherit; font-size: 15px; font-weight: 500; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.btn[disabled] { opacity: 0.5; cursor: default; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.mono, th.mono { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+td.num, th.num { text-align: right; font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+input[type="range"] { accent-color: var(--accent); }
+textarea, input[type="text"] { font-family: var(--font-mono); font-size: 14px; background: var(--code-bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field input[type="range"] { width: 100%; }
+.readout { font-family: var(--font-mono); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 18px; }
+.pick > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pick .cap { font-size: 14px; color: var(--muted); }
+/* The app window is dark in both themes, like the app. */
+.app { background: #18181b; color: #e9e9ee; border-radius: 10px; padding: 14px; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: 12px; }
+.screen { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #0c0c0e; display: flex; align-items: center; justify-content: center; text-align: center; }
+.screen .err { font-family: var(--font-mono); font-size: 13px; color: #ff8a80; padding: 0 10px; overflow-wrap: anywhere; }
+.shots { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.shot { position: relative; border-radius: 6px; overflow: hidden; background: #0c0c0e; display: flex; align-items: center; justify-content: center; min-height: 34px; }
+.pic { position: absolute; inset: 0; background: linear-gradient(180deg, #5b7fb8 0 52%, #d9a566 52% 60%, #3d5a3f 60%); }
+.pic::after { content: ""; position: absolute; width: 16%; aspect-ratio: 1; border-radius: 50%; background: #ffe3a3; left: 64%; top: 20%; }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #55555f; border-top-color: #c9c9d4; animation: turn 1s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+[hidden] { display: none !important; }
+.rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; font-size: 14px; }
+.rows dt { color: var(--muted); }
+.rows dd { margin: 0; font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
+.gate { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+@media (max-width: 480px) { .app { padding: 10px; gap: 8px; } .rows { grid-template-columns: minmax(0, 1fr); gap: 0; } .rows dd { margin-bottom: 6px; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>影片說格式錯誤，其實播放的請求根本沒送到</h1>
+    <p class="lead">ReVid 是我寫的桌面影片播放器，用 Electron 做的。我把 Electron 從 31 升到 45，481 個測試全過，建置過了，app 也打得開。可是每一支影片都放不出來，訊息是 Format error。檔案沒壞。不到兩小時後修好，只加了一項設定。這篇拆四件事：讀影片的畫面要兩邊都同意、為什麼升級之前不會壞、錯誤訊息為什麼指錯方向、481 個測試為什麼看不到。</p>
+  </header>
+
+  <section>
+    <h2>先玩一次：三個開關，什麼時候連播都不能播</h2>
+    <p>左邊是播放器，右邊是三張縮圖。縮圖是 ReVid 把影片的一格畫到畫布上，再讀回來存成圖片。每一種組合的結果都是拿同一支影片、在那一版 Electron 裡實際跑出來的。</p>
+    <div class="box">
+      <div class="pick">
+        <div><span class="cap" id="cap-ver">Electron 版本</span>
+          <div class="seg" role="radiogroup" aria-labelledby="cap-ver">
+            <input type="radio" name="ver" id="v-old" value="40.9.2"><label for="v-old">40.9.2</label>
+            <input type="radio" name="ver" id="v-mid" value="40.9.3"><label for="v-mid">40.9.3</label>
+            <input type="radio" name="ver" id="v-new" value="45.8.2" checked><label for="v-new">45.8.2</label>
+          </div></div>
+        <div><span class="cap" id="cap-ask">頁面：影片標籤有寫 crossOrigin</span>
+          <div class="seg" role="radiogroup" aria-labelledby="cap-ask">
+            <input type="radio" name="ask" id="a-yes" value="1" checked><label for="a-yes">有</label>
+            <input type="radio" name="ask" id="a-no" value="0"><label for="a-no">沒有</label>
+          </div></div>
+        <div><span class="cap" id="cap-cors">協定：登記了 corsEnabled</span>
+          <div class="seg" role="radiogroup" aria-labelledby="cap-cors">
+            <input type="radio" name="cors" id="c-no" value="0" checked><label for="c-no">沒有</label>
+            <input type="radio" name="cors" id="c-yes" value="1"><label for="c-yes">有</label>
+          </div></div>
+      </div>
+    </div>
+    <div class="app" aria-hidden="true">
+      <div class="screen"><div class="pic" id="film"></div><div class="err" id="fail">MEDIA_ELEMENT_ERROR:<br>Format error</div></div>
+      <div class="shots">
+        <div class="shot"><div class="pic"></div><div class="spin"></div></div>
+        <div class="shot"><div class="pic"></div><div class="spin"></div></div>
+        <div class="shot"><div class="pic"></div><div class="spin"></div></div>
+      </div>
+    </div>
+    <div class="box" aria-live="polite">
+      <p id="say"></p>
+      <dl class="rows">
+        <dt>影片元件說</dt><dd id="r-media"></dd>
+        <dt>畫布</dt><dd id="r-canvas"></dd>
+        <dt>協定收到的請求</dt><dd id="r-req"></dd>
+        <dt>console</dt><dd id="r-con"></dd>
+      </dl>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>用什麼檢查</th><th>看到的結果</th></tr></thead>
+        <tbody>
+          <tr><td>升級時的 481 個測試</td><td class="good">綠</td></tr>
+          <tr><td>app 打得開</td><td class="good">綠</td></tr>
+          <tr><td>真的開一支影片</td><td id="c-open"></td></tr>
+          <tr><td>看縮圖有沒有出來</td><td id="c-thumb"></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">畫面是畫出來的示意，結果是實測的。40.9.3 和 45.8.2 四種組合的結果一樣。</p>
+  </section>
+
+  <section>
+    <h2>觀念一：要讀影片的畫面，兩邊都要同意</h2>
+    <p>ReVid 的介面是一個網頁，影片走自己訂的協定 <code>local-video://</code>。對瀏覽器來說，這兩個是不同來源。不同來源的影片可以播，但是不能把畫面讀出來。</p>
+    <p>ReVid 需要讀畫面：縮圖要讀一格存成圖片，播放器背後的光暈要取影片的顏色。要讀，得兩邊都同意：</p>
+    <div class="gate">
+      <div class="box"><h3>頁面開口要</h3>
+<pre><code>video.<span class="hl">crossOrigin = 'anonymous'</span>;</code></pre>
+        <p class="hint">意思是「我要用跨來源的規矩來拿，請讓我讀」。</p></div>
+      <div class="box"><h3>協定說可以</h3>
+<pre><code>{ scheme: 'local-video',
+  privileges: { …, <span class="hl">corsEnabled: true</span> } }</code></pre>
+        <p class="hint">Electron 的文件寫，沒開就不能跨來源載入，預設是關的。</p></div>
+    </div>
+    <p>麻煩在後果不對稱。不開口，影片照播，只是讀不到畫面。開了口但對方沒說可以，不是退回「只能播」，而是整個請求被拒絕，<b>連播都不能播</b>。</p>
+    <p>ReVid 有開口，協定一直沒登記。這就是修正，加了一項：</p>
+<pre><code>- privileges: { stream: true, supportFetchAPI: true, … }
+<span class="add">+ privileges: { stream: true, supportFetchAPI: true, …, corsEnabled: true }</span></code></pre>
+    <p class="src">electron/main.cjs（f5e0240，節錄）。</p>
+  </section>
+
+  <section>
+    <h2>觀念二：以前能動，是因為沒人檢查</h2>
+    <p>既然協定一直少登記一項，升級之前為什麼沒事？我拿好幾版 Electron 跑同一支影片，最後縮到相鄰的兩個小版本：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th class="mono">Electron</th><th class="mono">裡面的 Chromium</th><th>有開口、沒登記</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">40.9.2</td><td class="mono">144.0.7559.236</td><td class="good">能播，畫面讀得到</td></tr>
+          <tr><td class="mono">40.9.3</td><td class="mono">144.0.7559.236</td><td class="bad">Format error</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>兩版的 Chromium 是同一個號碼，所以先去查 Electron 自己改了什麼。在它的紀錄裡找到了：2026 年 4 月合併的 <a href="https://github.com/electron/electron/pull/51152">#51152</a>。自訂協定的請求走的是另一條路，沒有經過 Chromium 檢查 corsEnabled 的那一關，這個修正把同樣的檢查補上。</p>
+    <p>規矩從頭到尾沒變，只是以前沒有人照著查。它也不是大版本才改的東西，是當成小修正，一起補進 39、40、41、42 版。就算一直待在 40 版，更新到 40.9.3 那天也會壞。</p>
+    <p>修的時候，程式註解寫的原因是別的：有一個視窗設定，到了新版不再管用。我在新版和舊版都把那個設定開一次、關一次，同一版裡兩次的結果都一樣，所以不是它。<b>改了會好，只證明改對了地方，不證明原因說對了。</b></p>
+  </section>
+
+  <section>
+    <h2>觀念三：錯誤訊息只知道最後一站</h2>
+    <p>影片元件說的是 <code>MEDIA_ELEMENT_ERROR: Format error</code>，代碼 4。看到這句會去查檔案、查編碼、查 ffmpeg。都不是。</p>
+    <p>代碼 4 的意思是「這個來源不能用」，它不分是格式不支援還是根本沒拿到。我在協定那頭數請求：被擋的時候是 <b>0 次</b>。這次播放連讀檔的程式都沒走到，格式對不對根本還沒輪到。</p>
+    <p>真正的原因寫在旁邊的 console：</p>
+<pre><code>Access to video at 'local-video:///…' from origin 'http://localhost' has been
+<span class="hl">blocked by CORS policy</span>: Cross origin requests are only supported for protocol
+schemes: chrome, chrome-extension, chrome-untrusted, data, http, https.</code></pre>
+    <p class="src">Electron 45.8.2 的 console，路徑和埠號拿掉了。</p>
+    <p>元件回報的是「我這邊看到什麼」，不是「為什麼」。影片、圖片、字型載不進來的時候，先看 console 和網路那一頁，再信元件自己說的。</p>
+  </section>
+
+  <section>
+    <h2>觀念四：481 個測試全綠，問的都不是這件事</h2>
+    <p>升級那次的 commit 寫著：481 tests pass, build passes, the real app starts。三句都是真的，也都沒有打開過一支影片。</p>
+    <ul>
+      <li><b>測試是用 Node 跑的，沒有真的 Electron。</b>主程序的測試把 Electron 換成替身，登記協定那一行在替身裡什麼都不做。少登記一項，測試不會知道。</li>
+      <li><b>「app 打得開」量的是啟動。</b>用空的設定檔開視窗、量時間、關掉。畫面有出來，只是裡面沒有影片。</li>
+    </ul>
+    <p>所以升級這種東西，要拿 app 最主要的那一件事走一遍。播放器就是開一支影片，看它動、看縮圖出來。</p>
+    <p>修好之後補的測試也開不了 Electron，它改成讀原始碼，把兩邊綁在一起：只要播放器或縮圖的程式裡有 <code>crossOrigin = 'anonymous'</code>，協定的登記裡就一定要有 <code>corsEnabled: true</code>。</p>
+<pre><code>const askers = ['src/features/viewer/VideoViewer.jsx', 'src/utils/videoThumbnails.js']
+    .filter(asksWithCors);
+if (!askers.length) return;   <span class="cmt">// 沒有人開口要，就不需要這個許可</span>
+...
+assert.match(localVideo, <span class="hl">/corsEnabled:\s*true/</span>, ...);</code></pre>
+    <p class="src">src/utils/localVideoCors.test.mjs（節錄，註解是我翻的）。</p>
+    <p>它管得到的範圍要講清楚：它只看這兩個檔案，只看字有沒有寫。別的地方也讀畫面、忘了寫 crossOrigin，它不會說話。它擋的是「有人把這一項刪掉」，不是「影片真的能播」。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>檢查</th><th>修改前</th><th>修改後</th></tr></thead>
+        <tbody>
+          <tr><td>Electron 45.8.2 開同一支影片</td><td class="bad">Format error，代碼 4</td><td class="good">能播</td></tr>
+          <tr><td>協定收到的請求</td><td class="mono bad">0</td><td class="mono good">1</td></tr>
+          <tr><td>把一格畫到畫布再讀回來</td><td class="bad">沒有畫面</td><td class="good">讀得到</td></tr>
+          <tr><td>新的測試</td><td class="bad">紅</td><td class="good">綠</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>影片的部分是我另外寫一個小的 Electron 程式量的：用 ReVid 真正的協定處理程式，頁面從本機的網址載入，一次只換一個條件。不是在 ReVid 裡面量的。</p>
+  </section>
+
+  <section>
+    <h2>為什麼不用另一種解法</h2>
+    <ul>
+      <li><b>把 crossOrigin 拿掉。</b>影片馬上就能播，看起來修好了。可是在 40.9.3 和 45.8.2，畫布讀不回來，縮圖和光暈還是壞的。用上面的開關試試看。</li>
+      <li><b>退回舊版 Electron。</b>那只是回到沒人檢查的時候，少登記的那一項還是少。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>可以帶走的</h2>
+    <ul>
+      <li>跨來源的東西能不能播、能不能讀，是兩件事。要讀，頁面和對方都要點頭。開了口沒被答應，連播都沒有。</li>
+      <li>升級後壞掉的，常常不是新功能，是舊的規矩開始有人查了。去找是哪一個小版本變的，比猜快。</li>
+      <li>「格式錯誤」先問一句：請求有沒有送到。</li>
+      <li>升級之後，拿 app 最主要的那件事真的做一遍。測試全綠和視窗打得開，都不算做過。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // What really happened when the same video was opened in each Electron build.
+  // Key: checks the rule (0/1), scheme registered with corsEnabled (0/1), <video crossOrigin> (0/1).
+  var SEEN = {
+    '000': { plays: true, canvas: true, requests: 1 },
+    '001': { plays: true, canvas: true, requests: 1 },
+    '010': { plays: true, canvas: true, requests: 1 },
+    '011': { plays: true, canvas: true, requests: 1 },
+    '100': { plays: true, canvas: false, requests: 1 },
+    '101': { plays: false, canvas: false, requests: 0 },
+    '110': { plays: true, canvas: false, requests: 1 },
+    '111': { plays: true, canvas: true, requests: 1 }
+  };
+  var CHECKS = { '40.9.2': 0, '40.9.3': 1, '45.8.2': 1 };
+
+  function outcome(version, allowed, asks) { return SEEN['' + CHECKS[version] + (allowed ? 1 : 0) + (asks ? 1 : 0)]; }
+
+
+  var $ = function (id) { return document.getElementById(id); };
+  function chosen(name) { return document.querySelector('input[name="' + name + '"]:checked').value; }
+  function show(id, on) { $(id).hidden = !on; }
+  function put(id, text, tone) { $(id).textContent = text; $(id).className = tone || ''; }
+
+  function paint() {
+    var version = chosen('ver'), allowed = chosen('cors') === '1', asks = chosen('ask') === '1';
+    var o = outcome(version, allowed, asks);
+
+    show('film', o.plays);
+    show('fail', !o.plays);
+    Array.prototype.forEach.call(document.querySelectorAll('.shot'), function (el) {
+      el.querySelector('.pic').hidden = !o.canvas;
+      el.querySelector('.spin').hidden = o.canvas;
+    });
+
+    put('r-media', o.plays ? '正常播放' : 'MEDIA_ELEMENT_ERROR: Format error（代碼 4）', o.plays ? 'good' : 'bad');
+    put('r-canvas', !o.plays ? '沒有畫面可以讀' : o.canvas ? '讀得到，縮圖做得出來' : 'SecurityError，畫得上去、讀不回來', o.canvas ? 'good' : 'bad');
+    put('r-req', o.requests + ' 次', o.requests ? '' : 'bad');
+    put('r-con', o.plays ? '（沒有訊息）' : "Access to video at 'local-video:///…' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, data, http, https …", o.plays ? '' : 'bad');
+
+    put('c-open', o.plays ? '綠' : '紅', o.plays ? 'good' : 'bad');
+    put('c-thumb', o.canvas ? '綠' : '紅', o.canvas ? 'good' : 'bad');
+
+    var say;
+    if (!o.plays) say = '頁面開口要「可以讀」的影片，協定沒登記說可以。這個版本會檢查，所以整個請求被擋掉，連播都不能播。這次播放連檔案都沒讀到。';
+    else if (!CHECKS[version]) say = '這個版本還沒有檢查，怎麼設都能播、也都讀得到。' + (allowed ? '' : '少登記了一項，看不出來。');
+    else if (!asks) say = '沒開口要「可以讀」，影片照樣能播，但是畫布只能看不能讀，縮圖做不出來。';
+    else say = '頁面開口要，協定也說可以。影片能播，畫面也讀得到。這就是修好之後的樣子。';
+    $('say').textContent = say;
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="ver"], input[name="cors"], input[name="ask"]'), function (r) { r.addEventListener('change', paint); });
+  paint();
+})();
+</script>
+</body>
+</html>
