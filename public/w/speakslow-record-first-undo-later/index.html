@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>按一下就開始錄，按第二下再反悔</title>
+<meta name="description" content="同一顆鍵，按一下是錄音，連按兩下是別的事。不要等 0.45 秒才決定，先開始錄，第二下來了再作廢">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6; --ink: #14110e; --soft: #5d5348; --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5); --code-bg: #14110e; --code-fg: #efe4d6; --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24); --pass: #1f6b3a; --block: #a32a1c; --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+.ph { display: inline-block; }
+p { margin: 0; }
+a { color: inherit; text-underline-offset: 4px; }
+a:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+code, pre { font-variant-ligatures: none; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre:focus-visible, .tablewrap:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ctl > b, .ctl > label { font-size: 13px; font-weight: 700; color: var(--soft); }
+.ctl input[type="range"] { width: 100%; margin: 0; accent-color: var(--ink); }
+.ctl input[type="range"]:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .go button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.go { display: flex; flex-wrap: wrap; gap: 8px; }
+.go button { font-size: 15px; font-weight: 900; padding: 8px 20px; background: var(--ink); color: var(--paper); }
+.go button.second { background: transparent; color: var(--ink); }
+.opts button:focus-visible, .go button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.opts button:disabled, .go button:disabled { opacity: 0.4; cursor: default; }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; line-height: 1.6; border: 2px solid currentColor; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); margin-top: 4px; }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--panel); min-width: 0; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pass { color: var(--pass); }
+.block { color: var(--block); }
+td.pass, td.block, td .pass, td .block { font-weight: 700; }
+@media (max-width: 480px) { th, td { padding: 9px 7px; font-size: 14px; } }
+
+/* 這頁多的 */
+.key { font: inherit; width: 100%; min-height: 116px; border-radius: 14px; border: 3px solid var(--ink); background: var(--panel); color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; touch-action: manipulation; user-select: none; }
+.key b { font-size: 24px; font-weight: 900; }
+.key small { color: var(--soft); }
+.key:focus-visible { outline: 3px solid var(--soft); outline-offset: 3px; }
+.key.rec { background: var(--block); color: var(--paper); border-color: var(--block); }
+.key.rec small { color: inherit; }
+.log { font-size: 14px; gap: 2px; font-variant-numeric: tabular-nums; }
+.log:empty { display: none; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.two h3 { margin: 0 0 6px; font-size: 15px; }
+.two ol { font-size: 14px; gap: 2px; padding-left: 1.2em; }
+</style>
+</head>
+<body>
+<main>
+<section>
+  <h1><span class="ph">按一下就開始錄，</span><span class="ph">按第二下再反悔</span></h1>
+  <p class="lead">聲聲慢是我做的語音輸入工具，按一下右 Ctrl 或右 Alt 開始錄音，再按一下停止。後來我讓同一顆鍵多會一件事：連按兩下，把剪貼簿換成剛講的那段話，再連按兩下換回來。加了以後，按一下還是馬上開始錄，不用多等。</p>
+  <p>原因一句話：第一下按下去，程式不知道有沒有第二下，它也不等。先開始錄，450 毫秒內又來一下，就把剛開的錄音丟掉。</p>
+  <p>這篇拆三件事：什麼動作可以先做再反悔，那 450 毫秒該從哪裡開始算，反悔要怎樣才收得乾淨。</p>
+</section>
+
+<section>
+  <h2><span class="ph">先玩一次</span></h2>
+  <p>這顆鍵不會真的錄音。先選「等一下再決定」，按一下，感覺一下那個空檔，再換成「先開始再說」。連按兩下也試試看。</p>
+  <div class="lab">
+    <div class="ctl"><b>第一下按下去</b><div class="opts" id="way" role="group" aria-label="第一下按下去怎麼做">
+      <button type="button" data-v="wait">等一下再決定</button><button type="button" data-v="act">先開始再說（聲聲慢）</button></div></div>
+    <button type="button" id="key" class="key"><b id="key-state">沒在錄</b><small>點它，或停在這裡按空白鍵</small></button>
+    <p class="verdict" id="say" aria-live="polite">按一下那顆鍵。</p>
+    <ol class="log" id="log" aria-label="發生了什麼"></ol>
+  </div>
+  <p class="soft">「先開始再說」跑的是聲聲慢真的判斷，只留下「按一下開始、再按一下停止」那一段，麥克風打開的時間沒有算。「等一下再決定」是我為了比較另外寫的，聲聲慢沒有這樣做過。</p>
+</section>
+
+<section>
+  <h2><span class="ph">一、還不知道的時候，</span><span class="ph">先做收得回來的那個</span></h2>
+  <p>按一下和連按兩下，前 450 毫秒長得一模一樣。要分清楚，只能等。可是一等，每一次按一下都要付這 450 毫秒，不管你用不用連按兩下。</p>
+  <p>對錄音來說，等掉的不只是時間，是話。我拿自己留著的錄音檔量，84 段裡有 29 段，錄音開始不到 450 毫秒就有夠大的聲音了。晚 450 毫秒才開始，這些聲音就可能漏掉。我講話一秒大概三個半字，450 毫秒是一個半字。</p>
+  <p>所以反過來，先開始：</p>
+  <pre><code><span class="dim">// typelessManager.js，切換模式，節錄。前面還有一段擋掉長按的，第三節會講</span>
+if (this.isActive &amp;&amp; <span class="hl">now - this.activeSince &lt;= this.doubleTapWindow</span>) {
+  this.isActive = false
+  this.onCancelRecording()    <span class="dim">// 剛開的錄音丟掉，不辨識、不貼上</span>
+  this.onToggleClipboard()    <span class="dim">// 換剪貼簿</span>
+  return
+}
+
+this.isActive = !this.isActive
+if (this.isActive) {
+  this.activeSince = now
+  this.onStartRecording()     <span class="dim">// 第一下，馬上就到這裡</span>
+} else {
+  this.onStopRecording()
+}</code></pre>
+  <p>可以這樣做，是因為開始錄音收得回來。錄到的東西還在記憶體裡，沒有拿去辨識，也沒有貼到任何地方。丟掉它，畫面上只看得到錄音的小藥丸閃了一下。</p>
+  <p>換一個動作就不行。按一下是「送出」，兩下是「取消」，先送出就收不回來了。這種就真的要等，或是乾脆換一顆鍵。</p>
+  <p>這不是新想法。Windows 的滑鼠也是這樣，<a href="https://devblogs.microsoft.com/oldnewthing/20041015-00/?p=37553" rel="noopener">第一下按下去就先通知程式</a>，第二下來了再說是雙擊。以前手機的瀏覽器選了另一條路，<a href="https://developer.chrome.com/blog/300ms-tap-delay-gone-away" rel="noopener">點一下要等 300 到 350 毫秒</a>，看你是不是要點兩下放大。結果整個網路都覺得手機網頁鈍鈍的，後來替手機設計過的網頁就不等了。</p>
+  <p>順序也有關係。這兩個動作排在一起很順：第一下開始錄，第二下是「剛剛那個不算，我要別的」。設計手勢的時候，<b>把便宜、收得回來的那個放在按一下。</b></p>
+</section>
+
+<section>
+  <h2><span class="ph">二、450 毫秒，</span><span class="ph">從這次錄音開始算</span></h2>
+  <p>直覺的寫法是記住上一下是什麼時候按的，兩下隔得夠近就是連按。這樣會出事：講完按一下停止，馬上想到還有一句，又按一下。兩下很近，可是這是兩件不同的事。</p>
+  <p>聲聲慢問的是「正在錄的這一段，是多久以前按開始的」。沒有在錄，就不可能是連按的第二下。下面三種按法，兩種算法各跑一次：</p>
+  <div class="lab">
+    <div class="ctl"><b>怎麼按</b><div class="opts" id="play" role="group" aria-label="怎麼按">
+      <button type="button" data-v="double">隔 0.2 秒按兩下</button><button type="button" data-v="again">講三秒，停止，0.2 秒後又開始</button><button type="button" data-v="one">只講了一個字</button></div></div>
+    <div class="two" id="two"></div>
+    <p class="verdict" id="two-say" aria-live="polite"></p>
+  </div>
+  <p>從上一下開始算，第二種按法就把你新的那一段吃掉了。你對著一個沒在錄的程式講話，它還順手把剪貼簿換掉。</p>
+  <p>第三種按法，兩邊都錯。錄 0.42 秒就停，和連按兩下分不出來。這是先做再反悔也救不了的，時間窗就是有代價。</p>
+  <p>那 450 夠安全嗎？加這個功能那天，我翻了錄音紀錄，寫下「真實錄音最短 600 毫秒以上」。寫這篇的時候重算，<b>這句話不對。</b>兩百三十幾次錄音裡，450 毫秒以內就結束的有六次。一次是真的連按兩下，另外五次都沒有認出字來。可是認得出字的最短一次是 464 毫秒，一個字，離 450 只差 14 毫秒。</p>
+  <p>所以認得出字的裡面，還沒有一次短到會被誤吃，但是比我以為的更靠近邊緣。要更安全就把 450 往下調，代價是連按兩下要按得更快。Windows 滑鼠雙擊的<a href="https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setdoubleclicktime" rel="noopener">預設是 500 毫秒</a>，比我的還寬。滑鼠點一下通常只是選起來，猜錯了也沒什麼。</p>
+</section>
+
+<section>
+  <h2><span class="ph">三、敢先做，</span><span class="ph">「取消」就要隨時都有效</span></h2>
+  <p>開始錄音不是一瞬間的事。要跟系統要麥克風，要回來了才接線。平常 50 毫秒左右就好，可是我的紀錄裡 227 次有 18 次超過 450 毫秒，慢的要好幾秒。也就是說，第二下來的時候，第一下可能還沒做完。</p>
+  <p>這時候取消，要是只關掉「已經打開的東西」，就什麼都沒關到，因為東西還沒打開。過一會兒麥克風回來了，那段程式接著往下跑，把線接好，開始收音。已經沒有人在等它，也沒有人會去關。</p>
+  <pre><code><span class="dim">// useRecording.js，簡化過</span>
+async function startRecording() {
+  const mySession = <span class="hl">++sessionRef.current</span>
+  const stream = await navigator.mediaDevices.getUserMedia({ audio })
+  if (<span class="hl">sessionRef.current !== mySession</span>) {
+    stream.getTracks().forEach((t) =&gt; t.stop())   <span class="dim">// 等的時候被取消了，自己收掉</span>
+    return
+  }
+  <span class="dim">// 接線，開始收音</span>
+}
+
+function cancelRecording() {
+  <span class="hl">sessionRef.current += 1</span>                         <span class="dim">// 還在路上的那次，醒來就會發現自己過期了</span>
+  <span class="dim">// 關掉已經打開的東西</span>
+}</code></pre>
+  <p>每次開始領一個號碼，取消就把號碼往前撥。每次等完一件事回來（程式裡的 await），先看號碼還是不是自己的。停止的時候也要撥，按停止也可能快過麥克風。</p>
+  <p>這個洞在聲聲慢真的有過，還出過事，那一次是按停止太快，寫在<a href="/EverNote/posts/recording-twice-as-long/">每個字都被聽成兩次</a>那篇。連按兩下在 v1.0.34 上線，號碼牌到 v1.0.37 才補上。我把兩版的錄音程式拿出來，配一個 200 毫秒才回來的假麥克風，在第 60 毫秒取消：舊的那版取消以後，麥克風還開著。補上號碼牌的，關乾淨了。中間那幾版，手快一點、麥克風慢一點，就會碰到。</p>
+  <p>長按也要處理。鍵按著不放，系統會一直送「按下」過來，看起來就像連按很多下。所以還沒收到「放開」之前，跟上一個「按下」隔不到 600 毫秒的，都不理它。不是永遠不理，因為電腦忙的時候「放開」會漏掉，不設期限這顆鍵就卡死了。代價是鍵盤要是設成按住 0.6 秒以上才開始連發，就擋不住。</p>
+</section>
+
+<section>
+  <h2><span class="ph">搬到自己的專案，</span><span class="ph">先看這幾條</span></h2>
+  <ul>
+    <li><b>先問第一下做完，有沒有什麼是取消也消不掉的。</b>寄出、付款、刪除都不行。選起來、打開面板可以。開始錄音也不是完全沒有痕跡，系統的麥克風燈會閃一下，藍牙耳機可能會切換音質。</li>
+    <li><b>取消不能只是停止。</b>停止會把東西送去下一步，取消要整個丟掉。共用同一個函式，連按兩下就會多跑一次辨識。</li>
+    <li><b>開始的時候順便做的事，也要一起反悔。</b>聲聲慢開始錄的時候會亮藥丸，取消就要收藥丸。每加一件，就多一件要收。</li>
+    <li><b>認出連按兩下以後，要記得這顆鍵還按著。</b>我就是在這裡漏了，下一節最後一列就是。</li>
+    <li><b>時間綁在狀態上，不要綁在事件上。</b>「這次錄音開始多久了」不會被別的按鍵弄亂。</li>
+    <li><b>網頁裡的按鍵事件有 <code>event.repeat</code></b>，<a href="https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/repeat" rel="noopener">是不是長按直接看它</a>，不用像我這樣用時間猜。我用的鍵盤套件沒有給這個。</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="ph">怎麼確認真的對</span></h2>
+  <p>把真的那個類別拿出來，時鐘換成假的，一種一種按，看它叫了什麼：</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>怎麼按</th><th>結果</th></tr></thead>
+    <tbody>
+      <tr><td>按一下，三秒後再按一下</td><td>開始、停止</td></tr>
+      <tr><td>隔 200 毫秒連按兩下</td><td>開始、丟掉、換剪貼簿</td></tr>
+      <tr><td>隔 450 毫秒</td><td>開始、丟掉、換剪貼簿</td></tr>
+      <tr><td>隔 451 毫秒</td><td>開始、停止</td></tr>
+      <tr><td>停止後 200 毫秒又按</td><td class="pass">開始、停止、開始</td></tr>
+      <tr><td>連按四下，每下隔 150 毫秒</td><td>開始、丟掉、換剪貼簿，再一輪一樣的</td></tr>
+      <tr><td>第一下按著兩秒，鍵盤 500 毫秒後開始連發</td><td class="pass">開始</td></tr>
+      <tr><td>第二下按著兩秒，鍵盤 500 毫秒後開始連發</td><td class="block">開始、丟掉、換剪貼簿、開始</td></tr>
+    </tbody></table></div>
+  <p>最後一列是寫這篇的時候試出來的，還沒修。認出連按兩下以後，程式把「正按著」也一起放掉了，手沒有放開，連發的下一個「按下」就被當成新的一次，多開了一段錄音。平常按兩下手會馬上放開，碰不到。</p>
+  <p>這一頁上面那顆鍵用的判斷，我也拿去跟真的類別比過：一萬局、三十萬個隨機的按下和放開，兩邊每一步都一樣。</p>
+  <p>記一句話就好：<b>還不知道要哪一個，先做收得回來的那個。</b></p>
+</section>
+</main>
+<script>
+const WINDOW = 450
+const T = { start: '開始錄音', stop: '停止，拿去辨識', cancel: '丟掉剛開的錄音', swap: '換剪貼簿' }
+
+// 聲聲慢 typelessManager.js 的切換模式。clock 給時間，out 收結果
+function actFirst(clock, out) {
+  let isActive = false, held = false, lastDown = 0, activeSince = 0
+  return {
+    down() {
+      const now = clock(), gap = now - lastDown
+      lastDown = now
+      if (held && gap < 600) return
+      held = true
+      if (isActive && now - activeSince <= WINDOW) { isActive = false; held = false; out('cancel'); out('swap'); return }
+      isActive = !isActive
+      if (isActive) { activeSince = now; out('start') } else out('stop')
+    },
+    up() { held = false },
+    // 畫面上的鍵用不到長按，只有這裡會看狀態
+    active: () => isActive,
+  }
+}
+
+// 對照：只看兩下隔多久
+function sinceLastTap(clock, out) {
+  let isActive = false, last = -Infinity
+  return {
+    down() {
+      const now = clock(), gap = now - last
+      last = now
+      if (gap <= WINDOW) { last = -Infinity; if (isActive) { isActive = false; out('cancel') } out('swap'); return }
+      isActive = !isActive
+      out(isActive ? 'start' : 'stop')
+    },
+    up() {},
+  }
+}
+
+// 對照：等過了 450 毫秒才開始
+function waitFirst(clock, out) {
+  let isActive = false, timer = null
+  return {
+    down() {
+      if (isActive) { isActive = false; out('stop'); return }
+      if (timer) { clearTimeout(timer); timer = null; out('swap'); return }
+      timer = setTimeout(() => { timer = null; isActive = true; out('start') }, WINDOW)
+    },
+    up() {},
+    active: () => isActive,
+    waiting: () => timer !== null,
+    drop() { clearTimeout(timer); timer = null },
+  }
+}
+
+// 按法：每一下的時間（毫秒）
+const PLAYS = { double: [0, 200], again: [0, 3000, 3200], one: [0, 420] }
+function replay(make, taps) {
+  let now = 1e6
+  const got = []
+  const engine = make(() => now, (k) => got.push(k))
+  for (const at of taps) { now = 1e6 + at; engine.down(); now += 80; engine.up() }
+  return got
+}
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id)
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e }
+  const press = (box, v) => { for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.v === v)) }
+
+  let way = 'wait', engine = null, firstDown = 0, lines = []
+  const clock = () => performance.now() + 1e6
+  const paint = () => {
+    const rec = engine.active(), waiting = engine.waiting && engine.waiting()
+    $('key').classList.toggle('rec', rec)
+    $('key-state').textContent = rec ? '錄音中' : waiting ? '等等看有沒有第二下…' : '沒在錄'
+    $('log').replaceChildren(...lines.slice(-6).map((t) => el('li', t)))
+  }
+  const out = (k) => {
+    const ms = Math.round(clock() - firstDown)
+    const from = k === 'start' ? `按下去 ${ms} 毫秒後：` : ''
+    lines = [...lines, from + T[k]]
+    const say = $('say')
+    if (k === 'start') {
+      say.className = `verdict ${way === 'act' ? 'pass' : 'block'}`
+      say.textContent = way === 'act' ? '馬上就在錄了。' : `晚了 ${ms} 毫秒才開始錄。`
+      say.append(el('small', way === 'act' ? '現在快一點再按一下，看它反悔。' : '這段時間講的話沒有錄到。再按一下停止。'))
+    } else if (k === 'swap') {
+      say.className = 'verdict pass'; say.textContent = '連按兩下，換剪貼簿。'
+      say.append(el('small', way === 'act' ? '錄音開了一下，被丟掉了。' : '沒有開過錄音。代價是每次按一下都要等。'))
+    } else if (k === 'stop') { say.className = 'verdict'; say.textContent = '停止，拿去辨識。' }
+    paint()
+  }
+  const setWay = (v) => {
+    if (engine && engine.drop) engine.drop()
+    way = v; lines = []; engine = (v === 'act' ? actFirst : waitFirst)(clock, out)
+    press($('way'), v); $('say').className = 'verdict'; $('say').textContent = '按一下那顆鍵。'; paint()
+  }
+  const tap = () => { if (!engine.active() && !(engine.waiting && engine.waiting())) firstDown = clock(); engine.down(); engine.up(); paint() }
+  $('way').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setWay(b.dataset.v) })
+  $('key').addEventListener('pointerdown', (e) => { if (e.button === 0) tap() })
+  $('key').addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) tap() } })
+  $('key').addEventListener('keyup', (e) => { if (e.key === ' ') e.preventDefault() })   // Firefox 放開空白鍵會再送一次 click
+  $('key').addEventListener('click', (e) => { if (e.detail === 0) tap() })   // 螢幕閱讀器按的，沒有 pointerdown
+  setWay('wait')
+
+  const NOTE = {
+    double: ['pass', '兩種都認得出來。', '這是最普通的連按兩下，看不出差別。'],
+    again: ['block', '從上一下開始算，新的那段沒有錄到。', '最後一下應該是開始錄音，它換了剪貼簿。'],
+    one: ['block', '兩種都把這個字丟掉了。', '0.42 秒就停，和連按兩下長得一樣。'],
+  }
+  const show = (v) => {
+    press($('play'), v)
+    $('two').replaceChildren(...[['從這次錄音開始算（聲聲慢）', actFirst], ['從上一下開始算', sinceLastTap]].map(([name, make]) => {
+      const card = el('div', undefined, 'card'); card.append(el('h3', name))
+      const ol = el('ol'); for (const k of replay(make, PLAYS[v])) ol.append(el('li', T[k])); card.append(ol); return card
+    }))
+    const [cls, text, small] = NOTE[v]
+    $('two-say').className = `verdict ${cls}`; $('two-say').textContent = text; $('two-say').append(el('small', small))
+  }
+  $('play').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.v) })
+  show('again')
+}
+
+// 太寬、要左右捲的程式碼和表格，用鍵盤也捲得到
+const reachWide = () => document.querySelectorAll('pre, .tablewrap').forEach((box) => {
+  if (box.scrollWidth > box.clientWidth) box.setAttribute('tabindex', '0')
+  else box.removeAttribute('tabindex')
+})
+addEventListener('load', reachWide)
+addEventListener('resize', reachWide)
+addEventListener('click', () => setTimeout(reachWide))
+</script>
+</body>
+</html>
