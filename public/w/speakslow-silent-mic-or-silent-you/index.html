@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>沒有字，是你沒講話，還是麥克風壞了</title>
+<meta name="description" content="每一層都回報成功，使用者只看到什麼都沒發生。用整段錄音最大聲的那一刻，把兩種「沒有字」分開">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6; --ink: #14110e; --soft: #5d5348; --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5); --code-bg: #14110e; --code-fg: #efe4d6; --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24); --pass: #1f6b3a; --block: #a32a1c; --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+.ph { display: inline-block; }
+p { margin: 0; }
+a { color: inherit; text-underline-offset: 4px; }
+a:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+code, pre { font-variant-ligatures: none; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre:focus-visible, .tablewrap:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ctl > b, .ctl > label { font-size: 13px; font-weight: 700; color: var(--soft); }
+.ctl input[type="range"] { width: 100%; margin: 0; accent-color: var(--ink); }
+.ctl input[type="range"]:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .go button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.go { display: flex; flex-wrap: wrap; gap: 8px; }
+.go button { font-size: 15px; font-weight: 900; padding: 8px 20px; background: var(--ink); color: var(--paper); }
+.go button.second { background: transparent; color: var(--ink); }
+.opts button:focus-visible, .go button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.opts button:disabled, .go button:disabled { opacity: 0.4; cursor: default; }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; line-height: 1.6; border: 2px solid currentColor; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); margin-top: 4px; }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--panel); min-width: 0; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pass { color: var(--pass); }
+.block { color: var(--block); }
+td.pass, td.block, td .pass, td .block { font-weight: 700; }
+@media (max-width: 480px) { th, td { padding: 9px 7px; font-size: 14px; } }
+
+/* 這頁多的 */
+.rows { display: flex; flex-direction: column; gap: 10px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; font-size: 14.5px; }
+.row .said { font-weight: 700; text-align: right; }
+.track { grid-column: 1 / -1; position: relative; height: 14px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
+.track i { position: absolute; inset: 0 auto 0 0; background: var(--soft); border-radius: 7px; }
+.track u { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; background: var(--block); }
+.track.none { border-style: dashed; }
+</style>
+</head>
+<body>
+<main>
+<section>
+  <h1><span class="ph">沒有字，</span><span class="ph">是你沒講話，還是麥克風壞了</span></h1>
+  <p class="lead">聲聲慢是我做的語音輸入工具，講完話，字就貼到游標的地方。2026 年 12 月 9 日我講了三次，三次都沒有字，也沒有任何錯誤。中間隔了八個小時，我才去翻紀錄：麥克風的 USB 掉了，程式自動改用主機板上一個沒插東西的孔，錄到的只有雜訊。</p>
+  <p>原因一句話：錄到雜訊和你沒講話，最後都是「沒有字」，程式把兩種當成同一種，而且兩種都不說。</p>
+  <p>這篇拆四件事：為什麼每一層都說成功，怎麼把兩種「沒有字」分開，「沒量到」為什麼不能當成零，話要講在哪裡人才看得到。</p>
+</section>
+
+<section>
+  <h2><span class="ph">先玩一次</span></h2>
+  <p>下面四段的音量是真的錄音量出來的，加上兩種特別的。假設它們都沒有認出字，拉一下門檻，看程式會對使用者說什麼。</p>
+  <div class="lab">
+    <div class="ctl"><label for="bar">門檻：最大聲不到 <span id="bar-say"></span>，就叫人檢查麥克風</label><input type="range" id="bar" min="0" max="100" value="48"></div>
+    <div class="ctl"><b>先擋掉「沒量到」</b><div class="opts" id="guard" role="group" aria-label="先擋掉沒量到">
+      <button type="button" data-v="yes">有擋</button><button type="button" data-v="no">沒擋</button></div></div>
+    <div class="go"><button type="button" id="back" class="second">放回聲聲慢用的 0.02</button></div>
+    <div class="rows" id="rows"></div>
+    <p class="verdict" id="say" aria-live="polite"></p>
+  </div>
+  <p class="soft">橫條是音量，用分貝排，越長越大聲，直線是門檻。正常講話那段其實有認出字，這裡借它的音量，假裝辨識失敗。判斷用的是聲聲慢真的那個函式，只加了「沒擋」這個開關。</p>
+</section>
+
+<section>
+  <h2><span class="ph">一、每一層都成功，</span><span class="ph">加起來是失敗</span></h2>
+  <p>那天每一層都做了它該做的事：</p>
+  <ul>
+    <li><b>要麥克風那一層：</b>指定的那支不在，改用系統預設的，拿到了。成功，記一行警告。</li>
+    <li><b>錄音那一層：</b>有聲音資料一直進來。成功。它不知道那是雜訊。</li>
+    <li><b>辨識那一層：</b>先聽有沒有人聲，沒有，就回空的字串。<code>success: true</code>。這是故意的，不然模型會對著雜訊編出字來。</li>
+    <li><b>畫面那一層：</b>收到空字串，不貼上。也是對的，貼一段空的更奇怪。</li>
+  </ul>
+  <p>最後那一層，原本長這樣：</p>
+  <pre><code><span class="dim">// 修正前，節錄</span>
+if (!raw_text || !raw_text.trim()) {
+  <span class="hl">console.log('未偵測到語音，跳過貼上與儲存')</span>
+  return
+}</code></pre>
+  <p>不貼上沒有錯，錯在不說。使用者按了、講了、等了，什麼都沒發生。他只會覺得程式壞了，或是變慢了。我自己第一個反應也是去查辨識是不是變慢，結果辨識只花了 13 到 153 毫秒。</p>
+  <p>紀錄裡找錯誤也找不到，因為沒有一層覺得自己出錯。<b>做事的程式回報「我這一步沒問題」，要有一個地方去問「使用者要的東西出來了嗎」。</b></p>
+</section>
+
+<section>
+  <h2><span class="ph">二、兩句話叫人做的事不一樣，</span><span class="ph">就要分開說</span></h2>
+  <p>全部都說「沒聽到語音」也不夠。你會再講一次，再講一次，可是麥克風根本沒接。一種要你再說一次，一種要你去檢查插頭，這值得分開。</p>
+  <p>能分開，靠的是一個本來就有的數字。錄音的時候，畫面上有一條會動的音量，程式一直在算每一小段最大聲是多少。把整段最大的那個留下來就好：</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>錄音</th><th class="num">最大聲（滿格是 1）</th><th class="num">分貝（dBFS）</th></tr></thead>
+    <tbody>
+      <tr><td>正常講話，362 秒</td><td class="num">0.1395</td><td class="num">-17.1</td></tr>
+      <tr><td>沒插東西的孔，1.0 秒</td><td class="num">0.0115</td><td class="num">-38.8</td></tr>
+      <tr><td>沒插東西的孔，1.5 秒</td><td class="num">0.0103</td><td class="num">-39.8</td></tr>
+      <tr><td>沒插東西的孔，10.4 秒</td><td class="num">0.0097</td><td class="num">-40.3</td></tr>
+    </tbody></table></div>
+  <p>dBFS 是離滿格多遠，0 是滿格，越小越小聲，每少 20，數字就小十倍。兩群差了十二倍以上，門檻 0.02 就放在中間那塊空地裡，比較靠近雜訊那邊。</p>
+  <pre><code>export const SILENT_PEAK = 0.02
+
+<span class="dim">// micSignal.mjs，簡化過</span>
+export function classifyEmptyTranscription(peak) {
+  const p = Number(peak)
+  const measurable = <span class="hl">peak !== null &amp;&amp; peak !== undefined</span> &amp;&amp; Number.isFinite(p) &amp;&amp; p &gt;= 0
+  if (measurable &amp;&amp; p &lt; SILENT_PEAK) return 'silent-input'   <span class="dim">// 麥克風沒收到聲音</span>
+  return 'no-speech'                                          <span class="dim">// 沒聽到語音，請再說一次</span>
+}</code></pre>
+  <p>只用四段錄音定門檻，會不會太少？寫這篇的時候，我把電腦裡還留著的錄音全部量過。有認出字的 91 段，最小聲的一段是 0.0848，是門檻的四倍多，沒有一段掉到 0.02 以下。</p>
+  <p>雜訊那邊就沒這麼寬，最大的那段離門檻只有 1.7 倍。換一支底噪大的麥克風，沒接好也可能超過 0.02，那就會說成「沒聽到語音」。反過來，房間很安靜、你也真的沒講話，它可能會叫你去檢查麥克風。音量只能說有沒有聲音進來，說不出為什麼。</p>
+  <p>我可以接受，因為<b>這個判斷只在已經沒有字的時候才問。</b>猜錯了，是提示寫錯一句，不會丟掉你講的話。要是拿同一個門檻去決定「要不要辨識」，猜錯就是把話吃掉，那就不能這麼隨便。</p>
+</section>
+
+<section>
+  <h2><span class="ph">三、「沒量到」</span><span class="ph">不是「量到零」</span></h2>
+  <p>上面那段程式最怪的是那句 <code>peak !== null</code>。後面已經有 <code>Number.isFinite</code> 了，為什麼還要單獨擋？</p>
+  <p>因為在 JavaScript 裡，<a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number#number_coercion" rel="noopener"><code>Number(null)</code> 是 0</a>。</p>
+  <p>null 的意思是還沒量到，可能這次錄音連一小段聲音資料都還沒進來。轉成數字，就變成「量到了，而且一點聲音都沒有」，這是最像麥克風壞掉的一種。什麼都不知道，卻說得最肯定。</p>
+  <p>把第一個示範切到「沒擋」，看最下面兩列。它們變成同一句話。</p>
+  <p>真的 0 也會發生，例如麥克風被靜音，進來的每一個數字都是 0。那種就該說是麥克風。所以不能把 0 也一起擋掉，要分的是「沒有值」和「值是零」。</p>
+  <p>不知道的時候選哪一邊，也是決定好的：說「沒聽到語音」。<b>說錯這一句，頂多再講一次。說你的麥克風壞了，人會去拔線、重開機。</b>這跟<a href="/EverNote/w/cloudpipe-unknown-is-not-no/">不知道不等於沒有</a>是同一件事，只是這次混進來的是 JavaScript 自己的轉型。</p>
+</section>
+
+<section>
+  <h2><span class="ph">四、話要講在</span><span class="ph">他正在看的地方</span></h2>
+  <p>分得出來了，還要說得到。聲聲慢本來就有跳通知的功能，可是通知跳在主視窗上，而你在別的程式裡講話的時候，主視窗是藏起來的。程式說了，你看不到。</p>
+  <p>那時候畫面上只有一樣東西是聲聲慢的：錄音的小藥丸。所以借它閃一下字，1.5 秒就收掉。藥丸很窄，只放得下短句，所以每句話準備兩份：</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>地方</th><th>寫什麼</th></tr></thead>
+    <tbody>
+      <tr><td>藥丸</td><td>麥克風沒收到聲音</td></tr>
+      <tr><td>主視窗</td><td>麥克風沒收到聲音（整段音量幾乎是零）。檢查麥克風有沒有插好、系統有沒有把它靜音，或到設定重新選一支</td></tr>
+    </tbody></table></div>
+  <p>另外那一層也補了。指定的麥克風不在、改用別支的時候，每次錄音都說一次，還寫出現在用的是哪一支。只說一次的話，第二天就忘了自己在用一個空的孔。</p>
+</section>
+
+<section>
+  <h2><span class="ph">搬到自己的專案，</span><span class="ph">先看這幾條</span></h2>
+  <ul>
+    <li><b>找出每一個安靜的 return。</b>收到空的就走，旁邊只有一行 console.log 的，都問一次：這時候使用者在等什麼。</li>
+    <li><b>分類是為了讓人做不同的事。</b>兩種情況叫人做的事一樣，就不用分。</li>
+    <li><b>門檻寫下來源，還要有測試守著。</b>我的測試裡放著那四個真的數字，要求門檻至少是最大雜訊的 1.5 倍，而且不能超過講話的三分之一。數字要換成你自己錄的。以後有人改 0.02，會知道自己動到什麼。</li>
+    <li><b>初始值不要用 0。</b>還沒量到就放 null，而且轉數字之前先擋。空字串也會變成 0。我這裡沒有擋空字串，因為這個值只會是數字或 null。你的值要是從表單或設定檔來，就要一起擋，最簡單是不要轉，直接用 <code>Number.isFinite(peak)</code>。</li>
+    <li><b>算最大聲不要抽樣。</b>原本的音量條每 80 毫秒才算一次，畫圖夠用。拿來判斷整段，漏掉的那一小段可能剛好是人聲，所以搬到每一小段都算。</li>
+    <li><b>把數字也寫進紀錄。</b>不寫講了什麼，只寫最大聲多少分貝。下次有人說沒有字，看一眼就知道該往哪邊查。</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="ph">怎麼確認真的對</span></h2>
+  <p>專案裡的函式，餵進去看它怎麼說：</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>最大聲</th><th>修正前</th><th>修正後</th></tr></thead>
+    <tbody>
+      <tr><td>0.0097、0.0103、0.0115（那三次）</td><td class="block">什麼都不說</td><td class="pass">麥克風沒收到聲音</td></tr>
+      <tr><td>0（被靜音）</td><td class="block">什麼都不說</td><td class="pass">麥克風沒收到聲音</td></tr>
+      <tr><td>0.1395（有聲音，沒認出字）</td><td class="block">什麼都不說</td><td class="pass">沒聽到語音</td></tr>
+      <tr><td>剛好 0.02</td><td class="block">什麼都不說</td><td>沒聽到語音</td></tr>
+      <tr><td>null、undefined、NaN、-1</td><td class="block">什麼都不說</td><td class="pass">沒聽到語音</td></tr>
+    </tbody></table></div>
+  <p>修好的版本是 v1.0.40。到我寫這篇為止，我的紀錄裡它用到兩次，一次 -14.9，一次 -30.7，兩次都說「沒聽到語音」。-30.7 那次離 -34 的門檻只有 3 分貝，有點近。「麥克風沒收到聲音」那句，真的使用裡還沒有出現過，只有測試證明過它會講。</p>
+  <p>記一句話就好：<b>什麼都沒發生，也是一種結果，要講出來，還要講是哪一種。</b></p>
+</section>
+</main>
+<script>
+// 聲聲慢 micSignal.mjs 的判斷。threshold 和 guard 是為了示範才開出來的
+function classify(peak, threshold, guard) {
+  const p = Number(peak)
+  const present = !guard || (peak !== null && peak !== undefined)
+  const measurable = present && Number.isFinite(p) && p >= 0
+  return measurable && p < threshold ? 'silent-input' : 'no-speech'
+}
+const SAID = { 'silent-input': '麥克風沒收到聲音', 'no-speech': '沒聽到語音，請再說一次' }
+// want 是應該說哪一句
+const TAKES = [
+  { name: '正常講話，362 秒', peak: 4571 / 32768, want: 'no-speech' },
+  { name: '沒插東西的孔，1.0 秒', peak: 376 / 32768, want: 'silent-input' },
+  { name: '沒插東西的孔，1.5 秒', peak: 336 / 32768, want: 'silent-input' },
+  { name: '沒插東西的孔，10.4 秒', peak: 317 / 32768, want: 'silent-input' },
+  { name: '麥克風被靜音（全部是 0）', peak: 0, want: 'silent-input' },
+  { name: '沒量到（null）', peak: null, want: 'no-speech' },
+]
+const FLOOR = -50                                              // 橫條最左邊是 -50 dBFS
+const toDb = (p) => 20 * Math.log10(p)
+const place = (p) => p > 0 ? Math.max(0, Math.min(100, (1 - toDb(p) / FLOOR) * 100)) : 0
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id)
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e }
+  const HOME = 0.02
+  let guard = true, threshold = HOME
+  const fmt = (p) => `${p.toFixed(p < 0.1 ? 4 : 3)}（${toDb(p).toFixed(1)} dBFS）`
+  const paint = () => {
+    $('bar-say').textContent = fmt(threshold)
+    $('bar').setAttribute('aria-valuetext', fmt(threshold))
+    for (const b of $('guard').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'yes') === guard))
+    let wrong = []
+    $('rows').replaceChildren(...TAKES.map((t) => {
+      const kind = classify(t.peak, threshold, guard), ok = kind === t.want
+      if (!ok) wrong = [...wrong, t]
+      const row = el('div', undefined, 'row')
+      const track = el('div', undefined, `track${t.peak === null ? ' none' : ''}`); track.setAttribute('aria-hidden', 'true')
+      const fill = el('i'); fill.style.width = `${place(t.peak)}%`
+      const line = el('u'); line.style.left = `${place(threshold)}%`
+      track.append(fill, line)
+      row.append(el('span', t.name), el('span', `${ok ? '✓' : '✗'} ${SAID[kind]}`, `said ${ok ? 'pass' : 'block'}`), track)
+      return row
+    }))
+    const say = $('say'); say.className = `verdict ${wrong.length ? 'block' : 'pass'}`
+    if (!wrong.length) { say.textContent = '六種都說對了。'; say.append(el('small', '門檻在 -38.8 和 -17.1 dBFS 中間，六種就都對。超出去看看誰先說錯。')); return }
+    say.textContent = `說錯 ${wrong.length} 種。`
+    const why = wrong.some((t) => t.peak === null) ? '什麼都沒量到，卻說是麥克風的問題。' : wrong.some((t) => t.want === 'no-speech') ? '人明明有講話，卻叫他去檢查麥克風。' : '麥克風沒接好，卻叫人再說一次。'
+    say.append(el('small', why))
+  }
+  const fromBar = () => { threshold = 10 ** ((FLOOR + Number($('bar').value) / 100 * (-10 - FLOOR)) / 20) }   // 滑桿走 -50 到 -10 dBFS
+  $('bar').value = String(Math.round((toDb(HOME) - FLOOR) / (-10 - FLOOR) * 100))
+  $('bar').addEventListener('input', () => { fromBar(); paint() })
+  $('guard').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { guard = b.dataset.v === 'yes'; paint() } })
+  $('back').addEventListener('click', () => { threshold = HOME; guard = true; $('bar').value = String(Math.round((toDb(HOME) - FLOOR) / (-10 - FLOOR) * 100)); paint() })
+  paint()
+}
+
+// 太寬、要左右捲的程式碼和表格，用鍵盤也捲得到
+const reachWide = () => document.querySelectorAll('pre, .tablewrap').forEach((box) => {
+  if (box.scrollWidth > box.clientWidth) box.setAttribute('tabindex', '0')
+  else box.removeAttribute('tabindex')
+})
+addEventListener('load', reachWide)
+addEventListener('resize', reachWide)
+addEventListener('click', () => setTimeout(reachWide))
+</script>
+</body>
+</html>
