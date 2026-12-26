@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>三個綠勾，新版卻沒有安裝檔</title>
+<meta name="description" content="上傳那一步問的是「最新的版本是哪個」，不是「叫我來的是哪個版本」，於是新的安裝檔蓋掉了舊版的，流程還一路綠燈">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --paper: #efe4d6; --ink: #14110e; --soft: #5d5348; --line: rgba(20, 17, 14, 0.16);
+  --panel: rgba(255, 255, 255, 0.5); --code-bg: #14110e; --code-fg: #efe4d6; --code-dim: #a3978a;
+  --code-hl: rgba(242, 193, 78, 0.24); --pass: #1f6b3a; --block: #a32a1c; --mark: #f2c14e;
+  --font-text: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+    --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+    --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14110e; --ink: #efe4d6; --soft: #a3978a; --line: rgba(239, 228, 214, 0.2);
+  --panel: rgba(239, 228, 214, 0.06); --code-bg: #0a0807; --code-fg: #efe4d6; --code-dim: #8d8277;
+  --code-hl: rgba(242, 193, 78, 0.18); --pass: #6fcf8f; --block: #f08a7a; --mark: #8a6a12; color-scheme: dark;
+}
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-text);
+  font-size: 17px; line-height: 1.85;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 52px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 42px); font-weight: 900; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-size: 25px; font-weight: 900; line-height: 1.3; margin: 0; padding-top: 24px; border-top: 2px solid var(--line); text-wrap: balance; }
+.ph { display: inline-block; }
+p { margin: 0; }
+a { color: inherit; text-underline-offset: 4px; }
+a:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.lead { font-size: 19px; font-weight: 700; }
+.soft { color: var(--soft); font-size: 15px; }
+code { font-family: var(--font-code); font-size: 0.86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+code, pre { font-variant-ligatures: none; }
+pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font-family: var(--font-code); font-size: 13.5px; line-height: 1.7; }
+pre:focus-visible, .tablewrap:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+pre .dim { color: var(--code-dim); }
+pre .hl { background: var(--code-hl); border-radius: 3px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; }
+
+/* 小實驗 */
+.lab { border: 2px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ctl > b, .ctl > label { font-size: 13px; font-weight: 700; color: var(--soft); }
+.ctl input[type="range"] { width: 100%; margin: 0; accent-color: var(--ink); }
+.ctl input[type="range"]:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button, .go button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: left; line-height: 1.5; }
+.opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.go { display: flex; flex-wrap: wrap; gap: 8px; }
+.go button { font-size: 15px; font-weight: 900; padding: 8px 20px; background: var(--ink); color: var(--paper); }
+.go button.second { background: transparent; color: var(--ink); }
+.opts button:focus-visible, .go button:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+.opts button:disabled, .go button:disabled { opacity: 0.4; cursor: default; }
+.verdict { border-radius: 12px; padding: 14px 16px; font-weight: 900; font-size: 18px; line-height: 1.6; border: 2px solid currentColor; }
+.verdict.pass { color: var(--pass); }
+.verdict.block { color: var(--block); }
+.verdict small { display: block; font-weight: 400; font-size: 14px; color: var(--ink); margin-top: 4px; }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--panel); min-width: 0; }
+
+/* 表 */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 700; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pass { color: var(--pass); }
+.block { color: var(--block); }
+td.pass, td.block, td .pass, td .block { font-weight: 700; }
+@media (max-width: 480px) { th, td { padding: 9px 7px; font-size: 14px; } }
+
+/* 這頁多的 */
+.shelves { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.shelves h3 { margin: 0 0 6px; font-size: 15px; font-family: var(--font-code); }
+.shelves ul { list-style: none; padding: 0; gap: 3px; font-size: 13.5px; }
+.shelves li { display: flex; justify-content: space-between; gap: 8px; }
+.shelves .none { color: var(--soft); font-size: 14px; }
+.shelves .wrong { color: var(--block); font-weight: 700; }
+.steps { font-size: 14px; gap: 2px; }
+.steps:empty { display: none; }
+</style>
+</head>
+<body>
+<main>
+<section>
+  <h1><span class="ph">三個綠勾，</span><span class="ph">新版卻沒有安裝檔</span></h1>
+  <p class="lead">聲聲慢是我做的語音輸入工具。2026 年 11 月 7 日我推了 v1.0.33，Windows、macOS、Linux 三個平台都是綠勾。可是 v1.0.33 沒有下載頁，一個檔案都沒有。新的安裝檔全部蓋到前一版 v1.0.32 的頁面上了。</p>
+  <p>原因一句話：上傳那一步問 GitHub「最新的版本是哪個」，那時候 v1.0.33 的頁面還沒建，答案就是 v1.0.32。</p>
+  <p>這篇拆三件事：「最新的」這個答案會變，綠勾到底保證了什麼，驗收該從哪一端問。</p>
+  <p class="soft">幾個詞先說清楚。標籤（tag）是貼在程式某一刻的版本號，我的專案設定成一推上去，自動建置就開始跑。release 是 GitHub 上給人下載檔案的那一頁，要另外建。推標籤不會自動有 release。</p>
+</section>
+
+<section>
+  <h2><span class="ph">先玩一次</span></h2>
+  <p>你要發 v1.0.33。選好條件，按「推出去」，看四批檔案最後放在哪一頁。</p>
+  <div class="lab">
+    <div class="ctl"><b>推標籤之前，有沒有先建好 v1.0.33 的下載頁</b><div class="opts" id="page" role="group" aria-label="有沒有先建下載頁">
+      <button type="button" data-v="no">沒有，只推標籤</button><button type="button" data-v="yes">有，先建好</button></div></div>
+    <div class="ctl"><b>上傳那一步怎麼問</b><div class="opts" id="ask" role="group" aria-label="上傳那一步怎麼問">
+      <button type="button" data-v="latest">最新的版本是哪個</button><button type="button" data-v="mine">叫我來的是哪個標籤</button></div></div>
+    <div class="ctl"><label for="next">幾分鐘後，你又發了 v1.0.34：<span id="next-say"></span></label><input type="range" id="next" min="1" max="21" value="21"></div>
+    <div class="go"><button type="button" id="push">推出去</button></div>
+    <ol class="steps" id="steps" aria-label="發生的順序"></ol>
+    <div class="shelves" id="shelves"></div>
+    <p class="verdict" id="say" aria-live="polite">按「推出去」。</p>
+  </div>
+  <p class="soft">時間是 v1.0.33 那天真的紀錄，從開始建置算到開始上傳：Linux 5.6 分，Apple 晶片的 Mac 7.3 分，Windows 9.4 分，Intel 的 Mac 18.9 分。v1.0.34 的下載頁假設是先建好再推的，它自己的檔案沒有畫。</p>
+</section>
+
+<section>
+  <h2><span class="ph">一、「最新的」不是一個名字，</span><span class="ph">是一個會變的答案</span></h2>
+  <p>原本的上傳步驟，第一行是這樣：</p>
+  <pre><code><span class="dim"># 修正前</span>
+TAG=$(<span class="hl">gh release view</span> --json tagName -q .tagName)
+gh release upload "$TAG" "$FILE" --clobber</code></pre>
+  <p>gh 是 GitHub 的命令列工具。<a href="https://cli.github.com/manual/gh_release_view" rel="noopener">說明寫得很清楚</a>：<code>gh release view</code> 後面沒有寫版本，就給你最新的那個。它沒有錯，是我問錯了。我想知道的是「這批檔案屬於誰」，寫出來的卻是「現在誰最新」。</p>
+  <p>這兩句話的答案平常一樣，所以一直沒事。以前我都先建好下載頁再推標籤，最新的剛好就是自己。那天我只推了標籤，兩個答案就分開了。</p>
+  <p>我修的時候以為，只要先建好頁面，舊的寫法就會對。寫這篇的時候把每一次上傳的紀錄翻出來看，<b>同一天早上就有一次是先建好頁面、照樣掛錯的。</b>v1.0.26 的 Intel Mac 版建得慢，還沒建完，我就發了 v1.0.27。v1.0.27 的下載頁建好 20 秒後，v1.0.26 的 Mac 檔案才來上傳，問到的最新版是 v1.0.27。到現在 v1.0.26 的頁面上還是沒有 Mac 的檔案，當時沒有人發現。</p>
+  <p>改法是推標籤的時候不要問，用一開始就知道的東西：</p>
+  <pre><code><span class="dim"># 修正後，節錄</span>
+TAG="<span class="hl">${GITHUB_REF_NAME}</span>"
+if [ "${GITHUB_REF_TYPE}" != "tag" ]; then   <span class="dim"># 手動觸發、又不是從標籤觸發，才問最新的</span>
+  TAG=$(gh release view --json tagName -q .tagName)
+fi
+if ! gh release view "$TAG" &gt;/dev/null 2&gt;&amp;1; then
+  gh release create "$TAG" --title "$TAG" --notes "建置中" --latest
+fi
+gh release upload "$TAG" "$FILE" --clobber</code></pre>
+  <p><a href="https://docs.github.com/en/actions/reference/workflows-and-actions/variables" rel="noopener">GITHUB_REF_NAME</a> 在推標籤的時候，就是那個標籤的名字。它在開始的那一刻就定了，中間又發幾版都不會變。</p>
+  <p>別的地方也一樣。訂單寫完，用「最新一筆」把編號拿回來，剛好有別人也下單，就拿到別人的。Docker 映像檔用 latest，今天和明天拉到的可能不是同一份。<b>知道自己是誰的時候，就把名字帶著走，不要到了再問。</b></p>
+</section>
+
+<section>
+  <h2><span class="ph">二、綠勾只說</span><span class="ph">「照你寫的步驟，沒有出錯」</span></h2>
+  <p>檔案真的建好了，上傳也真的成功了，只是傳到別人家。沒有一步失敗，所以是綠的。</p>
+  <p>這裡本來有兩個地方可以叫出來，都沒有叫。</p>
+  <ul>
+    <li><b><code>--clobber</code> 把撞名也變成成功。</b>不加它，頁面上已經有同名的檔案，gh 就會停下來說 asset under the same name already exists。加了它，就<a href="https://cli.github.com/manual/gh_release_upload" rel="noopener">先刪掉舊的，再放新的</a>。留著它有理由，上傳到一半斷掉，重跑要能蓋過去。代價是蓋錯地方的時候也一樣安靜。</li>
+    <li><b>原本就有檢查，可是檢查問的是同一個 <code>$TAG</code>。</b>上傳 Windows 檔案的時候，有時候明明傳到了，gh 卻說失敗。所以重試幾次還是失敗，腳本會去頁面上看檔案在不在。它看的也是 v1.0.32 那一頁。那天要是真的傳失敗，它會看到舊的同名檔案，然後說：在。</li>
+  </ul>
+  <p>第二點比較容易忽略。動作和檢查用同一個變數，那個變數錯了，兩邊就一起錯，而且互相作證。</p>
+  <p>蓋掉的也不只是檔案。v1.0.32 那一頁裡有一個 latest.yml，自動更新靠它知道最新是幾號。我現在去下載，裡面寫的是 1.0.33。點進 1.0.32 的頁面，裝到的也是 1.0.33。</p>
+</section>
+
+<section>
+  <h2><span class="ph">三、驗收要站在</span><span class="ph">下載的人那邊問</span></h2>
+  <p>所以除了修那一行，我另外加了一個獨立的工作，只做一件事：等大家傳完，去看<b>這個標籤自己的頁面</b>。</p>
+  <pre><code><span class="dim"># verify-release.yml，簡化過。TAG 來自觸發它的標籤，不是從上傳步驟拿的</span>
+<span class="dim"># 一、該有的檔案都在嗎？每分鐘看一次，最多等 45 分鐘</span>
+ASSETS=$(gh release view "$TAG" --json assets -q '.assets[].name')
+for f in $EXPECT; do
+  echo "$ASSETS" | grep -qx "$f" || MISSING="$MISSING $f"
+done
+<span class="dim"># 二、latest.yml 裡寫的版本，和標籤一樣嗎？</span>
+<span class="dim"># 三、檔案大小像不像樣？傳到一半的也會「存在」</span></code></pre>
+  <p>它不管上傳的人說自己有沒有成功，只看最後使用者會看到的東西。</p>
+  <p>這個檢查從 v1.0.38 開始跑，到現在跑過四版：</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>版本</th><th>結果</th><th>為什麼</th></tr></thead>
+    <tbody>
+      <tr><td>v1.0.38</td><td class="pass">綠</td><td>都在</td></tr>
+      <tr><td>v1.0.39</td><td><span class="block">紅</span>，補上後<span class="pass">綠</span></td><td>Intel Mac 版裝套件那一步失敗，頁面上少了它。我重跑，檔案到了，再驗一次就過</td></tr>
+      <tr><td>v1.0.40</td><td class="pass">綠</td><td>都在</td></tr>
+      <tr><td>v1.0.41</td><td class="block">紅</td><td>Apple 晶片的 Mac 版跑了三次，每次大約 15 分鐘就被取消，頁面上真的少了那個檔案</td></tr>
+    </tbody></table></div>
+  <p>兩次紅燈都是真的。v1.0.39 那次我看到了，就補上了。v1.0.41 那次，寫這篇的時候我去看，那個檔案還是沒有。<b>檢查有叫，可是沒有人處理，跟沒叫一樣。</b>紅燈要送到人會看到的地方，這一步我還沒做。</p>
+  <p>往前翻，v1.0.34 的 Intel Mac 版也是建到一半被取消，頁面上到現在都沒有。那時候還沒有這個檢查，所以連紅燈都沒有。</p>
+  <p>還有一個小地方：它成功的時候印「七個資產全部到位」，清單裡其實只有六個，少列的是 Windows 差分更新用的 blockmap。檢查自己也會寫錯，改發布流程的時候要一起看。</p>
+</section>
+
+<section>
+  <h2><span class="ph">搬到自己的專案，</span><span class="ph">先看這幾條</span></h2>
+  <ul>
+    <li><b>搜尋一下 latest。</b>發布流程裡每一個「最新」，都問一次：我要的是最新的，還是我的。</li>
+    <li><b>手動觸發的時候，GITHUB_REF_NAME 可能是分支名字。</b>直接拿去當版本，就會建出一個叫 main 的 release。所以要先看 <code>GITHUB_REF_TYPE</code> 是不是 tag。</li>
+    <li><b>先建草稿，都到齊了再發布，比我的做法穩。</b>我是頁面一建好就公開，還標成最新版。檔案還沒到齊的那十幾分鐘，別人就點得進去。上一版建得慢，還可能反過來把自己標成最新的。用 <code>gh release create --draft</code> 建，驗收過了再公開，這兩件事都不會有。</li>
+    <li><b>好幾個工作同時建同一個下載頁，會有人失敗。</b>「沒有就先建」中間有空檔，兩個都看到沒有，第二個去建就會被拒絕。我這裡三個平台差好幾分鐘，還沒碰過。要保險，就先用一個工作建好頁面，再開始建置。</li>
+    <li><b>驗收的標準不要從上傳那一步拿。</b>標籤名字、檔案清單都自己寫一份。共用同一個變數，就會一起錯。</li>
+    <li><b>不想空等，可以讓驗收接在建置後面跑。</b>我的是一直等，建置第二分鐘就失敗，它還是等滿 45 分鐘才紅。</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="ph">怎麼確認真的對</span></h2>
+  <p>我把修正前後的上傳步驟原封不動拿出來，配一個假的 gh 在自己電腦上跑。假的 gh 把下載頁換成資料夾，每個檔案裡寫著自己是哪一版建的：</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>情況</th><th>修正前</th><th>修正後</th></tr></thead>
+    <tbody>
+      <tr><td>只推 v1.0.33 的標籤</td><td class="block">v1.0.32 的七個檔案全換成 v1.0.33 的，v1.0.33 沒有頁面</td><td class="pass">兩頁各有自己的七個</td></tr>
+      <tr><td>先建好 v1.0.33 的頁面</td><td class="pass">兩頁各有自己的七個</td><td class="pass">兩頁各有自己的七個</td></tr>
+      <tr><td>v1.0.26 還沒傳完，就發了 v1.0.27</td><td class="block">Mac 檔案跑到 v1.0.27</td><td class="pass">Mac 檔案在 v1.0.26</td></tr>
+    </tbody></table></div>
+  <p>修正前那一欄，每一格的上傳步驟都是成功。</p>
+  <p>真的 GitHub 上也對得起來。那天的執行紀錄寫著四次 <code>release v1.0.32</code>，四次都是 v1.0.33 的建置。從 v1.0.34 到 v1.0.41，有傳上去的每一批，都在自己的頁面上。</p>
+  <p>記一句話就好：<b>帶著名字去，不要到了再問誰最新。驗收的人，也要自己帶名字。</b></p>
+</section>
+</main>
+<script>
+// 每一批檔案花幾分鐘：v1.0.33 那天，推標籤到上傳步驟開始的真實時間
+const BATCHES = [
+  { name: 'Linux', at: 5.6, files: ['Linux'] },
+  { name: 'Mac（Apple 晶片）', at: 7.3, files: ['Mac（Apple 晶片）'] },
+  { name: 'Windows', at: 9.4, files: ['Windows'] },
+  { name: 'Mac（Intel）', at: 18.9, files: ['Mac（Intel）'] },
+]
+const ALL = BATCHES.flatMap((b) => b.files)
+const NEVER = 21
+
+// 回傳最後每一頁有什麼。pages 的順序就是建立的順序，最後一個是「最新的」
+function ship({ pageFirst, ask, nextAt }) {
+  let pages = [{ tag: 'v1.0.32', files: Object.fromEntries(ALL.map((f) => [f, 'v1.0.32'])) }]
+  const log = []
+  const add = (tag) => { pages = [...pages, { tag, files: {} }] }
+  if (pageFirst) { add('v1.0.33'); log.push('先建好 v1.0.33 的下載頁') }
+  log.push('推 v1.0.33 的標籤，四批一起開始建')
+  let nextDone = nextAt >= NEVER
+  const publishNext = () => { add('v1.0.34'); log.push(`${nextAt} 分：發了 v1.0.34，它的下載頁建好了`); nextDone = true }
+  for (const b of BATCHES) {
+    if (!nextDone && nextAt <= b.at) publishNext()
+    let tag = ask === 'latest' ? pages[pages.length - 1].tag : 'v1.0.33'
+    if (!pages.some((p) => p.tag === tag)) { add(tag); log.push(`${b.at} 分：沒有 ${tag} 的頁面，先建一個`) }
+    pages = pages.map((p) => p.tag === tag ? { ...p, files: { ...p.files, ...Object.fromEntries(b.files.map((f) => [f, 'v1.0.33'])) } } : p)
+    log.push(`${b.at} 分：${b.name} 傳到 ${tag}，成功`)
+  }
+  if (!nextDone) publishNext()
+  return { pages, log }
+}
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id)
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e }
+  let state = { page: 'no', ask: 'latest' }
+  const paint = () => {
+    for (const key of ['page', 'ask']) for (const b of $(key).children) b.setAttribute('aria-pressed', String(b.dataset.v === state[key]))
+    const n = Number($('next').value)
+    $('next-say').textContent = n >= NEVER ? '沒有再發' : `${n} 分鐘後`
+    $('next').setAttribute('aria-valuetext', $('next-say').textContent)
+  }
+  const reset = () => { paint(); $('steps').replaceChildren(); $('shelves').replaceChildren(); $('say').className = 'verdict'; $('say').textContent = '條件改了，再按一次「推出去」。' }
+  for (const key of ['page', 'ask']) $(key).addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return
+    state = { ...state, [key]: b.dataset.v }; reset()
+  })
+  $('next').addEventListener('input', reset)
+  $('push').addEventListener('click', () => {
+    const { pages, log } = ship({ pageFirst: state.page === 'yes', ask: state.ask, nextAt: Number($('next').value) })
+    $('steps').replaceChildren(...log.map((t) => el('li', t)))
+    const shown = pages.some((p) => p.tag === 'v1.0.33') ? pages : [...pages, { tag: 'v1.0.33', files: null }]
+    $('shelves').replaceChildren(...shown.map((p) => {
+      const card = el('div', undefined, 'card'); card.append(el('h3', p.tag))
+      if (!p.files) { card.append(el('p', '沒有這一頁', 'none')); return card }
+      const names = Object.keys(p.files)
+      if (!names.length) { card.append(el('p', p.tag === 'v1.0.34' ? '它自己的還在建' : '一個檔案都沒有', 'none')); return card }
+      const ul = el('ul')
+      for (const f of names) { const li = el('li'); li.append(el('span', f), el('span', p.files[f], p.files[f] === p.tag ? '' : 'wrong')); ul.append(li) }
+      card.append(ul); return card
+    }))
+    const mine = pages.find((p) => p.tag === 'v1.0.33')
+    const have = mine ? Object.keys(mine.files).length : 0
+    const say = $('say'); say.className = `verdict ${have === 4 ? 'pass' : 'block'}`
+    say.textContent = have === 4 ? '四批都在自己的頁面上。' : have ? `v1.0.33 少了 ${4 - have} 批，在別人的頁面上。` : 'v1.0.33 一個檔案都沒有。'
+    say.append(el('small', have === 4 ? (state.ask === 'latest' ? '四個綠勾。這次對，是因為上傳的時候它剛好最新。' : '四個綠勾。中間發幾版都不影響。') : '四個綠勾照樣亮。每一批的上傳都是成功的。'))
+  })
+  paint()
+}
+
+// 太寬、要左右捲的程式碼和表格，用鍵盤也捲得到
+const reachWide = () => document.querySelectorAll('pre, .tablewrap').forEach((box) => {
+  if (box.scrollWidth > box.clientWidth) box.setAttribute('tabindex', '0')
+  else box.removeAttribute('tabindex')
+})
+addEventListener('load', reachWide)
+addEventListener('resize', reachWide)
+addEventListener('click', () => setTimeout(reachWide))
+</script>
+</body>
+</html>
