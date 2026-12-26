@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>進度條的 0% 不在最左邊：色塊跟軌道對齊了，點下去還是跳錯</title>
+<meta name="description" content="ReVid 把章節顏色疊在播放器的進度條上，跟軌道只差一個像素，點下去卻跳到別的時間。看得到的軌道和真正對應時間的寬度差了一個圓鈕。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --fg: #23211c; --muted: #6d685d; --line: #e4e0d6;
+  --accent: #a35a00; --accent-soft: #fdf0db; --code-bg: #f3f0e8;
+  --bad: #b3261e; --bad-soft: #fbe4e1; --good: #1f7a3d; --good-soft: #e0f2e6;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  color-scheme: light; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: inherit; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+    --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171a; --surface: #202024; --fg: #ecebe6; --muted: #a09c92; --line: #34343a;
+  --accent: #f2a53a; --accent-soft: #3a2c14; --code-bg: #26262b;
+  --bad: #ff8a80; --bad-soft: #3d1f1d; --good: #6fd08c; --good-soft: #1a3324;
+  color-scheme: dark;
+}
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75; }
+.page {
+  max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 21px; line-height: 1.4; margin: 0; text-wrap: balance; }
+h3 { font-size: 16px; line-height: 1.5; margin: 0; }
+p { margin: 0; }
+a { color: var(--accent); }
+.lead { font-size: 17px; color: var(--muted); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.cmt { color: var(--muted); }
+.hl { color: var(--accent); font-weight: 600; }
+.del { color: var(--bad); text-decoration: line-through; }
+.add { color: var(--good); }
+.src { font-size: 13px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); align-self: flex-start; max-width: 100%; }
+.seg label { padding: 7px 14px; cursor: pointer; font-weight: 500; font-size: 15px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + label { background: var(--accent); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--fg); outline-offset: -2px; }
+.btn { font: inherit; font-size: 15px; font-weight: 500; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.btn[disabled] { opacity: 0.5; cursor: default; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hint { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.mono, th.mono { font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+td.num, th.num { text-align: right; font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+input[type="range"] { accent-color: var(--accent); }
+textarea, input[type="text"] { font-family: var(--font-mono); font-size: 14px; background: var(--code-bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field input[type="range"] { width: 100%; }
+.readout { font-family: var(--font-mono); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+/* The player strip is dark in both themes, like a video player. */
+.stage { background: #18181b; color: #e9e9ee; border-radius: 10px; padding: 18px 14px 12px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.scalewrap { position: relative; }
+.scaler { width: 174px; transform-origin: 0 0; }
+/* Geometry copied from Plyr 3.8.4 (thumb 13px, track 5px). */
+.pbar { left: 6.5px; margin-right: 13px; position: relative; }
+.pbar input[type="range"], .pbar .pbuf { margin-left: -6.5px; margin-right: -6.5px; width: calc(100% + 13px); }
+.pbar input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; border: 0; border-radius: 26px; display: block; height: 19px; margin-top: 0; margin-bottom: 0; min-width: 0; padding: 0; position: relative; z-index: 2; cursor: pointer; }
+.pbar input[type="range"]:focus-visible { outline: 1px dashed #7cc4ff; outline-offset: 1px; }
+.pbar input[type="range"]::-webkit-slider-runnable-track { background: rgba(255, 255, 255, 0.25); border: 0; border-radius: 2.5px; height: 5px; }
+.pbar input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; background: #fff; border: 0; border-radius: 100%; box-shadow: 0 1px 1px rgba(35, 40, 47, 0.15), 0 0 0 1px rgba(35, 40, 47, 0.2); height: 13px; width: 13px; margin-top: -4px; position: relative; }
+.pbar input[type="range"]::-moz-range-track { background: rgba(255, 255, 255, 0.25); border: 0; border-radius: 2.5px; height: 5px; }
+.pbar input[type="range"]::-moz-range-thumb { background: #fff; border: 0; border-radius: 100%; box-shadow: 0 1px 1px rgba(35, 40, 47, 0.15), 0 0 0 1px rgba(35, 40, 47, 0.2); height: 13px; width: 13px; position: relative; }
+.pbar .pbuf { background: transparent; border: 0; border-radius: 100px; height: 5px; left: 0; margin-top: -2.5px; padding: 0; position: absolute; top: 50%; }
+.tint { position: absolute; overflow: hidden; pointer-events: none; z-index: 3; }
+.tint i { position: absolute; top: 0; height: 100%; }
+.truth { position: absolute; left: 0; width: 100%; top: 1px; height: 2px; pointer-events: none; z-index: 3; }
+.truth i { position: absolute; top: 0; height: 100%; background: #fff; }
+.clock { font-family: var(--font-mono); font-size: 13px; color: #b9b9c2; font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; color: #b9b9c2; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+#result { min-height: 3.2em; }
+.calc { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>進度條的 0% 不在最左邊：色塊跟軌道對齊了，點下去還是跳錯</h1>
+    <p class="lead">ReVid 是我寫的桌面影片播放器。它會把影片的章節畫成一段一段的顏色，疊在播放器的進度條上。這個功能做好 11 分鐘後就修了一次：色塊跟進度條對得很準，點下去卻跳到別的時間。改的只有兩個值。這篇拆四件事：一條進度條上其實有兩把尺、怎麼分出是畫錯還是跳錯、第一次檢查為什麼沒抓到、修好之後還有什麼做不到。</p>
+  </header>
+
+  <section>
+    <h2>先玩一次：點色塊的正中間</h2>
+    <p>這條進度條照 Plyr（ReVid 用的播放器套件）的尺寸和點擊算法做的，上面疊了九段章節。影片長 497 秒，跟當時檢查用的影片一樣長。先用「修改前」點最左邊那段的正中間，再點最右邊那段，然後換成「修改後」各點一次。</p>
+    <div class="controls">
+      <div class="seg" role="radiogroup" aria-label="色塊的畫法">
+        <input type="radio" name="mode" id="m-old" value="old" checked><label for="m-old">修改前</label>
+        <input type="radio" name="mode" id="m-new" value="new"><label for="m-new">修改後</label>
+      </div>
+      <label><input type="checkbox" id="zoom" checked> 放大<span id="zoomout" class="hint"></span></label>
+      <label><input type="checkbox" id="truth-on"> 用白線標出每段真正的位置</label>
+    </div>
+    <div class="stage" id="stage">
+      <div class="scalewrap" id="scalewrap">
+        <div class="scaler" id="scaler">
+          <div class="pbar" id="pbar">
+            <input type="range" id="seek" min="0" max="100" step="0.01" value="50" aria-label="播放位置">
+            <div class="pbuf" id="pbuf"></div>
+            <div class="tint" id="tint" aria-hidden="true"></div>
+            <div class="truth" id="truth" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+      <div class="clock"><span id="now"></span> / <span id="total"></span></div>
+    </div>
+    <div class="box">
+      <div id="result" class="readout" aria-live="polite"></div>
+      <div id="boxout" class="readout hint"></div>
+    </div>
+    <p class="hint">九段章節的時間是我為這一頁編的。色塊的算法照抄 ReVid 的 <code>chapterBands()</code>，點擊換算跟 Plyr 用的是同一條算式。正好按在白色圓鈕上不會跳，原本的播放器也是這樣。</p>
+  </section>
+
+  <section>
+    <h2>觀念一：一條進度條，兩把尺</h2>
+    <p>看得到的那條軌道寬 174 px。真正拿來換算時間的寬度是 161 px。差的 13 px，就是白色圓鈕的寬度。</p>
+<pre><code><span class="cmt">/* Plyr 的樣式，圓鈕寬 13px，變數換成數字 */</span>
+.plyr__progress {                       <span class="cmt">/* 容器：161px */</span>
+  left: calc(13px * 0.5);
+  margin-right: 13px;
+}
+.plyr__progress input[type='range'],
+.plyr__progress__buffer {               <span class="cmt">/* 滑桿和軌道：174px */</span>
+  margin-left: calc(13px * -0.5);
+  <span class="hl">width: calc(100% + 13px);</span>            <span class="cmt">/* 左右各多伸出 6.5px */</span>
+}</code></pre>
+    <p class="src">plyr 3.8.4，src/sass/components/progress.scss（節錄）。</p>
+    <p>為什麼要多伸出去：圓鈕有寬度。播到第 0 秒時，圓鈕的左邊貼齊軌道的最左邊，圓鈕的<b>中心</b>在 6.5 px 的地方。時間跟著中心走，所以 0% 在 6.5 px，不在最左邊。100% 也一樣，在離右邊 6.5 px 的地方。</p>
+    <p>滑鼠點下去時，Plyr 拿的也是容器的寬度：</p>
+<pre><code>const rect = <span class="hl">elements.progress</span>.getBoundingClientRect();   <span class="cmt">// 容器，不是軌道</span>
+const percent = 100 / rect.width * (event.pageX - rect.left - scrollLeft);</code></pre>
+    <p class="src">plyr 3.8.4，dist/plyr.js 第 4754 到 4756 行（中間省略一行）。瀏覽器內建的滑桿也是同一把尺，我另外量過：值對應的是圓鈕中心走的那一段。</p>
+    <p>ReVid 原本把色塊層的框照著軌道量。軌道看得到，照它畫最自然。結果顏色跟軌道對得很準，跟時間對不上：</p>
+<pre><code>const next = {
+-   left: Math.round(b.left - p.left),   <span class="cmt">// -6，從軌道的左邊開始</span>
+<span class="add">+   left: 0,                             // 從容器的左邊開始</span>
+    top: Math.round(b.top - p.top),
+-   width: Math.round(b.width),          <span class="cmt">// 174，軌道的寬度</span>
+<span class="add">+   width: Math.round(p.width),          // 161，容器的寬度</span>
+    height: Math.round(b.height)
+};</code></pre>
+    <p class="src">src/features/viewer/VideoViewer.jsx（bba236c）。p 是容器的框，b 是軌道的框，數字是當時那條進度條的尺寸。上下位置和高度還是照軌道，所以看起來一樣疊在軌道上。</p>
+  </section>
+
+  <section>
+    <h2>觀念二：畫錯還是跳錯，拿掉一個再量</h2>
+    <p>點色塊會跳錯時間，嫌疑有兩個：色塊畫錯地方，或是點擊算錯時間。只看結果分不出來，兩種都是「點這裡、到那裡」。</p>
+    <p>當時的做法是把色塊那一層整個拿掉，再點同樣的位置。跳到的時間跟有色塊時一個像素都不差。色塊不影響點擊，所以錯的是畫，不是跳。commit 裡寫的是「the drawing was lying, not the seeking」。</p>
+    <p>這一步省下來的是別的事：知道 Plyr 的換算是對的，就不會去改它。</p>
+  </section>
+
+  <section>
+    <h2>觀念三：第一次檢查，問錯了問題</h2>
+    <p>功能剛做好時檢查過兩件事，訊息裡都有寫。</p>
+    <p><b>第一件：色塊層和軌道對齊到一個像素。</b>量出來左邊差 1 px，寬度和高度一樣。這個檢查是對的，可是它證明的是「色塊對齊軌道」，不是「色塊對齊時間」。對得再準，對的是錯的那把尺。</p>
+    <p><b>第二件：點 40% 的地方，從 10 秒跳到 195.9 秒。</b>影片長 497 秒，40% 是 198.8 秒，只差 2.9 秒。一個像素就是 3.09 秒，看起來沒問題。可是舊畫法的誤差不是到處一樣：</p>
+    <div class="box">
+      <div style="overflow-x:auto;">
+        <svg viewBox="0 0 640 210" style="width:100%;min-width:520px;display:block;" role="img" aria-label="舊畫法的誤差：最左邊少 6 像素，46% 的地方是 0，最右邊多 7 像素">
+          <g font-family="var(--font-mono)" font-size="13" fill="var(--muted)">
+            <line x1="60" y1="104" x2="600" y2="104" stroke="var(--line)" stroke-width="1.5"/>
+            <line x1="60" y1="24" x2="60" y2="176" stroke="var(--line)" stroke-width="1.5"/>
+            <line x1="60" y1="158" x2="600" y2="41" stroke="var(--bad)" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="60" cy="158" r="5" fill="var(--bad)"/>
+            <circle cx="600" cy="41" r="5" fill="var(--bad)"/>
+            <circle cx="309" cy="104" r="5" fill="var(--good)"/>
+            <line x1="276" y1="111" x2="276" y2="150" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="3 3"/>
+            <circle cx="276" cy="111" r="5" fill="var(--fg)"/>
+            <text x="72" y="172" fill="var(--bad)">畫在左邊 6 px（早 18.5 秒）</text>
+            <text x="590" y="30" text-anchor="end" fill="var(--bad)">畫在右邊 7 px（晚 21.6 秒）</text>
+            <text x="318" y="96" fill="var(--good)">46%：剛好對</text>
+            <text x="284" y="150" fill="var(--fg)">40%：當時點這裡，只差 0.8 px</text>
+            <text x="60" y="200" text-anchor="middle">0%</text>
+            <text x="330" y="200" text-anchor="middle">影片播到哪裡</text>
+            <text x="600" y="200" text-anchor="middle">100%</text>
+          </g>
+        </svg>
+      </div>
+      <p class="hint">算出來的：色塊畫在 −6 + 174 × 比例，該在 161 × 比例，相減是 13 × 比例 − 6。</p>
+    </div>
+    <p>40% 的地方只差 0.8 px，換點 5% 或 95% 一次就看得出來。<b>誤差會跟著位置變的東西，要量兩頭，不要量中間。</b></p>
+    <p>修的時候檢查又踩到一次。九段的位置先全部量好，再一段一段點，點到後面全是錯的，好的版本看起來也像壞的。因為點下去之後播放時間變了，控制列上別的東西跟著變寬，進度條就被擠窄。改成點哪段之前才量哪段，就對了。訊息裡寫變寬的是時間數字；我用同一版 Plyr 重做一頁來量，時間數字的寬度幾乎不動，會大變的是旁邊顯示目前章節名稱的按鈕：名稱從沒有變成「Verse two」，進度條從 161 px 剩 118 px。</p>
+  </section>
+
+  <section>
+    <h2>觀念四：一個像素三秒，這個修不了</h2>
+    <p>161 px 要裝 497 秒，一個像素就是 3.09 秒。滑鼠一次最少走一個像素。5 秒的章節只有 1.6 px 寬，瞄準它的正中間也可能掉在外面。</p>
+    <div class="box">
+      <div class="calc">
+        <label class="field" for="calc-w"><span>進度條多寬：<b id="calc-w-out" class="mono"></b></span>
+          <input type="range" id="calc-w" min="100" max="1200" step="1" value="161"></label>
+        <label class="field" for="calc-len"><span>章節多長：<b id="calc-len-out" class="mono"></b></span>
+          <input type="range" id="calc-len" min="1" max="60" step="1" value="5"></label>
+      </div>
+      <div id="calc-out" class="readout" aria-live="polite"></div>
+      <p class="hint">影片長度固定 497 秒。</p>
+    </div>
+    <p>所以 commit 寫的是「4 px 以上的都會點進自己那一段」，不是「全部都會」，還多寫一句再怎麼對齊都救不了。要準準地跳到某一段，用的是章節清單。進度條上的顏色是拿來看整支影片長什麼樣子的。</p>
+  </section>
+
+  <section>
+    <h2>怎麼確認真的對</h2>
+    <p>我用 ReVid 裝的那一版 Plyr 另外做了一頁，在 Chrome 裡把進度條調成 161 px，九段各點一次正中間：</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>章節（編的）</th><th class="num">寬</th><th class="num">修改前跳到</th><th class="num">修改後跳到</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">0:12 到 0:40</td><td class="num">9.1 px</td><td class="num bad">沒有動（按在圓鈕上）</td><td class="num good">0:25.3　裡面</td></tr>
+          <tr><td class="mono">0:55 到 1:07</td><td class="num">3.9 px</td><td class="num bad">0:46.9　外面</td><td class="num good">0:59.3　裡面</td></tr>
+          <tr><td class="mono">1:30 到 2:20</td><td class="num">16.2 px</td><td class="num good">1:45.6　裡面</td><td class="num good">1:54.8　裡面</td></tr>
+          <tr><td class="mono">2:35 到 2:40</td><td class="num">1.6 px</td><td class="num bad">2:28.8　外面</td><td class="num bad">2:34.98　外面</td></tr>
+          <tr><td class="mono">3:05 到 3:50</td><td class="num">14.6 px</td><td class="num good">3:24.4　裡面</td><td class="num good">3:27.5　裡面</td></tr>
+          <tr><td class="mono">4:10 到 4:28</td><td class="num">5.8 px</td><td class="num good">4:19.9　裡面</td><td class="num good">4:16.8　裡面</td></tr>
+          <tr><td class="mono">5:00 到 5:40</td><td class="num">13.0 px</td><td class="num good">5:24.8　裡面</td><td class="num good">5:18.6　裡面</td></tr>
+          <tr><td class="mono">6:10 到 6:25</td><td class="num">4.9 px</td><td class="num bad">6:26.5　外面</td><td class="num good">6:17.2　裡面</td></tr>
+          <tr><td class="mono">7:20 到 8:05</td><td class="num">14.6 px</td><td class="num good">7:59.1　裡面</td><td class="num good">7:40.6　裡面</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>修改前 9 段中 5 段，修改後中 8 段。第一段修改前沒有動，是因為影片停在 0 秒，色塊的正中間剛好被圓鈕蓋住；就算圓鈕不在那裡，換算出來也只有 9.6 秒，一樣在外面。修改後沒中的是 5 秒的那一段，跳到 154.98 秒，離它的開頭差 0.02 秒。</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>其他檢查</th><th>修改前</th><th>修改後</th></tr></thead>
+        <tbody>
+          <tr><td>色塊層的左邊和寬度</td><td class="mono bad">−6 px，174 px</td><td class="mono good">0 px，161 px</td></tr>
+          <tr><td>4 px 寬的一段，放在 40 個位置各點一次</td><td class="mono bad">中 13 次</td><td class="mono good">中 40 次</td></tr>
+          <tr><td>沒有色塊、舊色塊、新色塊，點同樣 10 個位置</td><td colspan="2">跳到的時間三次完全一樣</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>這些是在我重做的那一頁量的，不是在 ReVid 裡面量的。專案裡的自動測試只檢查每段佔幾 %，沒有一個看得到像素，所以這種錯它們抓不到。</p>
+  </section>
+
+  <section>
+    <h2>為什麼不用另一種解法</h2>
+    <ul>
+      <li><b>改 Plyr 的樣式，把看得到的軌道縮到跟容器一樣寬。</b>滑桿不動、只縮軌道的話，圓鈕在兩頭會有一半凸到軌道外面。以後每次更新套件也都要再對一次。</li>
+      <li><b>色塊的百分比自己先換算好再畫到軌道上。</b>也對，但是圓鈕的寬度就要寫進 ReVid 的算式裡，套件一改就又歪了。照容器的框畫，不用知道圓鈕多寬。</li>
+    </ul>
+    <p>Plyr 自己也有在進度條上標點的功能（markers），它把標記放在同一個容器裡，用 <code>left: 百分比</code> 定位。跟修好之後用的是同一把尺。</p>
+  </section>
+
+  <section>
+    <h2>可以帶走的</h2>
+    <ul>
+      <li>要在滑桿上疊東西，照「值走的那一段」對齊，不要照看得到的軌道對齊。兩者差一個圓鈕的寬度。</li>
+      <li>兩個東西對不上，先拿掉其中一個再量一次，再決定要修哪一個。</li>
+      <li>檢查「有沒有對齊」之前，先問對齊的是不是該對的東西。誤差會隨位置變的，量兩頭。</li>
+      <li>畫面會動的時候，座標要用之前才量。先量好一整批再用，後面幾個都是舊的。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var D = 497; // seconds, the length of the video in the commit's own check
+  // Nine invented chapters (the times are made up for this page).
+  var CH = [
+    { t: 12, end: 40, label: '第 1 段' },
+    { t: 55, end: 67, label: '第 2 段' },
+    { t: 90, end: 140, label: '第 3 段' },
+    { t: 155, end: 160, label: '第 4 段' },
+    { t: 185, end: 230, label: '第 5 段' },
+    { t: 250, end: 268, label: '第 6 段' },
+    { t: 300, end: 340, label: '第 7 段' },
+    { t: 370, end: 385, label: '第 8 段' },
+    { t: 440, end: 485, label: '第 9 段' }
+  ];
+  var COLORS = ['#ffb84d', '#6fd08c', '#7cc4ff', '#ff8a80', '#d9a6ff'];
+
+  // ---- from ReVid, src/utils/chapters.js, copied as is ----
+  const POINT_WIDTH_PCT = 0.4;
+
+  function chapterBands(chapters, duration) {
+    if (!Array.isArray(chapters) || !(duration > 0)) return [];
+    return chapters.map((c) => {
+      const left = Math.max(0, Math.min(100, (c.t / duration) * 100));
+      const width = c.end
+        ? Math.max(POINT_WIDTH_PCT, Math.min(100 - left, ((c.end - c.t) / duration) * 100))
+        : POINT_WIDTH_PCT;
+      return { ...c, left, width };
+    });
+  }
+
+  function chapterAt(chapters, time) {
+    if (!Array.isArray(chapters) || !Number.isFinite(time)) return null;
+    for (let i = 0; i < chapters.length; i++) {
+      const c = chapters[i];
+      if (time < c.t) return null;              // sorted: nothing earlier can match
+      const end = c.end ?? (chapters[i + 1] ? chapters[i + 1].t : Infinity);
+      if (time < end) return c;
+    }
+    return null;
+  }
+  // ---- end of copied code ----
+
+  function fmt(s) {
+    var whole = Math.floor(s + 1e-9), m = Math.floor(whole / 60), r = whole % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function fmt1(s) {
+    var tenths = Math.floor(s * 10 + 1e-6), m = Math.floor(tenths / 600), r = (tenths - m * 600) / 10;
+    return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1);
+  }
+  function px(n) { return (Math.round(n * 10) / 10).toFixed(1); }
+
+  // Where the two versions of measure() put the layer, in the container's own pixels.
+  function layerBox(mode, p, b) {
+    if (mode === 'old') return { left: Math.round(b.left - p.left), width: Math.round(b.width) };
+    return { left: 0, width: Math.round(p.width) };
+  }
+
+
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $('stage'), wrap = $('scalewrap'), scaler = $('scaler'), pbar = $('pbar'), pbuf = $('pbuf');
+  var seek = $('seek'), tint = $('tint'), truth = $('truth'), nowEl = $('now'), result = $('result');
+  var bands = chapterBands(CH, D);
+  var time = D / 2, lastX = null, moved = false;
+  var FIRST = '點一個色塊的正中間。';
+
+  $('total').textContent = fmt(D);
+
+  bands.forEach(function (b, i) {
+    var el = document.createElement('i');
+    el.style.left = b.left + '%';
+    el.style.width = b.width + '%';
+    el.style.background = COLORS[i % COLORS.length];
+    tint.appendChild(el);
+    var tr = document.createElement('i');
+    tr.style.left = b.left + '%';
+    tr.style.width = b.width + '%';
+    truth.appendChild(tr);
+  });
+
+  function mode() { return document.querySelector('input[name="mode"]:checked').value; }
+
+  function layout() {
+    // Measure with the zoom off, the way the app measured: getBoundingClientRect on both boxes.
+    scaler.style.transform = 'none';
+    var p = pbar.getBoundingClientRect(), b = pbuf.getBoundingClientRect();
+    var box = layerBox(mode(), p, b);
+    tint.style.left = box.left + 'px';
+    tint.style.width = box.width + 'px';
+    tint.style.top = Math.round(b.top - p.top) + 'px';
+    tint.style.height = Math.round(b.height) + 'px';
+    tint.style.borderRadius = Math.round(b.height) / 2 + 'px';
+
+    var room = stage.clientWidth - 28;
+    var scale = $('zoom').checked ? Math.max(1, Math.min(4, Math.floor(room / 174 * 10) / 10)) : 1;
+    scaler.style.transform = 'scale(' + scale + ')';
+    wrap.style.height = 19 * scale + 'px';
+    wrap.style.width = 174 * scale + 'px';
+    $('zoomout').textContent = scale > 1 ? '（現在 ' + scale + ' 倍）' : '';
+    truth.style.display = $('truth-on').checked ? 'block' : 'none';
+    $('boxout').textContent = '容器 ' + px(p.width) + ' px，軌道 ' + px(b.width) + ' px（從容器左邊 ' + px(b.left - p.left) + ' px 開始）。色塊層：左邊 ' + box.left + ' px，寬 ' + box.width + ' px。';
+    paint();
+  }
+
+  function paint() {
+    var at = chapterAt(CH, time);
+    nowEl.textContent = fmt(time);
+    seek.setAttribute('aria-valuetext', fmt(time));
+    Array.prototype.forEach.call(tint.children, function (el, i) {
+      el.style.opacity = at && at.t === CH[i].t ? '0.95' : '0.5';
+    });
+  }
+
+  function bandUnder(clientX) {
+    for (var i = 0; i < tint.children.length; i++) {
+      var r = tint.children[i].getBoundingClientRect(); // measured now, not earlier
+      if (clientX >= r.left && clientX <= r.right) return i;
+    }
+    return null;
+  }
+
+  function range(c) { return fmt(c.t) + ' 到 ' + fmt(c.end); }
+  function say(text, ok) {
+    result.textContent = text;
+    result.className = 'readout' + (ok === true ? ' good' : ok === false ? ' bad' : '');
+  }
+
+  function report(aimed) {
+    var at = chapterAt(CH, time), j = at ? CH.indexOf(at) : null, there = fmt1(time);
+    if (aimed === undefined) say('移到 ' + there + '，' + (at ? '在' + at.label + '裡。' : '不在任何一段裡。'));
+    else if (aimed !== null && j === aimed) say('你點' + CH[aimed].label + '的色塊，跳到 ' + there + '，在' + CH[aimed].label + '（' + range(CH[aimed]) + '）裡。對。', true);
+    else if (aimed !== null && j === null) say('你點' + CH[aimed].label + '的色塊，卻跳到 ' + there + '。' + CH[aimed].label + '是 ' + range(CH[aimed]) + '，沒有跳進去。', false);
+    else if (aimed !== null) say('你點' + CH[aimed].label + '的色塊，卻跳到 ' + there + '，那是' + CH[j].label + '。', false);
+    else if (j !== null) say('你點的地方沒有色塊，卻跳到 ' + there + '，進了' + CH[j].label + '（' + range(CH[j]) + '）。', false);
+    else say('你點的地方沒有色塊，跳到 ' + there + '，那裡也沒有章節。對。', true);
+  }
+
+  // ---- the two handlers Plyr puts on its slider, same arithmetic ----
+  function remember(event) {
+    var rect = pbar.getBoundingClientRect();
+    var percent = 100 / rect.width * (event.clientX - rect.left);
+    seek.setAttribute('seek-value', percent);
+  }
+  seek.addEventListener('mousedown', remember);
+  seek.addEventListener('mousemove', remember);
+  seek.addEventListener('input', function () {
+    var seekTo = seek.getAttribute('seek-value');
+    if (!seekTo) seekTo = seek.value;
+    seek.removeAttribute('seek-value');
+    time = Math.max(0, Math.min(D, seekTo / seek.max * D));
+    seek.value = time / D * 100;
+    moved = true;
+    paint();
+    report(lastX === null ? undefined : bandUnder(lastX));
+  });
+  // ---- end ----
+
+  seek.addEventListener('pointerdown', function (e) { lastX = e.clientX; moved = false; }, true);
+  seek.addEventListener('pointermove', function (e) { if (e.buttons) lastX = e.clientX; }, true);
+  window.addEventListener('pointerup', function () {
+    if (lastX !== null && !moved) say('你按在圓鈕上，播放位置沒有動。點別的地方試試。');
+    setTimeout(function () { lastX = null; }, 0);
+  });
+  seek.addEventListener('keydown', function () { lastX = null; seek.removeAttribute('seek-value'); });
+
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="mode"]'), function (r) {
+    r.addEventListener('change', function () { layout(); say(FIRST); });
+  });
+  $('zoom').addEventListener('change', layout);
+  $('truth-on').addEventListener('change', layout);
+  window.addEventListener('resize', layout);
+
+  // The pixel budget calculator.
+  var cw = $('calc-w'), cl = $('calc-len');
+  function calc() {
+    var w = Number(cw.value), len = Number(cl.value), per = D / w, wide = len / per;
+    $('calc-w-out').textContent = w + ' px';
+    $('calc-len-out').textContent = len + ' 秒';
+    $('calc-out').textContent = '一個像素是 ' + per.toFixed(2) + ' 秒，' + len + ' 秒的章節佔 ' + wide.toFixed(1) + ' px。' + (wide < 2 ? '不到 2 px，瞄準正中間也可能點不進去。' : wide < 4 ? '瞄得準才點得進去，偏一個像素就可能掉出來。' : '當時測過，4 px 以上的都點得進去。');
+  }
+  cw.addEventListener('input', calc);
+  cl.addEventListener('input', calc);
+
+  layout();
+  calc();
+  say(FIRST);
+})();
+</script>
+</body>
+</html>
